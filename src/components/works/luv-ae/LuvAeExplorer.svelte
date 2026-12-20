@@ -7,9 +7,16 @@ import ReagentGraph from "./ReagentGraph.svelte";
 import RareEarthView from "./RareEarthView.svelte";
 import OreTraceView from "./OreTraceView.svelte";
 import SupplyView from "./SupplyView.svelte";
-import { BAST_STAGE, DOWNLOAD_FILES, HUB_NAME, LANE_TITLES, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, RARE_LINES, TABS, formatCount, formatPriority, parseHash, type ParsedRoute, type RouteItem, type SupplyEdge, type TopologyData } from "$lib/luv-ae";
+import LinksView from "./LinksView.svelte";
+import GraphInspector from "./GraphInspector.svelte";
+import BlueprintGraph, { type GraphPick } from "./BlueprintGraph.svelte";
+import { BAST_STAGE, DOWNLOAD_FILES, ELECTRO_STAGE, HUB_NAME, INDIUM_STAGE, LANE_TITLES, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, RARE_LINES, STOCK_STAGE, TABS, matchLabel, parseHash, type GraphsData, type ParsedRoute, type SupplyEdge, type TopologyData } from "$lib/luv-ae";
+import { buildHomeGraph, buildUnitGraph, type GraphNode } from "$lib/luv-ae-graph";
 
 let db = $state.raw<TopologyData>();
+let graphs = $state.raw<GraphsData>();
+/** Node or wire selected on the current blueprint. */
+let pick = $state<GraphPick>(null);
 let loading = $state(true);
 let loadError = $state("");
 
@@ -69,6 +76,7 @@ function applyHash(data: TopologyData, rawHash: string) {
 
 	// A new screen starts at its top; links that target something inside a screen handle their own scrolling.
 	const sameScreen = prev.view === parsed.view && prev.param1 === parsed.param1 && prev.param2 === parsed.param2;
+	if (!sameScreen) pick = null;
 	const hasAnchor = parsed.view === "cards" ? Boolean(parsed.param1) : Boolean(parsed.param3);
 	if (!sameScreen && !hasAnchor) {
 		tick().then(() => {
@@ -85,7 +93,7 @@ function applyHash(data: TopologyData, rawHash: string) {
 		inspectorStage = parsed.param1 && data.stages[parsed.param1] ? parsed.param1 : "洗净矿专存";
 	} else if (parsed.view === "ore") {
 		const target = parsed.param1;
-		const items = data.routes.items as Record<number, RouteItem>;
+		const items = data.routes.items;
 		const allIds = Array.from(new Set([...data.routes.raw.map(r => r.item), ...data.routes.lookup]));
 		let found = target ? data.routes.raw.find(o => o.tag === target)?.item : undefined;
 		if (target && found == null) {
@@ -99,9 +107,10 @@ async function loadTopology() {
 	loading = true;
 	loadError = "";
 	try {
-		const res = await fetch("/works/luv-ae/topology.json");
-		if (!res.ok) throw new Error(`HTTP ${res.status}`);
+		const [res, graphRes] = await Promise.all([fetch("/works/luv-ae/topology.json"), fetch("/works/luv-ae/graphs.json")]);
+		if (!res.ok || !graphRes.ok) throw new Error(`HTTP ${res.ok ? graphRes.status : res.status}`);
 		const data = (await res.json()) as TopologyData;
+		graphs = (await graphRes.json()) as GraphsData;
 		db = data;
 		const defaultRedstone = data.routes.raw.find(r => r.tag === "rawOreRedstone") ?? data.routes.raw[0];
 		if (defaultRedstone) activeOre = defaultRedstone.item;
@@ -126,10 +135,6 @@ function stageSupplyEdges(stageName: string): SupplyEdge[] {
 	return db ? db.supply.edges.filter(e => e.to === stageName) : [];
 }
 
-function uniqueTargetsCount(edges: SupplyEdge[]): number {
-	return new Set(edges.map(e => e.target)).size;
-}
-
 let currentUnit = $derived(db?.stages[activeStation] ? activeStation : MONO_STAGE);
 let currentStageInfo = $derived(db?.stages[inspectorStage]);
 let currentStageOutEdges = $derived(db ? db.routes.edges.filter(e => e.from === inspectorStage) : []);
@@ -137,33 +142,51 @@ let currentStageSupply = $derived(stageSupplyEdges(inspectorStage));
 let currentStageSupplyNames = $derived(Array.from(new Set(currentStageSupply.map(e => e.name))));
 let currentStageSupplyTargets = $derived(Array.from(new Set(currentStageSupply.map(e => e.target))));
 
+/** Stages whose card gained a shared rule come first, as in the v2 sheet. */
 let cardOrder = $derived.by(() => {
 	if (!db) return [];
-	return Array.from(new Set(["洗净矿专存", "热力离心", "筛矿", "末段粉碎", MONO_STAGE, ...Object.keys(db.stages)]));
+	return Array.from(new Set([...db.transport.rules.map(r => r.stage), STOCK_STAGE, "洗净矿专存", ...Object.keys(db.stages)]));
+});
+
+function sharedRule(stageName: string) {
+	return db?.transport.rules.find(r => r.stage === stageName);
+}
+
+let homeModel = $derived(db && graphs?.home ? buildHomeGraph(db, graphs.home) : undefined);
+let unitModel = $derived(db && graphs?.[currentUnit] ? buildUnitGraph(db, graphs[currentUnit], currentUnit) : undefined);
+
+/** Sub-page of a stage: the blueprint by default, or one of its step-by-step pages. */
+let unitPart = $derived.by(() => {
+	if (RARE_LINES[currentUnit] && Object.hasOwn(RARE_LINES[currentUnit].desc, route.param2)) return route.param2;
+	if (currentUnit === PS_STAGE && route.param2 === "药剂自补") return route.param2;
+	return "";
+});
+let unitParts = $derived(RARE_LINES[currentUnit] ? Object.keys(RARE_LINES[currentUnit].desc) : currentUnit === PS_STAGE ? ["药剂自补"] : []);
+
+let activeModel = $derived(route.view === "home" ? homeModel : route.view === "unit" && !unitPart ? unitModel : undefined);
+/** A stage card or the stage's own port keeps the stage inspector; anything else gets its own detail. */
+let pickIsStage = $derived(pick != null && "node" in pick && (route.view === "home" ? Boolean(db?.stages[pick.node.id]) : pick.node.id === "interface" || pick.node.id === currentUnit));
+
+function pickOnHome(next: GraphPick) {
+	pick = next;
+	if (next && "node" in next && db?.stages[next.node.id]) previewStage(next.node.id, true);
+}
+
+function hoverOnHome(node: GraphNode | null) {
+	if (node && db?.stages[node.id] && !pick) previewStage(node.id);
+	else clearTimeout(hoverTimer);
+}
+
+// Deep links such as #unit/特殊处理/提铟/硫酸浸出 select the matching machine on the blueprint.
+$effect(() => {
+	if (route.view !== "unit" || unitPart || !route.param2 || !unitModel) return;
+	const url = ["unit", route.param1, route.param2, route.param3, route.param4].filter(Boolean).join("/");
+	const node = unitModel.nodes.find(n => n.url === url);
+	if (node) pick = { node };
 });
 
 let supplyModeNames = $derived(db ? Object.keys(db.supply.modes) : []);
 let ruleCardCount = $derived(db ? Object.values(db.stages).filter(s => s.rule).length : 0);
-
-/** Neighbours of the active stage on the overview: what feeds it and where its products go. */
-let relations = $derived.by(() => {
-	const up = new Set<string>();
-	const down = new Set<string>();
-	for (const edge of db?.routes.edges ?? []) {
-		if (edge.to === activeStation) up.add(edge.from);
-		if (edge.from === activeStation) down.add(edge.to);
-	}
-	return { up, down };
-});
-
-function relationOf(stageName: string): "up" | "down" | "both" | undefined {
-	if (stageName === activeStation) return undefined;
-	const isUp = relations.up.has(stageName);
-	const isDown = relations.down.has(stageName);
-	return isUp && isDown ? "both" : isUp ? "up" : isDown ? "down" : undefined;
-}
-
-const RELATION_LABELS = { up: "↑ 上游", down: "↓ 去向", both: "⇅ 往返" };
 
 // Clicking the backdrop (the dialog element itself, outside its padded content) closes the modal; Esc is native.
 $effect(() => {
@@ -182,8 +205,6 @@ $effect(() => {
 	tick().then(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
 });
 
-let unitSources = $derived(db ? db.routes.edges.filter(e => e.to === currentUnit) : []);
-let unitDests = $derived(db ? db.routes.edges.filter(e => e.from === currentUnit) : []);
 let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => p.includes(currentUnit))) : []);
 </script>
 
@@ -226,7 +247,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 			<div class="flex items-center gap-2.5 text-xs font-mono text-secondary">
 				<span class="hidden sm:inline">GTNH 2.9.0 · {Object.keys(db.stages).length} 环节 · {db.routes.raw.length} 粗矿</span>
 				<button type="button" class="btn-outline text-xs lg:hidden" onclick={() => asideEl?.scrollIntoView({ block: "start" })}>
-					<span>{route.view === "supply" ? "原料索引" : "环节详情"} ↓</span>
+					<span>{route.view === "supply" ? "原料索引" : route.view === "links" ? "接线说明" : "详情"} ↓</span>
 				</button>
 				<button type="button" class="btn-outline text-xs" onclick={() => filesDialog?.showModal()}>
 					<Icon name="lucide--download" size={14} />
@@ -242,259 +263,93 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 				{#if route.view === "home"}
 					<!-- 环节总图 -->
 					<div class="p-4 border-b border-shadow flex flex-wrap items-center gap-2 bg-block/50">
-						<h2 class="text-base font-bold">统一投料与分流</h2>
+						<h2 class="text-base font-bold">统一投料与互斥分拣</h2>
 						<span class="grow"></span>
 						<span class="text-xs font-mono text-accent">每个环节对应一个 ME 接口</span>
 						<a href="#cards" class="btn-outline text-xs">查看矿典卡</a>
 					</div>
 
-					<div class="p-3 sm:p-5 dot-paper flex flex-col gap-4">
-						<div class="flex flex-col">
-							<!-- Unified Source Hub -->
-							<div class="flex flex-col items-center">
-								<div class="px-5 py-2.5 bg-primary text-background font-bold text-sm sm:text-base flex items-center gap-3" class:luv-hub-feeds={relations.up.has(HUB_NAME)}>
-									<span>统一投料</span>
-									<Icon name="lucide--arrow-right" size={16} class="opacity-75" />
-									<span>{HUB_NAME}</span>
-								</div>
-								<div class="luv-hub-rail" aria-hidden="true"></div>
-							</div>
+					{#if homeModel}
+						<BlueprintGraph
+							model={homeModel}
+							label="矿处总图"
+							pickedNode={pick && "node" in pick ? pick.node.id : ""}
+							pickedEdge={pick && "edge" in pick ? pick.index : -1}
+							onpick={pickOnHome}
+							onhover={hoverOnHome}
+							hint="所有连线只走水平与垂直通道：绿色为分拣主网总线，紫色自上方外部网络母线落下，蓝色管道汇入下方流体回收母线。悬停或点选环节会点亮它的全部连线，再点一次进入环节子图；点连线查看所运物料。"
+						/>
+					{/if}
 
-							<!-- Sort bus → lane trunks → stage ports -->
-							<div class="luv-lanes">
-								{#each db.lanes as lane, laneIdx}
-									<section class={`luv-lane luv-lane-${laneIdx}`} aria-labelledby={`luv-lane-title-${laneIdx}`}>
-										<h3 id={`luv-lane-title-${laneIdx}`} class="luv-lane-title text-xs font-mono font-bold tracking-wider">
-											{LANE_TITLES[laneIdx]}
-										</h3>
-										<ul class="luv-ports">
-											{#each lane as stageName}
-												{@const info = db.stages[stageName]}
-												{@const rel = relationOf(stageName)}
-												<li class="luv-port">
-													<a
-														href={`#unit/${stageName}`}
-														aria-current={activeStation === stageName ? "true" : undefined}
-														data-rel={rel}
-														onmouseenter={() => previewStage(stageName)}
-														onmouseleave={() => clearTimeout(hoverTimer)}
-														onfocus={() => previewStage(stageName, true)}
-														class="luv-port-card p-2.5 sm:p-3 flex flex-col gap-1"
-													>
-														<span class="flex items-baseline justify-between gap-2">
-															<strong class="text-sm font-bold text-primary">{stageName}</strong>
-															<code class="text-[0.72rem] font-mono font-semibold" style="color: var(--lane-accent);" title="ME 存储总线分拣优先级">
-																{formatPriority(info.priority)}
-															</code>
-														</span>
-														<span class="flex items-end justify-between gap-2">
-															<small class="text-xs text-secondary leading-snug">{info.hint}</small>
-															{#if rel}
-																<span class="luv-rel-tag text-[0.7rem] font-mono font-semibold leading-snug shrink-0">{RELATION_LABELS[rel]}</span>
-															{/if}
-														</span>
-													</a>
-												</li>
-											{/each}
-										</ul>
-									</section>
-								{/each}
-							</div>
-						</div>
-
-						<!-- External Supply Bar -->
-						<div class="p-2.5 luv-supply-bar flex flex-wrap items-center gap-2 text-xs">
-							<a href="#supply" class="px-2.5 py-1 font-mono font-semibold supply-pill shrink-0">外部网络</a>
-							<Icon name="lucide--arrow-right" size={14} class="supply-text shrink-0" />
-							{#each db.supply.stages as g}
-								<a href={`#supply/环节/${g}`} aria-current={activeStation === g ? "true" : undefined} class="luv-supply-stage px-2 py-1 border border-shadow bg-background hover:border-primary transition-colors font-mono text-xs supply-text"> {g} · {uniqueTargetsCount(stageSupplyEdges(g))} 道 </a>
-							{/each}
-						</div>
-
-						<!-- Return Bus Banner -->
-						<div class="p-2.5 text-center text-xs font-mono luv-return-bus">↩ 固体产物回到主网分拣，专线中间物留在环节内</div>
-
-						<p class="text-center text-xs text-secondary leading-relaxed">悬停或聚焦环节可预览详情，并标出它的<span class="luv-rel-tag font-mono font-semibold"> ↑ 上游 </span>与<span class="luv-rel-tag font-mono font-semibold"> ↓ 去向</span>；点击进入环节流向。右上角数字为 ME 存储总线分拣优先级。</p>
+					<div class="px-3 py-2 border-t border-shadow flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-secondary">
+						<span>行 · 工艺分区</span>
+						{#each LANE_TITLES as lane, laneIdx}
+							<span class="inline-flex items-center gap-1.5"><i class={`luv-lane-dot luv-lane-dot-${laneIdx}`} aria-hidden="true"></i>{lane}</span>
+						{/each}
 					</div>
 				{:else if route.view === "unit"}
-					<!-- 环节流向 -->
+					<!-- 环节子图 -->
 					<div class="p-4 border-b border-shadow flex flex-col gap-2.5 bg-block/50">
 						<div class="flex flex-wrap items-center gap-2.5">
-							<h2 class="text-base font-bold">环节流向</h2>
+							<h2 class="text-base font-bold">环节子图</h2>
 							<select aria-label="选择环节" value={currentUnit} onchange={e => (window.location.hash = `unit/${(e.currentTarget as HTMLSelectElement).value}`)} class="border border-shadow bg-background px-2.5 py-1.5 text-xs font-mono text-primary focus:border-primary outline-none">
 								{#each Object.keys(db.stages) as k}
 									<option value={k}>{k}</option>
 								{/each}
 							</select>
 							<span class="grow"></span>
+							<a href={`#links/全部/${currentUnit}`} class="btn-outline text-xs">全部连线</a>
 							<a href="#home" class="btn-outline text-xs">返回总图</a>
 						</div>
 
-						{#if RARE_LINES[currentUnit]}
-							{@const activeTab = Object.hasOwn(RARE_LINES[currentUnit].desc, route.param2) ? route.param2 : "主线"}
-							<div class="flex flex-wrap gap-1.5 font-mono text-xs">
-								{#each Object.keys(RARE_LINES[currentUnit].desc) as tabKey}
-									<a href={`#unit/${currentUnit}/${tabKey}`} class="btn-tag" class:btn-tag-active={activeTab === tabKey}>
-										{tabKey}
-									</a>
+						{#if unitParts.length > 0}
+							<div class="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+								<a href={`#unit/${currentUnit}`} class="btn-tag" class:btn-tag-active={!unitPart}>拓扑子图</a>
+								<span class="text-secondary px-1" aria-hidden="true">｜</span>
+								<span class="text-secondary">分步工序</span>
+								{#each unitParts as tabKey}
+									<a href={`#unit/${currentUnit}/${tabKey}`} class="btn-tag" class:btn-tag-active={unitPart === tabKey}>{tabKey}</a>
 								{/each}
 							</div>
 						{/if}
 					</div>
 
-					{#if currentUnit === PS_STAGE}
-						{@const isReagentFirst = route.param2 === "药剂自补"}
-						<div class="p-4 sm:p-5 flex flex-col gap-5">
-							<div class="flex flex-wrap items-center gap-2 pb-3 border-b border-dashed border-shadow">
-								<span class="px-2 py-0.5 text-xs font-mono border border-accent/40 bg-accent/15 text-accent">ME 接口</span>
-								<strong class="text-base">过硫酸钠浸洗</strong>
-								<span class="grow"></span>
-								<a href={`#unit/${PS_STAGE}`} class="btn-tag text-xs font-mono" class:btn-tag-active={!isReagentFirst}> 投料与分流 </a>
-								<a href={`#${PS_REAGENT_PATH}`} class="btn-tag text-xs font-mono" class:btn-tag-active={isReagentFirst}> 药剂自补 </a>
-							</div>
-
-							{#if isReagentFirst}
-								<ReagentGraph ps={db.ps} stage={db.stages[PS_STAGE]} stageEdges={stageSupplyEdges(PS_STAGE)} selected={route.param3} />
-							{/if}
-
-							<div class="surface-card p-4 flex flex-col gap-3">
-								<div class="flex flex-wrap items-center gap-2 text-xs">
-									<a href="#unit/初段粉碎" class="btn-outline text-xs">初段粉碎</a>
-									<span class="font-mono text-info">→</span>
-									<span class="px-2 py-1 font-mono border border-accent/40 bg-accent/15 text-accent"> 过硫酸钠浸洗 · 100 L / 份 </span>
-									<SetupBadge setup={db.stages[PS_STAGE].setup} />
-								</div>
-								<div class="flex flex-wrap gap-4 text-xs font-mono">
-									<div class="flex items-center gap-1.5">
-										<a href="#ore/rawOreQuartzite" class="btn-tag">石英岩</a>
-										<span class="text-info">→</span>
-										<a href="#unit/筛矿" class="btn-tag">筛矿</a>
-									</div>
-									<div class="flex items-center gap-1.5">
-										<a href="#ore/rawOreStibnite" class="btn-tag">辉锑矿</a>
-										<span class="text-info">→</span>
-										<a href="#unit/热力离心" class="btn-tag">热力离心</a>
-									</div>
-									<div class="flex items-center gap-1.5">
-										<span class="text-secondary">副产粉</span>
-										<span class="text-info">→</span>
-										<a href="#unit/成品归仓" class="btn-tag">成品归仓</a>
-									</div>
-								</div>
-							</div>
-
-							{#if !isReagentFirst}
-								<ReagentGraph ps={db.ps} stage={db.stages[PS_STAGE]} stageEdges={stageSupplyEdges(PS_STAGE)} selected={route.param3} />
-							{/if}
+					{#if unitPart && currentUnit === PS_STAGE}
+						<div class="p-4 sm:p-5">
+							<ReagentGraph ps={db.ps} stage={db.stages[PS_STAGE]} stageEdges={stageSupplyEdges(PS_STAGE)} selected={route.param3} />
 						</div>
-					{:else if RARE_LINES[currentUnit]}
-						<RareEarthView stageName={currentUnit} flow={currentUnit === MONO_STAGE ? db.mono : db.bast} supply={db.supply} page={route.param2 || "主线"} focusGroup={route.param3} focusRecipe={route.param4} />
-					{:else}
-						{@const stageObj = db.stages[currentUnit]}
-						{@const stageSup = stageSupplyEdges(currentUnit)}
-						<div class="p-4 sm:p-5 flex flex-col gap-6">
-							<div class="grid grid-cols-1 @xl:grid-cols-[1fr_auto_minmax(170px,28%)_auto_1fr] gap-3 items-center">
-								<!-- Upstream -->
-								<div class="flex flex-col gap-2">
-									<h3 class="text-xs font-mono text-secondary text-center">上游</h3>
-									{#if unitSources.length === 0}
-										<div class="p-3 border border-shadow bg-background text-center flex flex-col gap-1">
-											<a href="#home" class="text-sm font-semibold text-link link">{HUB_NAME}</a>
-											<small class="text-xs text-secondary">{stageObj.hint}</small>
-										</div>
-									{:else}
-										{#each unitSources as edge}
-											<div class="p-3 border border-shadow bg-background text-center flex flex-col gap-1">
-												{#if db.stages[edge.from]}
-													<a href={`#unit/${edge.from}`} class="text-sm font-semibold text-link link">{edge.from}</a>
-												{:else if edge.from === HUB_NAME}
-													<a href="#home" class="text-sm font-semibold text-link link">{edge.from}</a>
-												{:else}
-													<span class="text-sm font-semibold">{edge.from}</span>
-												{/if}
-												<small class="text-xs text-secondary">{edge.examples.join("、")}</small>
-											</div>
-										{/each}
-									{/if}
-									{#if stageSup.length > 0}
-										<div class="p-3 border supply-box text-center flex flex-col gap-1">
-											<a href={`#supply/环节/${currentUnit}`} class="text-sm font-semibold supply-text link">外部网络</a>
-											<small class="text-xs text-secondary">
-												{#each stageSup as e, ei}
-													{#if ei > 0}
-														、
-													{/if}
-													<a href={`#supply/${e.name}`} class="supply-text link"> {e.name} {formatCount(e.qty)} {e.form === "固体" ? "份" : "L"} </a>
-												{/each}
-											</small>
-										</div>
-									{/if}
+					{:else if unitPart}
+						<RareEarthView stageName={currentUnit} flow={currentUnit === MONO_STAGE ? db.mono : db.bast} supply={db.supply} page={unitPart} focusGroup={route.param3} focusRecipe={route.param4} />
+					{:else if unitModel}
+						<BlueprintGraph
+							model={unitModel}
+							label={`${currentUnit}内部拓扑`}
+							pickedNode={pick && "node" in pick ? pick.node.id : ""}
+							pickedEdge={pick && "edge" in pick ? pick.index : -1}
+							onpick={next => (pick = next)}
+							hint="子图只画本环节子网内的机器。经主网分拣进出的物品统一收敛到「分拣主网」，由矿典卡自动分流；只有不经主网的直连（流体管道、定向导管、外部补料、流体回收）才标出对端环节。点节点或连线查看物料明细，跨环节追溯见「物料连线」与「矿物追踪」。"
+						/>
+
+						{#if unitRelatedOres.length > 0}
+							<div class="p-4 flex flex-col gap-2 border-t border-shadow">
+								<h4 class="text-sm font-bold">相关粗矿 · {unitRelatedOres.length} 种</h4>
+								<div class="flex flex-wrap gap-1.5">
+									{#each unitRelatedOres.slice(0, 14) as ore}
+										<a href={`#ore/${ore.tag}`} class="btn-tag text-xs font-mono">
+											{ore.name.split(" ·")[0]}
+										</a>
+									{/each}
 								</div>
-
-								<span class="text-center font-mono text-lg text-info font-bold @xl:rotate-0 rotate-90" aria-hidden="true">→</span>
-
-								<!-- Core Stage -->
-								<div class="p-4 border-2 border-accent bg-accent/10 text-center flex flex-col items-center gap-2">
-									<span class="text-[0.7rem] font-mono text-accent">ME 接口</span>
-									<h3 class="text-lg font-bold text-primary">{currentUnit}</h3>
-									<small class="text-xs text-secondary">{stageObj.hint}</small>
-									{#if stageObj.setup}
-										<div class="pt-2 border-t border-dashed border-accent/40 w-full">
-											<SetupBadge setup={stageObj.setup} centered={true} />
-										</div>
-									{/if}
-								</div>
-
-								<span class="text-center font-mono text-lg text-info font-bold @xl:rotate-0 rotate-90" aria-hidden="true">→</span>
-
-								<!-- Downstream -->
-								<div class="flex flex-col gap-2">
-									<h3 class="text-xs font-mono text-secondary text-center">物料去向</h3>
-									{#if unitDests.length > 0}
-										{#each unitDests as edge}
-											<div class="p-3 border border-shadow bg-background text-center flex flex-col gap-1">
-												{#if db.stages[edge.to]}
-													<a href={`#unit/${edge.to}`} class="text-sm font-semibold text-link link">{edge.to}</a>
-												{:else if edge.to === HUB_NAME}
-													<a href="#home" class="text-sm font-semibold text-link link">{edge.to}</a>
-												{:else}
-													<span class="text-sm font-semibold">{edge.to}</span>
-												{/if}
-												<small class="text-xs text-secondary">{edge.examples.join("、")}</small>
-											</div>
-										{/each}
-									{:else}
-										<div class="p-3 border border-shadow bg-background text-center flex flex-col gap-1">
-											<span class="text-sm font-semibold text-primary">
-												{currentUnit === "异常检查" ? "待检查" : currentUnit === "洗净矿专存" ? "专仓保留" : "成品库存"}
-											</span>
-											<small class="text-xs text-secondary">
-												{currentUnit === "异常检查" ? "检查后可从统一入口投料" : stageObj.hint}
-											</small>
-										</div>
-									{/if}
-								</div>
+								{#if unitRelatedOres.length > 14}
+									<a href="#ore" class="text-xs font-mono text-link link self-start mt-1">查看所有粗矿 →</a>
+								{/if}
 							</div>
-
-							{#if unitRelatedOres.length > 0}
-								<div class="flex flex-col gap-2 pt-3 border-t border-dashed border-shadow">
-									<h4 class="text-sm font-bold">相关粗矿 · {unitRelatedOres.length} 种</h4>
-									<div class="flex flex-wrap gap-1.5">
-										{#each unitRelatedOres.slice(0, 14) as ore}
-											<a href={`#ore/${ore.tag}`} class="btn-tag text-xs font-mono">
-												{ore.name.split(" ·")[0]}
-											</a>
-										{/each}
-									</div>
-									{#if unitRelatedOres.length > 14}
-										<a href="#ore" class="text-xs font-mono text-link link self-start mt-1">查看所有粗矿 →</a>
-									{/if}
-								</div>
-							{/if}
-						</div>
+						{/if}
 					{/if}
 				{:else if route.view === "supply"}
 					<SupplyView {db} filterKey={route.param1} filterStage={route.param2} />
+				{:else if route.view === "links"}
+					<LinksView {db} mode={route.param1} stageFilter={route.param2} />
 				{:else if route.view === "ore"}
 					<OreTraceView {db} selectedOre={activeOre} onSelectStage={s => (inspectorStage = s)} />
 				{:else if route.view === "cards"}
@@ -504,10 +359,12 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						<span class="grow"></span>
 						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{ruleCardCount} 张矿典卡</span>
 						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">实物白名单</span>
-						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">异常检查</span>
+						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{db.transport.rules.length} 条共享规则</span>
+						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">源端缓冲</span>
 					</div>
 
 					<div class="p-4 sm:p-5 flex flex-col gap-3">
+						<p class="p-3 border-l-2 border-accent bg-block/50 text-xs text-secondary leading-relaxed">仅写存储总线都用默认优先级 0，靠互斥的矿典表达式分流。将各环节的表达式整行写入矿典卡；中间粉只匹配指定工序，目标满仓时在源端等待。</p>
 						<nav aria-label="矿典卡索引" class="flex flex-wrap gap-1.5 pb-3 border-b border-dashed border-shadow">
 							{#each cardOrder as stageName (stageName)}
 								<a href={`#cards/${stageName}`} class="btn-tag text-xs font-mono" class:btn-tag-active={route.param1 === stageName}>{stageName}</a>
@@ -519,13 +376,15 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							<article id={`card-${stageName}`} class="p-4 border border-shadow bg-background/70 flex flex-col gap-2" class:luv-target={route.param1 === stageName}>
 								<div class="flex flex-wrap items-center gap-2">
 									<strong class="text-base">{stageName}</strong>
-									<span class="px-2 py-0.5 text-xs font-mono border border-accent/40 bg-accent/15 text-accent">
-										{formatPriority(info.priority)}
-									</span>
+									<span class="px-2 py-0.5 text-xs font-mono border border-accent/40 bg-accent/15 text-accent">{matchLabel(info)}</span>
 									<span class="grow"></span>
-									<a href={`#unit/${stageName}`} class="btn-outline text-xs">查看流向</a>
+									<a href={`#unit/${stageName}`} class="btn-outline text-xs">查看子图</a>
 								</div>
 								<p class="text-xs text-secondary">{info.hint}</p>
+								{@render sharedRuleNote(stageName)}
+								{#if stageName === STOCK_STAGE}
+									<p class="text-xs text-secondary">表达式已明确排除需跨环节加工的复用中间品。</p>
+								{/if}
 
 								{#if info.rule}
 									<div class="p-3 border border-shadow bg-code-bg flex flex-col gap-2">
@@ -542,7 +401,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 										{/each}
 									</div>
 								{:else}
-									<p class="text-xs text-secondary p-2.5 border-l-2 border-accent bg-block/50">接收未匹配或溢出的物品。</p>
+									<p class="text-xs text-secondary p-2.5 border-l-2 border-accent bg-block/50">源端留存。不要接无过滤的存储总线。</p>
 								{/if}
 							</article>
 						{/each}
@@ -551,7 +410,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 			</section>
 
 			<!-- Right Inspector Sidebar -->
-			<aside bind:this={asideEl} aria-label={route.view === "supply" ? "原料索引" : "环节详情"} class="border border-shadow bg-block/45 p-4 flex flex-col gap-4 scroll-mt-16 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto overscroll-contain">
+			<aside bind:this={asideEl} aria-label={route.view === "supply" ? "原料索引" : route.view === "links" ? "接线说明" : "环节详情"} class="border border-shadow bg-block/45 p-4 flex flex-col gap-4 scroll-mt-16 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto overscroll-contain">
 				{#if route.view === "supply"}
 					<!-- 原料索引 -->
 					<div class="flex items-center justify-between gap-2">
@@ -584,11 +443,29 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							</div>
 						{/each}
 					</div>
+				{:else if route.view === "links"}
+					<!-- 接线说明 -->
+					<h3 class="text-base font-bold">怎样接管和送物</h3>
+					<p class="p-3 border-l-2 border-accent bg-background/70 text-xs text-secondary leading-relaxed">左侧是发送端，右侧是接收端。产量按发送端的一批计算，用量按接收端的一批计算。多去向共享同一批产出。</p>
+					<h4 class="text-xs font-mono font-bold text-secondary">流体管道</h4>
+					<p class="text-xs text-secondary leading-relaxed">输出仓 → 对应流体的缓冲罐 → 目标输入仓。每种流体单独输送，回流管设单向。氯甲烷每批产 400 L，攒满 1,000 L 再电解。</p>
+					<h4 class="text-xs font-mono font-bold text-secondary">物品分拣</h4>
+					<p class="text-xs text-secondary leading-relaxed">物品通过 ME 接口送入各子网。需区分来源的粉末和洗净铅锌矿用定向导管。中间粉进入唯一的加工环节；成品规则排除这些物品，满仓时留在源端。</p>
+					<div class="flex flex-wrap gap-1.5">
+						<a href="#cards" class="btn-tag text-xs font-mono">复用矿典规则</a>
+						<a href="#supply" class="btn-tag text-xs font-mono">所有外供</a>
+						{#if db.stages[route.param2]}
+							<a href={`#unit/${route.param2}`} class="btn-tag text-xs font-mono">打开{route.param2}</a>
+						{/if}
+					</div>
+					<p class="pt-3 border-t border-dashed border-shadow text-xs text-secondary leading-relaxed">一项配方有多种产物时，每个产出槽单独列出。共用筛选机的两条钐残渣路线使用同一批量规则。</p>
+				{:else if pick && activeModel && !pickIsStage}
+					<GraphInspector {db} model={activeModel} {pick} onpick={next => (pick = next)} />
 				{:else if currentStageInfo}
 					<!-- 环节详情 -->
 					<div class="flex items-center justify-between gap-2 text-xs font-mono">
-						<span class="text-accent font-semibold">ME 接口</span>
-						<span class="px-2 py-0.5 border border-accent/40 bg-accent/15 text-accent"> 优先级 {formatPriority(currentStageInfo.priority)} </span>
+						<span class="text-accent font-semibold">{inspectorStage === "异常检查" ? "源端缓冲" : "ME 接口"}</span>
+						<span class="px-2 py-0.5 border border-accent/40 bg-accent/15 text-accent">{matchLabel(currentStageInfo)}</span>
 					</div>
 
 					<h3 class="text-xl font-bold leading-snug">{inspectorStage}</h3>
@@ -597,7 +474,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						{currentStageInfo.note}
 					</p>
 
-					{#if !RARE_LINES[inspectorStage] && currentStageInfo.setup}
+					{#if !RARE_LINES[inspectorStage] && inspectorStage !== INDIUM_STAGE && inspectorStage !== ELECTRO_STAGE && currentStageInfo.setup}
 						<div class="flex flex-col gap-1.5">
 							<h4 class="text-xs font-mono font-bold text-secondary">
 								{inspectorStage === PS_STAGE ? "浸洗工序" : "加工设置"}
@@ -607,8 +484,30 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 					{/if}
 
 					{#if route.view !== "unit"}
-						<a href={`#unit/${inspectorStage}`} class="btn-solid justify-center text-xs"> 展开环节流向 → </a>
+						<a href={`#unit/${inspectorStage}`} class="btn-solid justify-center text-xs"> 展开环节子图 → </a>
 					{/if}
+
+					<div class="flex flex-col gap-1.5">
+						<h4 class="text-xs font-mono font-bold text-secondary">主网与子网</h4>
+						{#if inspectorStage === "异常检查"}
+							<p class="text-xs text-secondary leading-relaxed">投料箱经 ME 输入总线送入主网。异常检查只保留源端缓冲，不接收主网写入，不设无过滤的存储总线。</p>
+						{:else}
+							{@const net = currentStageInfo.network}
+							<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-2.5 border border-shadow bg-background text-xs">
+								<dt class="font-mono text-secondary">接口</dt>
+								<dd>{net.port}</dd>
+								<dt class="font-mono text-secondary">子网</dt>
+								<dd>{net.subnet}</dd>
+								<dt class="font-mono text-secondary">机器</dt>
+								<dd>{net.machine}</dd>
+							</dl>
+							{#if net.note}
+								<p class="text-xs text-warning leading-relaxed">{net.note}</p>
+							{/if}
+							{@render sharedRuleNote(inspectorStage)}
+							<a href={`#links/全部/${inspectorStage}`} class="text-xs font-mono text-link link self-start">查看本环节全部连线 ↗</a>
+						{/if}
+					</div>
 
 					{#if currentStageOutEdges.length > 0}
 						<div class="flex flex-col gap-1.5">
@@ -695,7 +594,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 										{/each}
 									</div>
 								{:else}
-									<p class="text-xs text-secondary">接收未匹配或溢出的物品。</p>
+									<p class="text-xs text-secondary">源端留存。不要接无过滤的存储总线。</p>
 								{/if}
 							</div>
 						</details>
@@ -710,6 +609,16 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 		</div>
 	{/if}
 </div>
+
+{#snippet sharedRuleNote(stageName: string)}
+	{@const shared = sharedRule(stageName)}
+	{#if shared}
+		<div class="p-2.5 border border-dashed border-accent/50 bg-accent/10 text-xs flex flex-col gap-1">
+			<strong class="font-semibold text-accent">共享规则 · 已合并到本环节矿典卡</strong>
+			<span class="text-secondary leading-relaxed">{shared.items.join("、")}</span>
+		</div>
+	{/if}
+{/snippet}
 
 {#snippet supplyRows()}
 	{#if db}
@@ -760,9 +669,22 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 {/if}
 
 <style>
-.luv-hub-feeds {
-	outline: 2px solid var(--luv-ink-accent);
-	outline-offset: 2px;
+.luv-lane-dot {
+	width: 3px;
+	height: 0.875rem;
+	background-color: var(--luv-ink-info);
+}
+
+.luv-lane-dot-1 {
+	background-color: var(--luv-ink-accent);
+}
+
+.luv-lane-dot-2 {
+	background-color: var(--luv-ink-warning);
+}
+
+.luv-lane-dot-3 {
+	background-color: var(--luv-ink-pipe);
 }
 
 .luv-dialog::backdrop {

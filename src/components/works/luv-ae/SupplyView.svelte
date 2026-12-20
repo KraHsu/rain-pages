@@ -1,6 +1,6 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { BAST_STAGE, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, formatDose, type RecipeSetup, type SupplyEdge, type TopologyData } from "$lib/luv-ae";
+import { BAST_STAGE, INDIUM_STAGE, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, formatDose, type RecipeSetup, type SupplyEdge, type TopologyData } from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -25,6 +25,7 @@ function getSetupForNode(stageName: string, line: number | null): RecipeSetup | 
 	if (stageName === PS_STAGE) return db.ps.steps.find(s => s.line === line)?.setup;
 	if (stageName === MONO_STAGE) return db.mono.steps.find(s => s.line === line)?.setup;
 	if (stageName === BAST_STAGE) return db.bast.steps.find(s => s.line === line)?.setup;
+	if (stageName === INDIUM_STAGE) return db.indium.steps.find(s => s.line === line)?.setup;
 	return db.stages[stageName]?.setup;
 }
 

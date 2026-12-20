@@ -2,21 +2,40 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "LuV 矿物处理 · 环节与接口",
+    "title": "LuV 矿物处理 · 互斥分拣与共用电解",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "animation": "none",
     "viewBox": [
       1250,
       640
-    ]
+    ],
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "加工工序"
+        },
+        "database": {
+          "label": "库存"
+        },
+        "messagebus": {
+          "label": "AE 网络"
+        },
+        "security": {
+          "label": "异常处理"
+        },
+        "external": {
+          "label": "外部供给"
+        }
+      }
+    }
   },
   "components": [
     {
       "id": "input",
       "type": "external",
       "label": "统一投料",
-      "sublabel": "原矿与半成品",
+      "sublabel": "独立入口缓冲",
       "pos": [
         40,
         240
@@ -30,41 +49,41 @@
       "id": "d",
       "type": "messagebus",
       "label": "分拣主网",
-      "sublabel": "按矿典与优先级分流",
+      "sublabel": "仅写存储总线",
       "pos": [
-        340,
+        333,
         240
       ],
       "size": [
-        206,
+        220,
         80
       ]
     },
     {
       "id": "branch",
-      "type": "database",
-      "label": "加工环节",
-      "sublabel": "+100 · 每环节一个接口",
+      "type": "messagebus",
+      "label": "各子网 ME 接口",
+      "sublabel": "按矿种与加工阶段分流",
       "pos": [
-        680,
+        671,
         240
       ],
       "size": [
-        210,
+        228,
         80
       ]
     },
     {
       "id": "gt",
       "type": "backend",
-      "label": "环节内部",
-      "sublabel": "中间物在本地流转",
+      "label": "加工工序",
+      "sublabel": "示例 · 独居石煮解",
       "pos": [
-        1010,
+        1008,
         240
       ],
       "size": [
-        200,
+        206,
         80
       ]
     },
@@ -72,13 +91,13 @@
       "id": "x",
       "type": "security",
       "label": "异常检查",
-      "sublabel": "未匹配或溢出",
+      "sublabel": "未知物品留在入口",
       "pos": [
-        40,
-        463
+        30,
+        467
       ],
       "size": [
-        180,
+        200,
         80
       ]
     },
@@ -86,10 +105,38 @@
       "id": "y",
       "type": "database",
       "label": "成品归仓",
-      "sublabel": "0 · 矿典与实物双入口",
+      "sublabel": "成品过滤排除中间粉",
       "pos": [
-        340,
-        463
+        333,
+        467
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "sift",
+      "type": "backend",
+      "label": "筛矿",
+      "sublabel": "分出独居石硫酸盐粉",
+      "pos": [
+        671,
+        467
+      ],
+      "size": [
+        228,
+        80
+      ]
+    },
+    {
+      "id": "dissolve",
+      "type": "backend",
+      "label": "定比溶解",
+      "sublabel": "流体走管道，不进 AE",
+      "pos": [
+        1008,
+        467
       ],
       "size": [
         206,
@@ -97,58 +144,58 @@
       ]
     },
     {
-      "id": "g",
-      "type": "backend",
-      "label": "气冰提取",
-      "sublabel": "+100 · 管道分流",
-      "pos": [
-        680,
-        463
-      ],
-      "size": [
-        210,
-        80
-      ]
-    },
-    {
-      "id": "tank",
-      "type": "database",
-      "label": "七个独立储罐",
-      "sublabel": "按气体分别存放",
-      "pos": [
-        1010,
-        463
-      ],
-      "size": [
-        200,
-        80
-      ]
-    },
-    {
       "id": "washstore",
       "type": "database",
       "label": "洗净矿专存",
-      "sublabel": "方铅矿、闪锌矿、锂云母",
+      "sublabel": "锂云母留在专仓",
       "pos": [
-        327,
-        58
-      ],
-      "size": [
-        232,
-        80
-      ]
-    },
-    {
-      "id": "external",
-      "type": "external",
-      "label": "外部网络",
-      "sublabel": "补给粉末、气体与液体",
-      "pos": [
-        1010,
+        30,
         50
       ],
       "size": [
         200,
+        80
+      ]
+    },
+    {
+      "id": "special",
+      "type": "backend",
+      "label": "特殊处理",
+      "sublabel": "洗净方铅矿与闪锌矿 3∶1",
+      "pos": [
+        333,
+        50
+      ],
+      "size": [
+        220,
+        80
+      ]
+    },
+    {
+      "id": "electrolysis",
+      "type": "backend",
+      "label": "电解",
+      "sublabel": "共用 · 含独居石线 5 道电解",
+      "pos": [
+        671,
+        50
+      ],
+      "size": [
+        228,
+        80
+      ]
+    },
+    {
+      "id": "centrifuge",
+      "type": "backend",
+      "label": "副粉离心",
+      "sublabel": "每 4 份饱和粉产 400 L 氯甲烷",
+      "pos": [
+        994,
+        50
+      ],
+      "size": [
+        234,
         80
       ]
     }
@@ -158,22 +205,21 @@
       "id": "feed",
       "from": "input",
       "to": "d",
-      "label": "输入",
-      "labelDy": 30,
+      "label": "已匹配物品",
       "variant": "emphasis"
     },
     {
       "id": "dispatch",
       "from": "d",
       "to": "branch",
-      "label": "写入接口",
+      "label": "矿典互斥",
       "variant": "emphasis"
     },
     {
       "id": "consume",
       "from": "branch",
       "to": "gt",
-      "label": "按需取料",
+      "label": "子网供料",
       "variant": "emphasis"
     },
     {
@@ -182,22 +228,18 @@
       "to": "d",
       "fromSide": "top",
       "toSide": "top",
-      "label": "固体产物回流分拣"
+      "label": "固体产物回主网分拣"
     },
     {
-      "id": "overflow",
-      "from": "d",
+      "id": "inspect",
+      "from": "input",
       "to": "x",
-      "fromSide": "bottom",
-      "toSide": "right",
-      "label": "未匹配或满仓"
-    },
-    {
-      "id": "stop",
-      "from": "x",
-      "to": "input",
-      "label": "积压时暂停",
-      "variant": "dashed"
+      "label": "检查留存物",
+      "variant": "dashed",
+      "labelAt": [
+        130,
+        400
+      ]
     },
     {
       "id": "final",
@@ -210,38 +252,51 @@
       ]
     },
     {
-      "id": "gas",
-      "from": "d",
-      "to": "g",
-      "fromSide": "right",
-      "toSide": "top",
-      "label": "气冰接口"
+      "id": "slurry",
+      "from": "gt",
+      "to": "dissolve",
+      "label": "独居石泥浆",
+      "variant": "emphasis",
+      "labelAt": [
+        1111,
+        400
+      ]
+    },
+    {
+      "id": "diluted",
+      "from": "dissolve",
+      "to": "sift",
+      "label": "稀释泥浆",
+      "variant": "emphasis"
     },
     {
       "id": "store",
-      "from": "g",
-      "to": "tank",
-      "label": "流体输出"
-    },
-    {
-      "id": "special",
       "from": "d",
       "to": "washstore",
       "fromSide": "top",
       "toSide": "bottom",
-      "label": "+200",
-      "labelAt": [
-        435,
-        171
-      ]
+      "label": "三种洗净矿"
     },
     {
-      "id": "supply",
-      "from": "external",
-      "to": "gt",
-      "label": "按缺口补料",
-      "labelDy": 50,
-      "variant": "emphasis"
+      "id": "ore-pipe",
+      "from": "washstore",
+      "to": "special",
+      "variant": "emphasis",
+      "label": "物品导管"
+    },
+    {
+      "id": "solution-pipe",
+      "from": "special",
+      "to": "electrolysis",
+      "variant": "emphasis",
+      "label": "铅锌溶液专管"
+    },
+    {
+      "id": "gas-pipe",
+      "from": "centrifuge",
+      "to": "electrolysis",
+      "variant": "emphasis",
+      "label": "氯甲烷专管"
     }
   ]
 }

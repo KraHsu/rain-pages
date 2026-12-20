@@ -64,7 +64,7 @@ export const catalog: PageItem[] = [
 	{
 		slug: "luv-ae",
 		title: "LuV 矿物处理 · 工艺拓扑",
-		description: "GTNH 2.9.0 LuV 阶段 ME 矿物处理拓扑设计，覆盖 16 个工艺环节、338 种粗矿追踪与外部补料网络。",
+		description: "GTNH 2.9.0 LuV 阶段 ME 矿物处理拓扑设计，覆盖 17 个工艺环节、338 种粗矿追踪、物料连线与外部补料网络。",
 		href: "/works/luv-ae",
 		category: "work",
 		mode: "astro",

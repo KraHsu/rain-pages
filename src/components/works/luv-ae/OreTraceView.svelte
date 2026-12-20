@@ -1,6 +1,6 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { HUB_NAME, PS_REAGENT_PATH, RARE_LINES, SAMPLE_ORE_SUFFIXES, formatCount, type RawOreEntry, type RouteItem, type TopologyData } from "$lib/luv-ae";
+import { HUB_NAME, PS_REAGENT_PATH, RARE_LINES, SAMPLE_ORE_SUFFIXES, formatCount, type RawOreEntry, type RouteItem, type TopologyData, type TransportBulk } from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -12,7 +12,7 @@ let { db, selectedOre, onSelectStage }: Props = $props();
 
 let searchQuery = $state("");
 
-let itemsMap = $derived(db.routes.items as Record<number, RouteItem>);
+let itemsMap = $derived(db.routes.items);
 let rawByItem = $derived(new Map(db.routes.raw.map(r => [r.item, r])));
 let allIds = $derived(Array.from(new Set([...db.routes.raw.map(r => r.item), ...db.routes.lookup])));
 let searchIndex = $derived(
@@ -73,13 +73,20 @@ interface RareActionBlock {
 	stage: string;
 }
 
-type TraceBlock = RecipeBlock | ContinuationBlock | RareActionBlock;
+/** Washed galena and sphalerite leave the sorted flow for indium extraction through a directed conduit. */
+interface IndiumBlock {
+	type: "indium";
+}
+
+type TraceBlock = RecipeBlock | ContinuationBlock | RareActionBlock | IndiumBlock;
+
+const INDIUM_FEED_TAGS = ["crushedPurifiedGalena", "crushedPurifiedSphalerite"];
 
 let trace = $derived.by(() => {
 	const current = itemsMap[selectedOre];
 	const rawEntry = rawByItem.get(selectedOre);
 	if (!current) {
-		return { current: undefined, rawEntry: undefined, path: [] as string[], desc: "", blocks: [] as TraceBlock[], infoStage: "" };
+		return { current: undefined, rawEntry: undefined, path: [] as string[], desc: "", blocks: [] as TraceBlock[], origins: [] as TransportBulk[], infoStage: "" };
 	}
 
 	const seen = new Set<number>();
@@ -108,6 +115,12 @@ let trace = $derived.by(() => {
 				end: RARE_LINES[stage].end
 			});
 			finishRare(stage, chain);
+			return;
+		}
+
+		if (item.tag && INDIUM_FEED_TAGS.includes(item.tag)) {
+			blocks.push({ type: "indium" });
+			paths.push([...chain, "特殊处理", "电解", "成品归仓"]);
 			return;
 		}
 
@@ -181,13 +194,17 @@ let trace = $derived.by(() => {
 	const mainPath = (rawEntry ? rawEntry.path : (paths.sort((a, b) => b.length - a.length)[0] ?? [])).filter(x => x !== HUB_NAME);
 	const desc = rareStage ? RARE_LINES[rareStage].desc.主线 : rawEntry?.tag === "rawOreRedstone" ? "洗净红石跳过热力离心。粉碎和副粉离心均可获得稀土。" : mainPath.at(-1) === "洗净矿专存" ? "保留洗净矿形态，单独存放。" : "同一环节的副产物可各自流向不同出口。";
 
+	// A terminal material lists where it comes from and which store takes it.
+	const origins = !current.outputs.length && !current.continuation ? db.transport.bulk.filter(e => e.items.includes(selectedOre)) : [];
+
 	return {
 		current,
 		rawEntry,
 		path: mainPath,
 		desc,
 		blocks,
-		infoStage: rareStage || current.to
+		origins,
+		infoStage: rareStage || (db.stages[current.to] ? current.to : origins[0]?.source) || "异常检查"
 	};
 });
 
@@ -280,7 +297,25 @@ $effect(() => {
 			</div>
 
 			{#if trace.blocks.length === 0}
-				<p class="text-sm text-secondary">该物料直接送往对应库存。</p>
+				<p class="text-sm text-secondary">{trace.current.to === "异常检查" ? "该物料没有加工入口，留在投料缓冲箱。" : trace.current.to === "流体储罐" ? "进入独立流体储罐。" : "该物料直接送往对应库存。"}</p>
+				{#if trace.origins.length > 0}
+					<div class="flex flex-col gap-2">
+						<h3 class="text-sm font-bold">来源及接收端</h3>
+						{#each trace.origins as origin}
+							<div class="flex flex-wrap items-center gap-2 p-3 border border-shadow bg-block/40 text-xs font-mono">
+								<a href={`#unit/${origin.source}`} class="btn-tag text-xs">{origin.source}</a>
+								<span class="text-info">→</span>
+								<span class="px-2 py-0.5 border border-shadow bg-background">{origin.via}</span>
+								<span class="text-info">→</span>
+								{#if db.stages[origin.target]}
+									<a href={`#unit/${origin.target}`} class="btn-tag text-xs">{origin.target}</a>
+								{:else}
+									<span class="px-2 py-0.5 border border-shadow bg-background">{origin.target}</span>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
 			{:else}
 				<div class="trace-chain flex flex-col gap-3">
 					{#each trace.blocks as block}
@@ -291,6 +326,22 @@ $effect(() => {
 								<a href={`#unit/${block.stage}`} class="btn-outline text-xs">{block.label}</a>
 								<span class="text-info">→</span>
 								<span class="px-2 py-0.5 border border-accent/40 bg-accent/15 text-accent">{block.end}</span>
+							</div>
+						{:else if block.type === "indium"}
+							<div class="trace-step flex flex-col gap-2 p-3 border border-shadow bg-block/40 text-xs">
+								<p class="text-secondary leading-relaxed">洗净方铅矿 27 份与洗净闪锌矿 9 份合批，洗净锂云母留存。</p>
+								<div class="flex flex-wrap items-center gap-2 font-mono">
+									<a href="#unit/洗净矿专存" class="btn-tag text-xs">洗净矿专存</a>
+									<span class="text-info">→</span>
+									<span class="px-2 py-0.5 border border-shadow bg-background">定向物品导管</span>
+									<span class="text-info">→</span>
+									<a href="#unit/特殊处理" class="btn-tag text-xs">特殊处理</a>
+									<span class="text-info">→</span>
+									<span class="px-2 py-0.5 border border-shadow bg-background">铅锌溶液 72,000 L</span>
+									<span class="text-info">→</span>
+									<a href="#unit/电解" class="btn-tag text-xs">电解</a>
+								</div>
+								<p class="text-secondary leading-relaxed">每轮产铟粉 1 份。9 批电解另得铅粉 27、银粉 9、锌粉 9、硫粉 36 和普通水 18,000 L。</p>
 							</div>
 						{:else if block.type === "rare-action"}
 							<a href={`#unit/${block.stage}`} class="btn-solid justify-center text-xs"> 查看 {block.stage} 完整路线 → </a>

@@ -17,13 +17,21 @@ export interface StageInfo {
 	method: string;
 	samples: string[];
 	setup?: RecipeSetup;
+	network: StageNetwork;
+}
+
+export interface StageNetwork {
+	subnet: string;
+	machine: string;
+	port: string;
+	note: string;
 }
 
 export interface RouteEdge {
 	from: string;
 	to: string;
 	count: number;
-	rawCount: number;
+	rawCount?: number;
 	examples: string[];
 }
 
@@ -150,6 +158,87 @@ export interface SupplyData {
 	stages: string[];
 }
 
+export interface TransportNode {
+	stage: string;
+	host: string;
+	line: number;
+	task: string;
+	machine: string;
+	url: string;
+	seq: number;
+	device: string;
+	deviceNo: number;
+}
+
+/** One material hop between two machines, stages or stores. `source` / `target` are the stages that physically host both ends. */
+export interface TransportEdge {
+	src: string;
+	dst: string;
+	source: string;
+	target: string;
+	name: string;
+	id: string;
+	qty: number;
+	demand?: number;
+	chance: number;
+	fluid: boolean;
+	via: string;
+	roll?: number;
+	note?: string;
+	recover?: boolean;
+	mode?: string;
+}
+
+export interface TransportRule {
+	stage: string;
+	rule: string;
+	priority: number;
+	items: string[];
+}
+
+export interface TransportBulk {
+	source: string;
+	target: string;
+	items: number[];
+	via: string;
+}
+
+export interface TransportData {
+	nodes: Record<string, TransportNode>;
+	edges: TransportEdge[];
+	rules: TransportRule[];
+	feeds: TransportEdge[];
+	pipes: TransportEdge[];
+	bulk: TransportBulk[];
+}
+
+export interface RawGraphNode {
+	id: string;
+	title: string;
+	sub: string;
+	kind: string;
+	url?: string;
+	extra?: string;
+	host?: string;
+	ref?: string;
+}
+
+export interface RawGraphEdge {
+	src: string;
+	dst: string;
+	label: string;
+	kind: string;
+	detail: string;
+	both?: boolean;
+}
+
+export interface RawGraph {
+	nodes: RawGraphNode[];
+	edges: RawGraphEdge[];
+}
+
+export type GraphsData = Record<string, RawGraph>;
+
 export interface TopologyData {
 	lanes: string[][];
 	stages: Record<string, StageInfo>;
@@ -157,28 +246,36 @@ export interface TopologyData {
 		stats?: Record<string, number>;
 		edges: RouteEdge[];
 		raw: RawOreEntry[];
-		items: Record<number, RouteItem> | RouteItem[];
+		items: RouteItem[];
 		lookup: number[];
 	};
 	mono: RareEarthFlow;
 	bast: RareEarthFlow;
 	ps: PsData;
+	indium: { steps: RareEarthStep[] };
 	supply: SupplyData;
+	transport: TransportData;
 }
 
-export type ViewTab = "home" | "unit" | "supply" | "ore" | "cards";
+export type ViewTab = "home" | "unit" | "links" | "supply" | "ore" | "cards";
 
 export const MONO_STAGE = "独居石处理";
 export const BAST_STAGE = "氟碳镧铈矿处理";
 export const PS_STAGE = "过硫酸钠浸洗";
 export const HUB_NAME = "分拣主网";
+export const INDIUM_STAGE = "特殊处理";
+export const ELECTRO_STAGE = "电解";
+export const STOCK_STAGE = "成品归仓";
+export const EXTERNAL_NAME = "外部网络";
+export const RECOVERY_NAME = "流体回收";
 export const PS_REAGENT_PATH = `unit/${PS_STAGE}/药剂自补`;
 
 export const LANE_TITLES = ["初碎与洗矿", "专项处理", "分选与精制", "库存与出口"];
 
 export const TABS: { key: ViewTab; label: string; icon: `${string}--${string}` }[] = [
 	{ key: "home", label: "环节总图", icon: "lucide--network" },
-	{ key: "unit", label: "环节流向", icon: "lucide--git-branch" },
+	{ key: "unit", label: "环节子图", icon: "lucide--git-branch" },
+	{ key: "links", label: "物料连线", icon: "lucide--cable" },
 	{ key: "supply", label: "外部网络", icon: "lucide--waypoints" },
 	{ key: "ore", label: "矿物追踪", icon: "lucide--search" },
 	{ key: "cards", label: "矿典卡", icon: "lucide--filter" }
@@ -241,6 +338,7 @@ export const RARE_LINES: Record<string, RareLineMeta> = {
 export const DOWNLOAD_FILES: { file: string; label: string; ext: string; openNewTab?: boolean }[] = [
 	{ file: "/works/luv-ae/overview.html", label: "简明网络总览", ext: "HTML", openNewTab: true },
 	{ file: "/works/luv-ae/filters.txt", label: "矿典规则", ext: "TXT" },
+	{ file: "/works/luv-ae/transport.csv", label: "物品与流体连线", ext: "CSV" },
 	{ file: "/works/luv-ae/routes.csv", label: "粗矿路线", ext: "CSV" },
 	{ file: "/works/luv-ae/process-settings.csv", label: "工序、机器与编程电路", ext: "CSV" },
 	{ file: "/works/luv-ae/supply.csv", label: "外部网络补料清单", ext: "CSV" },
@@ -252,9 +350,44 @@ export function formatCount(n: number): string {
 	return Number(n).toLocaleString("en-US");
 }
 
-export function formatPriority(v: string | number): string {
-	const num = Number(v);
-	return num > 0 ? `+${num}` : String(v);
+/** v2 sorts by mutually exclusive rules, so a stage is described by how it matches rather than by a priority number. */
+export function matchLabel(stage: Pick<StageInfo, "rule" | "samples">): string {
+	return stage.rule ? "矿典互斥" : stage.samples.length ? "实物白名单" : "源端缓冲";
+}
+
+export const LINK_MODES = [
+	{ key: "管道", title: "跨环节管道" },
+	{ key: "物品", title: "跨环节物品" },
+	{ key: "环节内", title: "环节内部" },
+	{ key: "外供", title: "外部补料" },
+	{ key: "回收", title: "成品与回收" },
+	{ key: "全部", title: "全部" }
+] as const;
+
+/** Transport node key of a recipe line, e.g. `mono:51330`. */
+export function transportRef(stage: string, line: number | string): string {
+	const prefix = stage === MONO_STAGE ? "mono" : stage === BAST_STAGE ? "bast" : stage === PS_STAGE ? "ps" : "indium";
+	return `${prefix}:${line}`;
+}
+
+export function formatQty(fluid: boolean, n: number | undefined): string {
+	if (n == null) return "";
+	return fluid ? `${formatCount(n)} L` : `×${formatCount(n)}`;
+}
+
+export function formatChance(chance: number): string {
+	return chance < 10000 ? ` · ${chance / 100}%` : "";
+}
+
+/** Where a transport endpoint (machine key, stage or store name) lives in the app. */
+export function endpointUrl(db: TopologyData, key: string): string {
+	const node = db.transport.nodes[key];
+	if (node) return node.url;
+	if (db.stages[key]) return `unit/${key}`;
+	if (key === HUB_NAME) return "home";
+	if (key === "制药储氢罐") return PS_REAGENT_PATH;
+	if (key === EXTERNAL_NAME) return "supply";
+	return "";
 }
 
 export function formatCircuit(setup?: RecipeSetup): string {
@@ -303,7 +436,7 @@ export function parseHash(rawHash: string): ParsedRoute {
 		p2 = "药剂自补";
 	}
 
-	const validTabs: ViewTab[] = ["home", "unit", "supply", "ore", "cards"];
+	const validTabs: ViewTab[] = ["home", "unit", "links", "supply", "ore", "cards"];
 	const view: ViewTab = validTabs.includes(v as ViewTab) ? (v as ViewTab) : "home";
 	return { view, param1: p1, param2: p2, param3: p3, param4: p4 };
 }

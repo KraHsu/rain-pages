@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="generator" content="archify 2.16.0">
-  <title>LuV 矿物处理 · 环节与接口</title>
+  <title>LuV 矿物处理 · 互斥分拣与共用电解</title>
   <script>
     // Resolve the theme before first paint so light-preference users don't
     // see a dark flash. The toolbar script below re-applies with UI state.
@@ -4955,7 +4955,7 @@
            data-preset-badge-blueprint="蓝图 / 修订 01"
            data-preset-badge-editorial="编辑风格 / 现场笔记">
         <div class="pulse-dot"></div>
-        <h1>LuV 矿物处理 · 环节与接口</h1>
+        <h1>LuV 矿物处理 · 互斥分拣与共用电解</h1>
       </div>
     </div>
 
@@ -5005,7 +5005,7 @@
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / 图版 04">
       <svg viewBox="0 0 1250 640" role="img" lang="zh-CN" aria-labelledby="archify-diagram-title archify-diagram-description" data-preset="classic" data-quality-profile="showcase">
-        <title id="archify-diagram-title">LuV 矿物处理 · 环节与接口</title>
+        <title id="archify-diagram-title">LuV 矿物处理 · 互斥分拣与共用电解</title>
         <desc id="archify-diagram-description">由 Archify 生成的架构图。</desc>
         <!-- Definitions -->
         <defs>
@@ -5033,21 +5033,22 @@
 
 
         <!-- Connection paths (before components for correct z-order) -->
-        <path data-edge-from="input" data-edge-to="d" data-edge-label="输入" data-edge-key="0" data-edge-id="feed" data-composition-points="220,280;340,280" d="M 220 280 L 340 280" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="d" data-edge-to="branch" data-edge-label="写入接口" data-edge-key="1" data-edge-id="dispatch" data-composition-points="546,273;680,273" d="M 546 273 L 680 273" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="branch" data-edge-to="gt" data-edge-label="按需取料" data-edge-key="2" data-edge-id="consume" data-composition-points="890,280;1010,280" d="M 890 280 L 1010 280" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="gt" data-edge-to="d" data-edge-label="固体产物回流分拣" data-edge-key="3" data-edge-id="return" data-composition-points="1103,240;1103,216;443,216;443,240" d="M 1103 240 L 1103 224 Q 1103 216 1095 216 L 451 216 Q 443 216 443 224 L 443 240" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="d" data-edge-to="x" data-edge-label="未匹配或满仓" data-edge-key="4" data-edge-id="overflow" data-composition-points="443,320;443,344;244,344;244,503;220,503" d="M 443 320 L 443 336 Q 443 344 435 344 L 252 344 Q 244 344 244 352 L 244 495 Q 244 503 236 503 L 220 503" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="x" data-edge-to="input" data-edge-label="积压时暂停" data-edge-key="5" data-edge-id="stop" data-composition-points="130,463;130,320" d="M 130 463 L 130 320" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
-        <path data-edge-from="d" data-edge-to="y" data-edge-label="成品" data-edge-key="6" data-edge-id="final" data-composition-points="443,320;443,463" d="M 443 320 L 443 463" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="d" data-edge-to="g" data-edge-label="气冰接口" data-edge-key="7" data-edge-id="gas" data-composition-points="546,287;570,287;570,439;785,439;785,463" d="M 546 287 L 562 287 Q 570 287 570 295 L 570 431 Q 570 439 578 439 L 777 439 Q 785 439 785 447 L 785 463" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="g" data-edge-to="tank" data-edge-label="流体输出" data-edge-key="8" data-edge-id="store" data-composition-points="890,503;1010,503" d="M 890 503 L 1010 503" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="d" data-edge-to="washstore" data-edge-label="+200" data-edge-key="9" data-edge-id="special" data-composition-points="443,240;443,138" d="M 443 240 L 443 138" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="external" data-edge-to="gt" data-edge-label="按缺口补料" data-edge-key="10" data-edge-id="supply" data-composition-points="1117,130;1117,240" d="M 1117 130 L 1117 240" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="input" data-edge-to="d" data-edge-label="已匹配物品" data-edge-key="0" data-edge-id="feed" data-composition-points="220,280;333,280" d="M 220 280 L 333 280" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="d" data-edge-to="branch" data-edge-label="矿典互斥" data-edge-key="1" data-edge-id="dispatch" data-composition-points="553,280;671,280" d="M 553 280 L 671 280" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="branch" data-edge-to="gt" data-edge-label="子网供料" data-edge-key="2" data-edge-id="consume" data-composition-points="899,280;1008,280" d="M 899 280 L 1008 280" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="gt" data-edge-to="d" data-edge-label="固体产物回主网分拣" data-edge-key="3" data-edge-id="return" data-composition-points="1111,240;1111,216;450,216;450,240" d="M 1111 240 L 1111 224 Q 1111 216 1103 216 L 458 216 Q 450 216 450 224 L 450 240" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="input" data-edge-to="x" data-edge-label="检查留存物" data-edge-key="4" data-edge-id="inspect" data-composition-points="130,320;130,467" d="M 130 320 L 130 467" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+        <path data-edge-from="d" data-edge-to="y" data-edge-label="成品" data-edge-key="5" data-edge-id="final" data-composition-points="443,320;443,467" d="M 443 320 L 443 467" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="gt" data-edge-to="dissolve" data-edge-label="独居石泥浆" data-edge-key="6" data-edge-id="slurry" data-composition-points="1111,320;1111,467" d="M 1111 320 L 1111 467" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="dissolve" data-edge-to="sift" data-edge-label="稀释泥浆" data-edge-key="7" data-edge-id="diluted" data-composition-points="1008,507;899,507" d="M 1008 507 L 899 507" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="d" data-edge-to="washstore" data-edge-label="三种洗净矿" data-edge-key="8" data-edge-id="store" data-composition-points="436,240;436,185;130,185;130,130" d="M 436 240 L 436 193 Q 436 185 428 185 L 138 185 Q 130 185 130 177 L 130 130" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="washstore" data-edge-to="special" data-edge-label="物品导管" data-edge-key="9" data-edge-id="ore-pipe" data-composition-points="230,90;333,90" d="M 230 90 L 333 90" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="special" data-edge-to="electrolysis" data-edge-label="铅锌溶液专管" data-edge-key="10" data-edge-id="solution-pipe" data-composition-points="553,90;671,90" d="M 553 90 L 671 90" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="centrifuge" data-edge-to="electrolysis" data-edge-label="氯甲烷专管" data-edge-key="11" data-edge-id="gas-pipe" data-composition-points="994,90;899,90" d="M 994 90 L 899 90" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
 
         <!-- Components -->
-        <g id="node-input" data-node-id="input" data-node-label="统一投料" tabindex="0" role="button" aria-label="聚焦统一投料，原矿与半成品, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="原矿与半成品" data-node-context="架构组件">
-          <title>统一投料 · 原矿与半成品 · 架构组件</title>
+        <g id="node-input" data-node-id="input" data-node-label="统一投料" tabindex="0" role="button" aria-label="聚焦统一投料，独立入口缓冲, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="独立入口缓冲" data-node-context="架构组件">
+          <title>统一投料 · 独立入口缓冲 · 架构组件</title>
           <rect x="40" y="240" width="180" height="80" rx="6" class="c-mask"/>
           <rect x="40" y="240" width="180" height="80" rx="6" class="c-external" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 246) scale(0.6875)">
@@ -5055,161 +5056,187 @@
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="130" y="278" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">统一投料</text>
-        <text data-detail="context" x="130" y="294" class="t-muted" font-size="9" text-anchor="middle">原矿与半成品</text>
+        <text data-detail="context" x="130" y="294" class="t-muted" font-size="9" text-anchor="middle">独立入口缓冲</text>
         </g>
 
-        <g id="node-d" data-node-id="d" data-node-label="分拣主网" tabindex="0" role="button" aria-label="聚焦分拣主网，按矿典与优先级分流, 架构组件" aria-pressed="false" data-node-kind="messagebus" data-node-sublabel="按矿典与优先级分流" data-node-context="架构组件">
-          <title>分拣主网 · 按矿典与优先级分流 · 架构组件</title>
-          <rect x="340" y="240" width="206" height="80" rx="6" class="c-mask"/>
-          <rect x="340" y="240" width="206" height="80" rx="6" class="c-messagebus" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="messagebus" class="semantic-sigil s-messagebus" transform="translate(346 246) scale(0.6875)">
+        <g id="node-d" data-node-id="d" data-node-label="分拣主网" tabindex="0" role="button" aria-label="聚焦分拣主网，仅写存储总线, 架构组件" aria-pressed="false" data-node-kind="messagebus" data-node-sublabel="仅写存储总线" data-node-context="架构组件">
+          <title>分拣主网 · 仅写存储总线 · 架构组件</title>
+          <rect x="333" y="240" width="220" height="80" rx="6" class="c-mask"/>
+          <rect x="333" y="240" width="220" height="80" rx="6" class="c-messagebus" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="messagebus" class="semantic-sigil s-messagebus" transform="translate(339 246) scale(0.6875)">
             <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>
             <circle cx="5" cy="4.5" r="1" class="sigil-fill"/>
             <circle cx="10.5" cy="8" r="1" class="sigil-fill"/>
             <circle cx="7" cy="11.5" r="1" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="443" y="278" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">分拣主网</text>
-        <text data-detail="context" x="443" y="294" class="t-muted" font-size="9" text-anchor="middle">按矿典与优先级分流</text>
+        <text data-detail="context" x="443" y="294" class="t-muted" font-size="9" text-anchor="middle">仅写存储总线</text>
         </g>
 
-        <g id="node-branch" data-node-id="branch" data-node-label="加工环节" tabindex="0" role="button" aria-label="聚焦加工环节，+100 · 每环节一个接口, 架构组件" aria-pressed="false" data-node-kind="database" data-node-sublabel="+100 · 每环节一个接口" data-node-context="架构组件">
-          <title>加工环节 · +100 · 每环节一个接口 · 架构组件</title>
-          <rect x="680" y="240" width="210" height="80" rx="6" class="c-mask"/>
-          <rect x="680" y="240" width="210" height="80" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(686 246) scale(0.6875)">
-            <ellipse cx="8" cy="4" rx="5" ry="2"/>
-            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+        <g id="node-branch" data-node-id="branch" data-node-label="各子网 ME 接口" tabindex="0" role="button" aria-label="聚焦各子网 ME 接口，按矿种与加工阶段分流, 架构组件" aria-pressed="false" data-node-kind="messagebus" data-node-sublabel="按矿种与加工阶段分流" data-node-context="架构组件">
+          <title>各子网 ME 接口 · 按矿种与加工阶段分流 · 架构组件</title>
+          <rect x="671" y="240" width="228" height="80" rx="6" class="c-mask"/>
+          <rect x="671" y="240" width="228" height="80" rx="6" class="c-messagebus" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="messagebus" class="semantic-sigil s-messagebus" transform="translate(677 246) scale(0.6875)">
+            <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>
+            <circle cx="5" cy="4.5" r="1" class="sigil-fill"/>
+            <circle cx="10.5" cy="8" r="1" class="sigil-fill"/>
+            <circle cx="7" cy="11.5" r="1" class="sigil-fill"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="785" y="278" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">加工环节</text>
-        <text data-detail="context" x="785" y="294" class="t-muted" font-size="9" text-anchor="middle">+100 · 每环节一个接口</text>
+          <text data-node-label="" data-detail-anchor="" x="785" y="278" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">各子网 ME 接口</text>
+        <text data-detail="context" x="785" y="294" class="t-muted" font-size="9" text-anchor="middle">按矿种与加工阶段分流</text>
         </g>
 
-        <g id="node-gt" data-node-id="gt" data-node-label="环节内部" tabindex="0" role="button" aria-label="聚焦环节内部，中间物在本地流转, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="中间物在本地流转" data-node-context="架构组件">
-          <title>环节内部 · 中间物在本地流转 · 架构组件</title>
-          <rect x="1010" y="240" width="200" height="80" rx="6" class="c-mask"/>
-          <rect x="1010" y="240" width="200" height="80" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1016 246) scale(0.6875)">
+        <g id="node-gt" data-node-id="gt" data-node-label="加工工序" tabindex="0" role="button" aria-label="聚焦加工工序，示例 · 独居石煮解, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="示例 · 独居石煮解" data-node-context="架构组件">
+          <title>加工工序 · 示例 · 独居石煮解 · 架构组件</title>
+          <rect x="1008" y="240" width="206" height="80" rx="6" class="c-mask"/>
+          <rect x="1008" y="240" width="206" height="80" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1014 246) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="1110" y="278" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">环节内部</text>
-        <text data-detail="context" x="1110" y="294" class="t-muted" font-size="9" text-anchor="middle">中间物在本地流转</text>
+          <text data-node-label="" data-detail-anchor="" x="1111" y="278" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">加工工序</text>
+        <text data-detail="context" x="1111" y="294" class="t-muted" font-size="9" text-anchor="middle">示例 · 独居石煮解</text>
         </g>
 
-        <g id="node-x" data-node-id="x" data-node-label="异常检查" tabindex="0" role="button" aria-label="聚焦异常检查，未匹配或溢出, 架构组件" aria-pressed="false" data-node-kind="security" data-node-sublabel="未匹配或溢出" data-node-context="架构组件">
-          <title>异常检查 · 未匹配或溢出 · 架构组件</title>
-          <rect x="40" y="463" width="180" height="80" rx="6" class="c-mask"/>
-          <rect x="40" y="463" width="180" height="80" rx="6" class="c-security" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(46 469) scale(0.6875)">
+        <g id="node-x" data-node-id="x" data-node-label="异常检查" tabindex="0" role="button" aria-label="聚焦异常检查，未知物品留在入口, 架构组件" aria-pressed="false" data-node-kind="security" data-node-sublabel="未知物品留在入口" data-node-context="架构组件">
+          <title>异常检查 · 未知物品留在入口 · 架构组件</title>
+          <rect x="30" y="467" width="200" height="80" rx="6" class="c-mask"/>
+          <rect x="30" y="467" width="200" height="80" rx="6" class="c-security" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(36 473) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="130" y="501" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">异常检查</text>
-        <text data-detail="context" x="130" y="517" class="t-muted" font-size="9" text-anchor="middle">未匹配或溢出</text>
+          <text data-node-label="" data-detail-anchor="" x="130" y="505" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">异常检查</text>
+        <text data-detail="context" x="130" y="521" class="t-muted" font-size="9" text-anchor="middle">未知物品留在入口</text>
         </g>
 
-        <g id="node-y" data-node-id="y" data-node-label="成品归仓" tabindex="0" role="button" aria-label="聚焦成品归仓，0 · 矿典与实物双入口, 架构组件" aria-pressed="false" data-node-kind="database" data-node-sublabel="0 · 矿典与实物双入口" data-node-context="架构组件">
-          <title>成品归仓 · 0 · 矿典与实物双入口 · 架构组件</title>
-          <rect x="340" y="463" width="206" height="80" rx="6" class="c-mask"/>
-          <rect x="340" y="463" width="206" height="80" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(346 469) scale(0.6875)">
+        <g id="node-y" data-node-id="y" data-node-label="成品归仓" tabindex="0" role="button" aria-label="聚焦成品归仓，成品过滤排除中间粉, 架构组件" aria-pressed="false" data-node-kind="database" data-node-sublabel="成品过滤排除中间粉" data-node-context="架构组件">
+          <title>成品归仓 · 成品过滤排除中间粉 · 架构组件</title>
+          <rect x="333" y="467" width="220" height="80" rx="6" class="c-mask"/>
+          <rect x="333" y="467" width="220" height="80" rx="6" class="c-database" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(339 473) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="443" y="501" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">成品归仓</text>
-        <text data-detail="context" x="443" y="517" class="t-muted" font-size="9" text-anchor="middle">0 · 矿典与实物双入口</text>
+          <text data-node-label="" data-detail-anchor="" x="443" y="505" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">成品归仓</text>
+        <text data-detail="context" x="443" y="521" class="t-muted" font-size="9" text-anchor="middle">成品过滤排除中间粉</text>
         </g>
 
-        <g id="node-g" data-node-id="g" data-node-label="气冰提取" tabindex="0" role="button" aria-label="聚焦气冰提取，+100 · 管道分流, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="+100 · 管道分流" data-node-context="架构组件">
-          <title>气冰提取 · +100 · 管道分流 · 架构组件</title>
-          <rect x="680" y="463" width="210" height="80" rx="6" class="c-mask"/>
-          <rect x="680" y="463" width="210" height="80" rx="6" class="c-backend" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(686 469) scale(0.6875)">
+        <g id="node-sift" data-node-id="sift" data-node-label="筛矿" tabindex="0" role="button" aria-label="聚焦筛矿，分出独居石硫酸盐粉, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="分出独居石硫酸盐粉" data-node-context="架构组件">
+          <title>筛矿 · 分出独居石硫酸盐粉 · 架构组件</title>
+          <rect x="671" y="467" width="228" height="80" rx="6" class="c-mask"/>
+          <rect x="671" y="467" width="228" height="80" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(677 473) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="785" y="501" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">气冰提取</text>
-        <text data-detail="context" x="785" y="517" class="t-muted" font-size="9" text-anchor="middle">+100 · 管道分流</text>
+          <text data-node-label="" data-detail-anchor="" x="785" y="505" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">筛矿</text>
+        <text data-detail="context" x="785" y="521" class="t-muted" font-size="9" text-anchor="middle">分出独居石硫酸盐粉</text>
         </g>
 
-        <g id="node-tank" data-node-id="tank" data-node-label="七个独立储罐" tabindex="0" role="button" aria-label="聚焦七个独立储罐，按气体分别存放, 架构组件" aria-pressed="false" data-node-kind="database" data-node-sublabel="按气体分别存放" data-node-context="架构组件">
-          <title>七个独立储罐 · 按气体分别存放 · 架构组件</title>
-          <rect x="1010" y="463" width="200" height="80" rx="6" class="c-mask"/>
-          <rect x="1010" y="463" width="200" height="80" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(1016 469) scale(0.6875)">
+        <g id="node-dissolve" data-node-id="dissolve" data-node-label="定比溶解" tabindex="0" role="button" aria-label="聚焦定比溶解，流体走管道，不进 AE, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="流体走管道，不进 AE" data-node-context="架构组件">
+          <title>定比溶解 · 流体走管道，不进 AE · 架构组件</title>
+          <rect x="1008" y="467" width="206" height="80" rx="6" class="c-mask"/>
+          <rect x="1008" y="467" width="206" height="80" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1014 473) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="1111" y="505" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">定比溶解</text>
+        <text data-detail="context" x="1111" y="521" class="t-muted" font-size="9" text-anchor="middle">流体走管道，不进 AE</text>
+        </g>
+
+        <g id="node-washstore" data-node-id="washstore" data-node-label="洗净矿专存" tabindex="0" role="button" aria-label="聚焦洗净矿专存，锂云母留在专仓, 架构组件" aria-pressed="false" data-node-kind="database" data-node-sublabel="锂云母留在专仓" data-node-context="架构组件">
+          <title>洗净矿专存 · 锂云母留在专仓 · 架构组件</title>
+          <rect x="30" y="50" width="200" height="80" rx="6" class="c-mask"/>
+          <rect x="30" y="50" width="200" height="80" rx="6" class="c-database" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(36 56) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="1110" y="501" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">七个独立储罐</text>
-        <text data-detail="context" x="1110" y="517" class="t-muted" font-size="9" text-anchor="middle">按气体分别存放</text>
+          <text data-node-label="" data-detail-anchor="" x="130" y="88" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">洗净矿专存</text>
+        <text data-detail="context" x="130" y="104" class="t-muted" font-size="9" text-anchor="middle">锂云母留在专仓</text>
         </g>
 
-        <g id="node-washstore" data-node-id="washstore" data-node-label="洗净矿专存" tabindex="0" role="button" aria-label="聚焦洗净矿专存，方铅矿、闪锌矿、锂云母, 架构组件" aria-pressed="false" data-node-kind="database" data-node-sublabel="方铅矿、闪锌矿、锂云母" data-node-context="架构组件">
-          <title>洗净矿专存 · 方铅矿、闪锌矿、锂云母 · 架构组件</title>
-          <rect x="327" y="58" width="232" height="80" rx="6" class="c-mask"/>
-          <rect x="327" y="58" width="232" height="80" rx="6" class="c-database" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(333 64) scale(0.6875)">
-            <ellipse cx="8" cy="4" rx="5" ry="2"/>
-            <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
+        <g id="node-special" data-node-id="special" data-node-label="特殊处理" tabindex="0" role="button" aria-label="聚焦特殊处理，洗净方铅矿与闪锌矿 3∶1, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="洗净方铅矿与闪锌矿 3∶1" data-node-context="架构组件">
+          <title>特殊处理 · 洗净方铅矿与闪锌矿 3∶1 · 架构组件</title>
+          <rect x="333" y="50" width="220" height="80" rx="6" class="c-mask"/>
+          <rect x="333" y="50" width="220" height="80" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(339 56) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="443" y="96" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">洗净矿专存</text>
-        <text data-detail="context" x="443" y="112" class="t-muted" font-size="9" text-anchor="middle">方铅矿、闪锌矿、锂云母</text>
+          <text data-node-label="" data-detail-anchor="" x="443" y="88" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">特殊处理</text>
+        <text data-detail="context" x="443" y="104" class="t-muted" font-size="9" text-anchor="middle">洗净方铅矿与闪锌矿 3∶1</text>
         </g>
 
-        <g id="node-external" data-node-id="external" data-node-label="外部网络" tabindex="0" role="button" aria-label="聚焦外部网络，补给粉末、气体与液体, 架构组件" aria-pressed="false" data-node-kind="external" data-node-sublabel="补给粉末、气体与液体" data-node-context="架构组件">
-          <title>外部网络 · 补给粉末、气体与液体 · 架构组件</title>
-          <rect x="1010" y="50" width="200" height="80" rx="6" class="c-mask"/>
-          <rect x="1010" y="50" width="200" height="80" rx="6" class="c-external" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(1016 56) scale(0.6875)">
-            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
-            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
+        <g id="node-electrolysis" data-node-id="electrolysis" data-node-label="电解" tabindex="0" role="button" aria-label="聚焦电解，共用 · 含独居石线 5 道电解, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="共用 · 含独居石线 5 道电解" data-node-context="架构组件">
+          <title>电解 · 共用 · 含独居石线 5 道电解 · 架构组件</title>
+          <rect x="671" y="50" width="228" height="80" rx="6" class="c-mask"/>
+          <rect x="671" y="50" width="228" height="80" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(677 56) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="1110" y="88" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">外部网络</text>
-        <text data-detail="context" x="1110" y="104" class="t-muted" font-size="9" text-anchor="middle">补给粉末、气体与液体</text>
+          <text data-node-label="" data-detail-anchor="" x="785" y="88" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">电解</text>
+        <text data-detail="context" x="785" y="104" class="t-muted" font-size="9" text-anchor="middle">共用 · 含独居石线 5 道电解</text>
+        </g>
+
+        <g id="node-centrifuge" data-node-id="centrifuge" data-node-label="副粉离心" tabindex="0" role="button" aria-label="聚焦副粉离心，每 4 份饱和粉产 400 L 氯甲烷, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="每 4 份饱和粉产 400 L 氯甲烷" data-node-context="架构组件">
+          <title>副粉离心 · 每 4 份饱和粉产 400 L 氯甲烷 · 架构组件</title>
+          <rect x="994" y="50" width="234" height="80" rx="6" class="c-mask"/>
+          <rect x="994" y="50" width="234" height="80" rx="6" class="c-backend" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1000 56) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="1111" y="88" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">副粉离心</text>
+        <text data-detail="context" x="1111" y="104" class="t-muted" font-size="9" text-anchor="middle">每 4 份饱和粉产 400 L 氯甲烷</text>
         </g>
 
         <!-- Connection labels -->
-        <g data-detail="context" data-edge-from="input" data-edge-to="d" data-edge-label="输入" data-edge-key="0" data-edge-id="feed">
-          <rect x="265" y="290" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="280" y="300" class="t-backend" font-size="8" text-anchor="middle">输入</text>
+        <g data-detail="context" data-edge-from="input" data-edge-to="d" data-edge-label="已匹配物品" data-edge-key="0" data-edge-id="feed">
+          <rect x="247.5" y="260" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="276.5" y="270" class="t-backend" font-size="8" text-anchor="middle">已匹配物品</text>
         </g>
-        <g data-detail="context" data-edge-from="d" data-edge-to="branch" data-edge-label="写入接口" data-edge-key="1" data-edge-id="dispatch">
-          <rect x="588.8" y="253" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="613" y="263" class="t-backend" font-size="8" text-anchor="middle">写入接口</text>
+        <g data-detail="context" data-edge-from="d" data-edge-to="branch" data-edge-label="矿典互斥" data-edge-key="1" data-edge-id="dispatch">
+          <rect x="587.8" y="260" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="612" y="270" class="t-backend" font-size="8" text-anchor="middle">矿典互斥</text>
         </g>
-        <g data-detail="context" data-edge-from="branch" data-edge-to="gt" data-edge-label="按需取料" data-edge-key="2" data-edge-id="consume">
-          <rect x="925.8" y="260" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="950" y="270" class="t-backend" font-size="8" text-anchor="middle">按需取料</text>
+        <g data-detail="context" data-edge-from="branch" data-edge-to="gt" data-edge-label="子网供料" data-edge-key="2" data-edge-id="consume">
+          <rect x="929.3" y="260" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="953.5" y="270" class="t-backend" font-size="8" text-anchor="middle">子网供料</text>
         </g>
-        <g data-detail="context" data-edge-from="gt" data-edge-to="d" data-edge-label="固体产物回流分拣" data-edge-key="3" data-edge-id="return">
-          <rect x="729.6" y="196" width="86.8" height="14" rx="3" class="c-mask"/>
-          <text x="773" y="206" class="t-muted" font-size="8" text-anchor="middle">固体产物回流分拣</text>
+        <g data-detail="context" data-edge-from="gt" data-edge-to="d" data-edge-label="固体产物回主网分拣" data-edge-key="3" data-edge-id="return">
+          <rect x="732.3" y="196" width="96.39999999999999" height="14" rx="3" class="c-mask"/>
+          <text x="780.5" y="206" class="t-muted" font-size="8" text-anchor="middle">固体产物回主网分拣</text>
         </g>
-        <g data-detail="context" data-edge-from="d" data-edge-to="x" data-edge-label="未匹配或满仓" data-edge-key="4" data-edge-id="overflow">
-          <rect x="309.7" y="324" width="67.6" height="14" rx="3" class="c-mask"/>
-          <text x="343.5" y="334" class="t-muted" font-size="8" text-anchor="middle">未匹配或满仓</text>
+        <g data-detail="context" data-edge-from="input" data-edge-to="x" data-edge-label="检查留存物" data-edge-key="4" data-edge-id="inspect">
+          <rect x="101" y="390" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="130" y="400" class="t-messagebus" font-size="8" text-anchor="middle">检查留存物</text>
         </g>
-        <g data-detail="context" data-edge-from="x" data-edge-to="input" data-edge-label="积压时暂停" data-edge-key="5" data-edge-id="stop">
-          <rect x="101" y="443" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="130" y="453" class="t-messagebus" font-size="8" text-anchor="middle">积压时暂停</text>
-        </g>
-        <g data-detail="context" data-edge-from="d" data-edge-to="y" data-edge-label="成品" data-edge-key="6" data-edge-id="final">
+        <g data-detail="context" data-edge-from="d" data-edge-to="y" data-edge-label="成品" data-edge-key="5" data-edge-id="final">
           <rect x="435" y="390" width="30" height="14" rx="3" class="c-mask"/>
           <text x="450" y="400" class="t-muted" font-size="8" text-anchor="middle">成品</text>
         </g>
-        <g data-detail="context" data-edge-from="d" data-edge-to="g" data-edge-label="气冰接口" data-edge-key="7" data-edge-id="gas">
-          <rect x="545.8" y="343" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="570" y="353" class="t-muted" font-size="8" text-anchor="middle">气冰接口</text>
+        <g data-detail="context" data-edge-from="gt" data-edge-to="dissolve" data-edge-label="独居石泥浆" data-edge-key="6" data-edge-id="slurry">
+          <rect x="1082" y="390" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="1111" y="400" class="t-backend" font-size="8" text-anchor="middle">独居石泥浆</text>
         </g>
-        <g data-detail="context" data-edge-from="g" data-edge-to="tank" data-edge-label="流体输出" data-edge-key="8" data-edge-id="store">
-          <rect x="925.8" y="483" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="950" y="493" class="t-muted" font-size="8" text-anchor="middle">流体输出</text>
+        <g data-detail="context" data-edge-from="dissolve" data-edge-to="sift" data-edge-label="稀释泥浆" data-edge-key="7" data-edge-id="diluted">
+          <rect x="929.3" y="487" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="953.5" y="497" class="t-backend" font-size="8" text-anchor="middle">稀释泥浆</text>
         </g>
-        <g data-detail="context" data-edge-from="d" data-edge-to="washstore" data-edge-label="+200" data-edge-key="9" data-edge-id="special">
-          <rect x="420" y="161" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="435" y="171" class="t-muted" font-size="8" text-anchor="middle">+200</text>
+        <g data-detail="context" data-edge-from="d" data-edge-to="washstore" data-edge-label="三种洗净矿" data-edge-key="8" data-edge-id="store">
+          <rect x="254" y="165" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="283" y="175" class="t-muted" font-size="8" text-anchor="middle">三种洗净矿</text>
         </g>
-        <g data-detail="context" data-edge-from="external" data-edge-to="gt" data-edge-label="按缺口补料" data-edge-key="10" data-edge-id="supply">
-          <rect x="1088" y="160" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="1117" y="170" class="t-backend" font-size="8" text-anchor="middle">按缺口补料</text>
+        <g data-detail="context" data-edge-from="washstore" data-edge-to="special" data-edge-label="物品导管" data-edge-key="9" data-edge-id="ore-pipe">
+          <rect x="257.3" y="70" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="281.5" y="80" class="t-backend" font-size="8" text-anchor="middle">物品导管</text>
+        </g>
+        <g data-detail="context" data-edge-from="special" data-edge-to="electrolysis" data-edge-label="铅锌溶液专管" data-edge-key="10" data-edge-id="solution-pipe">
+          <rect x="578.2" y="70" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="612" y="80" class="t-backend" font-size="8" text-anchor="middle">铅锌溶液专管</text>
+        </g>
+        <g data-detail="context" data-edge-from="centrifuge" data-edge-to="electrolysis" data-edge-label="氯甲烷专管" data-edge-key="11" data-edge-id="gas-pipe">
+          <rect x="917.5" y="70" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="946.5" y="80" class="t-backend" font-size="8" text-anchor="middle">氯甲烷专管</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
@@ -5218,25 +5245,25 @@
         <!-- Legend -->
         <g data-legend="" data-legend-bridge="">
           <text x="40" y="604" class="t-primary" font-size="12" font-weight="650">图例</text>
-          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="后端" data-legend-x="40" data-legend-baseline="624" data-legend-width="63">
+          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="加工工序" data-legend-x="40" data-legend-baseline="624" data-legend-width="83">
             <rect x="40" y="615" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="62" y="624" class="t-muted" font-size="10" font-weight="500">后端</text>
+            <text x="62" y="624" class="t-muted" font-size="10" font-weight="500">加工工序</text>
           </g>
-          <g data-legend-semantic-kind="database" data-legend-kind="database" data-legend-label="数据库" data-legend-x="125" data-legend-baseline="624" data-legend-width="73">
-            <rect x="125" y="615" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
-            <text x="147" y="624" class="t-muted" font-size="10" font-weight="500">数据库</text>
+          <g data-legend-semantic-kind="database" data-legend-kind="database" data-legend-label="库存" data-legend-x="145" data-legend-baseline="624" data-legend-width="63">
+            <rect x="145" y="615" width="16" height="10" rx="2.5" class="c-database" stroke-width="1"/>
+            <text x="167" y="624" class="t-muted" font-size="10" font-weight="500">库存</text>
           </g>
-          <g data-legend-semantic-kind="security" data-legend-kind="security" data-legend-label="安全" data-legend-x="220" data-legend-baseline="624" data-legend-width="63">
-            <rect x="220" y="615" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
-            <text x="242" y="624" class="t-muted" font-size="10" font-weight="500">安全</text>
+          <g data-legend-semantic-kind="security" data-legend-kind="security" data-legend-label="异常处理" data-legend-x="230" data-legend-baseline="624" data-legend-width="83">
+            <rect x="230" y="615" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
+            <text x="252" y="624" class="t-muted" font-size="10" font-weight="500">异常处理</text>
           </g>
-          <g data-legend-semantic-kind="messagebus" data-legend-kind="messagebus" data-legend-label="消息总线" data-legend-x="305" data-legend-baseline="624" data-legend-width="83">
-            <rect x="305" y="615" width="16" height="10" rx="2.5" class="c-messagebus" stroke-width="1"/>
-            <text x="327" y="624" class="t-muted" font-size="10" font-weight="500">消息总线</text>
+          <g data-legend-semantic-kind="messagebus" data-legend-kind="messagebus" data-legend-label="AE 网络" data-legend-x="335" data-legend-baseline="624" data-legend-width="78">
+            <rect x="335" y="615" width="16" height="10" rx="2.5" class="c-messagebus" stroke-width="1"/>
+            <text x="357" y="624" class="t-muted" font-size="10" font-weight="500">AE 网络</text>
           </g>
-          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="外部系统" data-legend-x="410" data-legend-baseline="624" data-legend-width="83">
-            <rect x="410" y="615" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="432" y="624" class="t-muted" font-size="10" font-weight="500">外部系统</text>
+          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="外部供给" data-legend-x="435" data-legend-baseline="624" data-legend-width="83">
+            <rect x="435" y="615" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
+            <text x="457" y="624" class="t-muted" font-size="10" font-weight="500">外部供给</text>
           </g>
         </g>
       </svg>
