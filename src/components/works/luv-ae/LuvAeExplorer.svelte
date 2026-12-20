@@ -181,7 +181,7 @@ function hoverOnHome(node: GraphNode | null) {
 $effect(() => {
 	if (route.view !== "unit" || unitPart || !route.param2 || !unitModel) return;
 	const url = ["unit", route.param1, route.param2, route.param3, route.param4].filter(Boolean).join("/");
-	const node = unitModel.nodes.find(n => n.url === url);
+	const node = unitModel.nodes.find(n => n.url === url || n.urls?.includes(url));
 	if (node) pick = { node };
 });
 
@@ -460,7 +460,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 					</div>
 					<p class="pt-3 border-t border-dashed border-shadow text-xs text-secondary leading-relaxed">一项配方有多种产物时，每个产出槽单独列出。共用筛选机的两条钐残渣路线使用同一批量规则。</p>
 				{:else if pick && activeModel && !pickIsStage}
-					<GraphInspector {db} model={activeModel} {pick} onpick={next => (pick = next)} />
+					<GraphInspector {db} model={activeModel} {pick} onpick={next => (pick = next)} focusUrl={[route.view, route.param1, route.param2, route.param3, route.param4].filter(Boolean).join("/")} />
 				{:else if currentStageInfo}
 					<!-- 环节详情 -->
 					<div class="flex items-center justify-between gap-2 text-xs font-mono">

@@ -254,6 +254,8 @@
 	max-height: min(78dvh, 60rem);
 	padding: 0.75rem;
 	overscroll-behavior-x: contain;
+	/* Always reserve the bar so that it cannot change the layout by appearing. */
+	scrollbar-gutter: stable;
 	cursor: grab;
 }
 
@@ -350,8 +352,15 @@
 }
 
 .bp-node strong {
-	font-size: 0.8125rem;
+	font-size: 0.75rem;
 	font-weight: 700;
+	line-height: 1.2;
+	white-space: normal;
+	overflow-wrap: anywhere;
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
 }
 
 .bp-node small {

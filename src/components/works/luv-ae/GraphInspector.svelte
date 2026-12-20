@@ -9,9 +9,11 @@ interface Props {
 	model: GraphModel;
 	pick: NonNullable<GraphPick>;
 	onpick: (pick: GraphPick) => void;
+	/** Route of a deep link; the duty it names opens first on a multi-recipe machine. */
+	focusUrl?: string;
 }
 
-let { db, model, pick, onpick }: Props = $props();
+let { db, model, pick, onpick, focusUrl = "" }: Props = $props();
 
 interface Step {
 	task: string;
@@ -36,8 +38,21 @@ const KIND_NOTES: Record<string, string> = {
 
 let node = $derived("node" in pick ? pick.node : undefined);
 let edge = $derived("edge" in pick ? pick.edge : undefined);
-let record = $derived(node?.ref ? tr.nodes[node.ref] : undefined);
-let step = $derived(node?.ref ? steps.get(node.ref) : undefined);
+const GENERAL = "general";
+/** Everything one physical machine does: its ordinary stage duty plus each recipe routed to it. */
+let duties = $derived.by(() => {
+	if (!node) return [];
+	const list = (node.refs ?? []).map(ref => ({ key: ref, label: steps.get(ref)?.task ?? ref }));
+	return node.general ? [{ key: GENERAL, label: "常规工序" }, ...list] : list;
+});
+let chosen = $state<{ node: string; key: string }>();
+let dutyKey = $derived.by(() => {
+	if (node && chosen?.node === node.id && duties.some(d => d.key === chosen?.key)) return chosen.key;
+	return duties.find(d => tr.nodes[d.key]?.url === focusUrl)?.key ?? duties[0]?.key ?? "";
+});
+let record = $derived(tr.nodes[dutyKey]);
+let step = $derived(steps.get(dutyKey));
+let hostStage = $derived(node && dutyKey === GENERAL ? node.id.split("-")[0] : "");
 let related = $derived(node ? model.edges.map((e, index) => ({ e, index })).filter(({ e }) => e.src === node.id || e.dst === node.id) : []);
 
 function peerLabel(key: string, otherStage: string): string {
@@ -78,8 +93,8 @@ function outputsOf(ref: string): TransportEdge[][] {
 	<div class="flex items-center justify-between gap-2 text-xs font-mono">
 		{#if edge}
 			<span class="bp-key" data-kind={edge.kind}><span class="bp-key-line" aria-hidden="true"></span>{kindLabel(edge.kind)}</span>
-		{:else if record && node}
-			<span class="px-2 py-0.5 border border-accent/40 bg-accent/15 text-accent">{record.host === record.stage ? "本环节工序" : `${record.stage} · 借用本机`}</span>
+		{:else if node && duties.length}
+			<span class="px-2 py-0.5 border border-accent/40 bg-accent/15 text-accent">物理设备 · {duties.length} 道工序</span>
 		{:else}
 			<span class="px-2 py-0.5 border border-shadow bg-background text-secondary">连接端点</span>
 		{/if}
@@ -98,15 +113,32 @@ function outputsOf(ref: string): TransportEdge[][] {
 			<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs text-secondary leading-relaxed">{KIND_NOTES[edge.kind]}</p>
 		{/if}
 	{:else if node}
-		<h3 class="text-lg font-bold leading-snug">{node.title}</h3>
-		{#if record && step && node.ref}
+		<h3 class="text-lg font-bold leading-snug wrap-anywhere">{node.title}</h3>
+		{#if duties.length > 1}
+			<div class="flex flex-col gap-1.5">
+				<h4 class="text-xs font-mono font-bold text-secondary">本机承载的工序</h4>
+				<div class="flex flex-wrap gap-1.5">
+					{#each duties as duty (duty.key)}
+						<button type="button" class="btn-tag text-xs font-mono" class:btn-tag-active={duty.key === dutyKey} aria-pressed={duty.key === dutyKey} onclick={() => (chosen = { node: node.id, key: duty.key })}>{duty.label}</button>
+					{/each}
+				</div>
+			</div>
+		{/if}
+		{#if hostStage && db.stages[hostStage]}
+			{@const info = db.stages[hostStage]}
+			<p class="text-xs font-mono text-accent">常规工序 · {info.hint}</p>
+			<SetupBadge setup={info.setup} detailed={true} />
+			<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs text-secondary leading-relaxed">{info.note}</p>
+			<a href={`#cards/${hostStage}`} class="btn-outline justify-center text-xs">查看 {hostStage} 矿典卡 →</a>
+		{:else if record && step}
+			<p class="text-xs font-mono text-accent">{record.stage === record.host ? "本环节工序" : `${record.stage} 专线 · 借用本机`} · {step.task}</p>
 			<SetupBadge setup={step.setup} detailed={true} />
 			<p class="text-xs font-mono text-secondary">{record.device}</p>
 
 			<h4 class="text-xs font-mono font-bold text-secondary">每批入料</h4>
 			<ul class="flex flex-col gap-1.5 text-xs">
 				{#each step.inputs as m}
-					{@const senders = sendersOf(node.ref, m)}
+					{@const senders = sendersOf(dutyKey, m)}
 					<li class="p-2 border border-shadow bg-background flex flex-col gap-0.5" data-kind={m.fluid ? "pipe" : "item"} style="border-left: 3px solid var(--wire);">
 						<strong class="font-semibold">{m.name} {formatQty(m.fluid, m.qty)}</strong>
 						{#if senders.length}
@@ -131,7 +163,7 @@ function outputsOf(ref: string): TransportEdge[][] {
 
 			<h4 class="text-xs font-mono font-bold text-secondary">每批产出与去向</h4>
 			<ul class="flex flex-col gap-1.5 text-xs">
-				{#each outputsOf(node.ref) as group}
+				{#each outputsOf(dutyKey) as group}
 					{@const first = group[0]}
 					<li class="p-2 border border-shadow bg-background flex flex-col gap-0.5" data-kind={first.fluid ? "pipe" : "item"} style="border-left: 3px solid var(--wire);">
 						<strong class="font-semibold">{first.name} {formatQty(first.fluid, first.qty)}{formatChance(first.chance)}</strong>
@@ -160,6 +192,18 @@ function outputsOf(ref: string): TransportEdge[][] {
 			{#if node.url}
 				<a href={`#${node.url}`} class="btn-solid justify-center text-xs">打开 {node.title} →</a>
 			{/if}
+		{/if}
+
+		{#if node.loops?.length}
+			<h4 class="text-xs font-mono font-bold text-secondary">机内自循环 · {node.loops.length}</h4>
+			<ul class="flex flex-col gap-1.5 text-xs">
+				{#each node.loops as loop}
+					<li class="p-2 border border-dashed border-shadow bg-background flex flex-col gap-0.5" data-kind={loop.kind} style="border-left: 3px solid var(--wire);">
+						<strong class="font-semibold">↻ {loop.label}</strong>
+						<span class="text-secondary leading-relaxed whitespace-pre-line">{loop.detail}</span>
+					</li>
+				{/each}
+			</ul>
 		{/if}
 
 		{#if related.length}

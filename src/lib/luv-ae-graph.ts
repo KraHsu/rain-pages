@@ -26,14 +26,28 @@ export interface GraphNode {
 	extra?: string;
 	role: NodeRole;
 	url?: string;
-	/** Transport node key when the card is one recipe on a machine. */
-	ref?: string;
+	/** Transport node keys of every recipe this physical machine runs. */
+	refs?: string[];
+	/** The machine also does the stage's ordinary duty (e.g. sieving washed ore). */
+	general?: boolean;
+	/** Deep-link targets that should select this card. */
+	urls?: string[];
+	/** Transfers between two recipes on this same machine; listed in the inspector, never drawn. */
+	loops?: NodeLoop[];
+	/** Stage hosting a boundary device. */
+	stage?: string;
 	/** Lane index on the overview, used for the accent stripe. */
 	lane?: number;
 	row: number;
 	col: number;
 	/** Number of columns a bus bar covers. */
 	span?: number;
+}
+
+export interface NodeLoop {
+	kind: WireKind;
+	label: string;
+	detail: string;
 }
 
 export interface GraphEdge {
@@ -49,6 +63,7 @@ export interface GraphModel {
 	nodes: GraphNode[];
 	edges: GraphEdge[];
 	cols: number;
+	card?: { w: number; h: number };
 }
 
 export interface LaidNode extends GraphNode {
@@ -116,15 +131,36 @@ const IN = "in:";
 const OUT = "out:";
 
 /**
- * Stage sub-graph with a hard boundary: only machines hosted by this stage are drawn.
+ * Physical machines of a processing stage, named 「环节-机器-X号」.
+ * `network.machine` reads like "工业洗矿厂 1–3 号" or "七路流体提取机".
+ */
+export function stageDevices(db: TopologyData, stage: string): string[] {
+	const info = db.stages[stage];
+	if (!info?.setup) return [];
+	const text = info.network.machine;
+	const numbered = /^(.+?)\s*(\d+)(?:\s*[–-]\s*(\d+))?\s*号$/.exec(text);
+	if (numbered) {
+		const from = Number(numbered[2]);
+		const to = Number(numbered[3] ?? numbered[2]);
+		return Array.from({ length: to - from + 1 }, (_, i) => `${stage}-${numbered[1]}-${from + i}号`);
+	}
+	const ways = "二三四五六七八九".indexOf(text[0]);
+	if (ways >= 0 && text[1] === "路") return Array.from({ length: ways + 2 }, (_, i) => `${stage}-${info.setup?.machine}-${i + 1}号`);
+	return [`${stage}-${text}-1号`];
+}
+
+/**
+ * Stage sub-graph with a hard boundary and one card per physical machine.
  *
+ * - Recipes sharing a machine collapse into that machine's card, named 「环节-机器-X号」.
+ *   Transfers between recipes of one machine become `loops` instead of self-loop wires.
  * - Items that leave through main-net sorting converge on one 分拣主网 card (finished products
- *   on 成品归仓); which machine the ore dictionary finally picks is not this graph's business.
- * - Items arriving through sorting converge on 分拣主网 → ME 接口.
- * - Only links that bypass sorting (fluid pipes, directed conduits, external feeds, recovery)
- *   name their peer, and only at stage level.
+ *   on 成品归仓); items arriving through sorting converge on 分拣主网 → ME 接口.
+ * - Links that bypass sorting (fluid pipes, directed conduits) name the peer machine port and
+ *   stay one wire per material, so several routes between two cards remain distinguishable.
  */
 export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): GraphModel {
+	const tr = db.transport;
 	const byId = new Map(raw.nodes.map(n => [n.id, n]));
 	const isExternal = (n: RawGraphNode) =>
 		n.kind === "shared" ||
@@ -141,12 +177,39 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		if (n.kind === "source" && !db.stages[n.id] && n.id !== EXTERNAL_NAME) return n.title;
 		return n.id;
 	};
+	/** A bus-like endpoint keeps one bundled wire per kind; a machine peer keeps one wire per material. */
+	const isBus = (macro: string) => !db.stages[macro] || macro === STOCK_STAGE;
+	const peerOf = (n: RawGraphNode): { name: string; host?: string } => {
+		const macro = macroOf(n);
+		if (isBus(macro)) return { name: macro };
+		const ref = n.ref ?? (n.id.startsWith("outside:") ? n.id.slice("outside:".length) : undefined);
+		const device = ref ? tr.nodes[ref] : undefined;
+		if (device) return { name: device.device, host: device.host };
+		const devices = stageDevices(db, macro);
+		return { name: devices.length === 1 ? devices[0] : macro, host: macro };
+	};
+	const localIds = (n: RawGraphNode): string[] => {
+		const device = n.ref ? tr.nodes[n.ref]?.device : undefined;
+		if (device) return [device];
+		if (n.id === stage && n.kind === "machine") {
+			const devices = stageDevices(db, stage);
+			if (devices.length) return devices;
+		}
+		return [n.id];
+	};
 	const hasInterface = byId.has("interface");
 
 	const merged = new Map<string, { src: string; dst: string; kind: WireKind; labels: string[]; details: string[] }>();
-	const add = (src: string, dst: string, kind: WireKind, label: string, detail: string) => {
-		if (src === dst) return;
-		const key = `${src}|${dst}|${kind}`;
+	const loops = new Map<string, NodeLoop[]>();
+	const peers = new Map<string, { name: string; host?: string }>();
+	const add = (src: string, dst: string, kind: WireKind, label: string, detail: string, bundle: boolean) => {
+		if (src === dst) {
+			const list = loops.get(src) ?? [];
+			if (!list.some(l => l.label === label && l.kind === kind)) list.push({ kind, label, detail });
+			loops.set(src, list);
+			return;
+		}
+		const key = bundle ? `${src}|${dst}|${kind}` : `${src}|${dst}|${kind}|${label}`;
 		const hit = merged.get(key) ?? { src, dst, kind, labels: [], details: [] };
 		if (!hit.labels.includes(label)) hit.labels.push(label);
 		if (!hit.details.includes(detail)) hit.details.push(detail);
@@ -162,17 +225,26 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		const bOut = isExternal(b);
 		if (aOut && bOut) continue;
 		if (!aOut && !bOut) {
-			add(a.id, b.id, kind, e.label, e.detail);
+			for (const x of localIds(a)) for (const y of localIds(b)) add(x, y, kind, e.label, e.detail, false);
 		} else if (!aOut) {
 			const macro = macroOf(b);
-			const viaSort = kind === "item" && macro !== STOCK_STAGE;
-			add(a.id, OUT + (viaSort ? HUB_NAME : macro), kind, e.label, viaSort ? `${e.detail}\n经主网分拣 → ${macro}` : e.detail);
+			if (kind === "item") {
+				const viaSort = macro !== STOCK_STAGE;
+				for (const x of localIds(a))
+					add(x, OUT + (viaSort ? HUB_NAME : macro), kind, e.label, viaSort ? `${e.detail}\n经主网分拣 → ${macro}` : e.detail, true);
+			} else {
+				const peer = peerOf(b);
+				peers.set(OUT + peer.name, peer);
+				for (const x of localIds(a)) add(x, OUT + peer.name, kind, e.label, e.detail, isBus(macro));
+			}
 		} else if (kind === "item" && hasInterface) {
 			const from = macroOf(a);
-			add(IN + HUB_NAME, "interface", kind, e.label, from === HUB_NAME ? e.detail : `${e.detail}\n来自 ${from}，经主网分拣`);
-			if (b.id !== "interface") add("interface", b.id, kind, e.label, e.detail);
+			add(IN + HUB_NAME, "interface", kind, e.label, from === HUB_NAME ? e.detail : `${e.detail}\n来自 ${from}，经主网分拣`, true);
+			if (b.id !== "interface") for (const y of localIds(b)) add("interface", y, kind, e.label, e.detail, false);
 		} else {
-			add(IN + macroOf(a), b.id, kind, e.label, e.detail);
+			const peer = peerOf(a);
+			peers.set(IN + peer.name, peer);
+			for (const y of localIds(b)) add(IN + peer.name, y, kind, e.label, e.detail, isBus(macroOf(a)));
 		}
 	}
 
@@ -185,24 +257,58 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 	}));
 
 	const used = new Set(edges.flatMap(e => [e.src, e.dst]));
-	const local: GraphNode[] = raw.nodes
-		.filter(n => !isExternal(n) && (used.has(n.id) || n.id === stage))
-		.map(n => ({
-			id: n.id,
-			title: n.title,
-			sub: n.sub,
-			extra: n.extra,
-			role: n.id === "interface" ? "hub" : n.kind === "machine" ? "machine" : "store",
-			url: n.url,
-			ref: n.ref,
-			row: 0,
-			col: 0
-		}));
-	local.sort((x, y) => Number(y.id === "interface") - Number(x.id === "interface"));
+	const duties = new Map<string, { tasks: string[]; extras: string[] }>();
+	const localMap = new Map<string, GraphNode>();
+	for (const n of raw.nodes) {
+		if (isExternal(n)) continue;
+		const ids = localIds(n);
+		const isDevice = ids[0] !== n.id;
+		for (const id of ids) {
+			if (!used.has(id) && n.id !== stage) continue;
+			let node = localMap.get(id);
+			if (!node) {
+				node = isDevice
+					? { id, title: id, sub: "", role: "machine", refs: [], urls: [], row: 0, col: 0 }
+					: {
+							id,
+							title: n.title,
+							sub: n.sub,
+							extra: n.extra,
+							role: n.id === "interface" ? "hub" : n.kind === "machine" ? "machine" : "store",
+							url: n.url,
+							row: 0,
+							col: 0
+						};
+				localMap.set(id, node);
+			}
+			if (!isDevice) continue;
+			const duty = duties.get(id) ?? { tasks: [], extras: [] };
+			duties.set(id, duty);
+			if (n.ref) {
+				node.refs?.push(n.ref);
+				if (n.url) node.urls?.push(n.url);
+				duty.tasks.push(n.title);
+				duty.extras.push(n.extra ?? "");
+			} else {
+				node.general = true;
+				duty.tasks.unshift(`常规 · ${db.stages[stage]?.hint ?? stage}`);
+				duty.extras.unshift(n.extra ?? "");
+			}
+		}
+	}
+	for (const [id, duty] of duties) {
+		const node = localMap.get(id);
+		if (!node) continue;
+		node.sub = duty.tasks.length <= 2 ? duty.tasks.join(" ＋ ") : `${duty.tasks[0]} 等 ${duty.tasks.length} 道工序`;
+		node.extra = duty.tasks.length === 1 ? duty.extras[0] || undefined : `${duty.tasks.length} 道工序 · 点选查看`;
+		node.loops = loops.get(id);
+	}
+	const local = Array.from(localMap.values()).sort((x, y) => Number(y.id === "interface") - Number(x.id === "interface"));
 
 	const boundary = (id: string): GraphNode => {
 		const incoming = id.startsWith(IN);
-		const name = id.slice(incoming ? IN.length : OUT.length);
+		const peer = peers.get(id);
+		const name = peer?.name ?? id.slice(incoming ? IN.length : OUT.length);
 		const base = { id, title: name, row: 0, col: 0 };
 		if (name === HUB_NAME)
 			return {
@@ -214,7 +320,14 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		if (name === EXTERNAL_NAME) return { ...base, role: "source", sub: "独立供料", url: `supply/环节/${stage}` };
 		if (name === RECOVERY_NAME) return { ...base, role: "store", sub: "分罐回收余量", url: `links/回收/${stage}` };
 		if (name === STOCK_STAGE) return { ...base, role: "store", sub: "终产物入库", url: `unit/${STOCK_STAGE}` };
-		if (db.stages[name]) return { ...base, role: "port", sub: incoming ? "直连来源 · 不经主网" : "直连去向 · 不经主网", url: `unit/${name}` };
+		if (peer?.host)
+			return {
+				...base,
+				role: "port",
+				sub: incoming ? "直连来源 · 不经主网" : "直连去向 · 不经主网",
+				url: `unit/${peer.host}`,
+				stage: peer.host
+			};
 		return { ...base, role: "source", sub: incoming ? "来源" : "去向" };
 	};
 	const rank = (id: string) => {
@@ -230,18 +343,18 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 	const top = band(IN);
 	const bottom = band(OUT);
 
-	const cols = local.length <= 2 ? 3 : local.length <= 8 ? 4 : 5;
+	const cols = local.length <= 2 ? 3 : 4;
 	let row = 0;
 	const nodes: GraphNode[] = [];
 	for (const group of [top, local, bottom]) {
-		group.forEach((n, i) => {
+		for (const [i, n] of group.entries()) {
 			n.row = row + Math.floor(i / cols);
 			n.col = i % cols;
 			nodes.push(n);
-		});
+		}
 		row += Math.ceil(group.length / cols);
 	}
-	return { nodes, edges, cols };
+	return { nodes, edges, cols, card: { w: 192, h: 70 } };
 }
 
 /* ------------------------------------------------------------------ */
@@ -296,6 +409,7 @@ interface Route {
 	edge: GraphEdge;
 	index: number;
 	net: string;
+	port: string;
 	straight?: boolean;
 	/** Horizontal channel under the source (upper band) and above the target (lower band). */
 	h1?: number;
@@ -309,8 +423,8 @@ interface Route {
  * and a lower band for arriving ones, so a departing stub can never overlap an arriving one.
  */
 export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): GraphLayout {
-	const cardW = options.cardW ?? 164;
-	const cardH = options.cardH ?? 58;
+	const cardW = options.cardW ?? model.card?.w ?? 164;
+	const cardH = options.cardH ?? model.card?.h ?? 58;
 	const cols = model.cols;
 	const rows = Math.max(0, ...model.nodes.map(n => n.row)) + 1;
 	const byId = new Map(model.nodes.map(n => [n.id, n]));
@@ -324,10 +438,12 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 	}
 
 	const routes: Route[] = [];
-	const outKinds = new Map<string, WireKind[]>();
-	const inKinds = new Map<string, WireKind[]>();
+	// Ports are keyed by wire kind; further routes between the same two cards get a port of their own.
+	const outKinds = new Map<string, string[]>();
+	const inKinds = new Map<string, string[]>();
+	const twins = new Map<string, number>();
 	const sidePairs = new Map<string, number[]>();
-	const note = (map: Map<string, WireKind[]>, id: string, kind: WireKind) => {
+	const note = (map: Map<string, string[]>, id: string, kind: string) => {
 		const list = map.get(id) ?? [];
 		if (!list.includes(kind)) list.push(kind);
 		map.set(id, list);
@@ -338,21 +454,25 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 		const t = byId.get(edge.dst);
 		if (!s || !t || s === t) return;
 		const fanIn = (inDeg.get(`${edge.kind}|${edge.dst}`) ?? 0) > (outDeg.get(`${edge.kind}|${edge.src}`) ?? 0);
-		const net = fanIn ? `${edge.kind}|d|${edge.dst}` : `${edge.kind}|s|${edge.src}`;
+		const pair = `${edge.src}|${edge.dst}|${edge.kind}`;
+		const twin = twins.get(pair) ?? 0;
+		twins.set(pair, twin + 1);
+		const port = twin ? `${edge.kind}#${twin}` : edge.kind;
+		const net = fanIn ? `${port}|d|${edge.dst}` : `${port}|s|${edge.src}`;
 		if (!isBar(s) && !isBar(t) && s.row === t.row && Math.abs(s.col - t.col) === 1) {
 			const key = [s.id, t.id].sort().join("|");
 			sidePairs.set(key, [...(sidePairs.get(key) ?? []), index]);
-			routes.push({ edge, index, net, straight: true, v: 0 });
+			routes.push({ edge, index, net, port, straight: true, v: 0 });
 			return;
 		}
-		note(outKinds, s.id, edge.kind);
-		note(inKinds, t.id, edge.kind);
+		note(outKinds, s.id, port);
+		note(inKinds, t.id, port);
 		let v: number;
 		if (isBar(s)) v = t.col;
 		else if (isBar(t)) v = s.col + 1;
 		else if (fanIn) v = t.col < s.col ? s.col : s.col + 1;
 		else v = s.col < t.col ? t.col : t.col + 1;
-		routes.push({ edge, index, net, v, h1: isBar(s) ? undefined : s.row + 1, h2: isBar(t) ? undefined : t.row });
+		routes.push({ edge, index, net, port, v, h1: isBar(s) ? undefined : s.row + 1, h2: isBar(t) ? undefined : t.row });
 	});
 
 	// Logical positions: vertical channel k = 2k, column c = 2c + 1 (rows and horizontal channels alike).
@@ -415,10 +535,11 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 	});
 	const laid = new Map(nodes.map(n => [n.id, n]));
 
-	const portX = (n: LaidNode, kinds: WireKind[] | undefined, kind: WireKind) => {
+	const portX = (n: LaidNode, kinds: string[] | undefined, kind: string) => {
 		const list = kinds ?? [kind];
 		const i = Math.max(list.indexOf(kind), 0);
-		return Math.round(n.x + n.w / 2 + (i - (list.length - 1) / 2) * PORT_GAP);
+		const gap = Math.min(PORT_GAP, (n.w - 24) / Math.max(list.length - 1, 1));
+		return Math.round(n.x + n.w / 2 + (i - (list.length - 1) / 2) * gap);
 	};
 	const upperY = (k: number, net: string) => hY[k] + H_PAD_TOP + (upperTracks[k].of.get(net) ?? 0) * TRACK;
 	const lowerY = (k: number, net: string) => hY[k] + H_PAD_TOP + upperTracks[k].count * TRACK + H_MID + (lowerTracks[k].of.get(net) ?? 0) * TRACK;
@@ -438,7 +559,8 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 
 		if (r.straight) {
 			const group = sidePairs.get([s.id, t.id].sort().join("|")) ?? [r.index];
-			const py = Math.round(s.y + s.h / 2 + (group.indexOf(r.index) - (group.length - 1) / 2) * 12);
+			const gap = Math.min(12, (s.h - 16) / Math.max(group.length - 1, 1));
+			const py = Math.round(s.y + s.h / 2 + (group.indexOf(r.index) - (group.length - 1) / 2) * gap);
 			const forward = t.x > s.x;
 			const x1 = forward ? s.x + s.w : s.x;
 			const x2 = forward ? t.x : t.x + t.w;
@@ -449,7 +571,7 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 			const vx = trackX(r.v, r.net);
 			const sy = s.y + s.h;
 			if (r.h1 != null) {
-				const sx = portX(s, outKinds.get(s.id), r.edge.kind);
+				const sx = portX(s, outKinds.get(s.id), r.port);
 				const y1 = upperY(r.h1, r.net);
 				points.push([sx, sy], [sx, y1], [vx, y1]);
 				if (r.edge.both) heads.push(headUp(sx, sy));
@@ -458,7 +580,7 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 				if (r.edge.both) heads.push(headUp(vx, sy));
 			}
 			if (r.h2 != null) {
-				const tx = portX(t, inKinds.get(t.id), r.edge.kind);
+				const tx = portX(t, inKinds.get(t.id), r.port);
 				const y2 = lowerY(r.h2, r.net);
 				points.push([vx, y2], [tx, y2], [tx, t.y]);
 				heads.push(headDown(tx, t.y));

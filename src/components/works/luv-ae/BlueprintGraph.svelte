@@ -1,5 +1,11 @@
 <script lang="ts">
+import { untrack } from "svelte";
 import { WIRE_KINDS, layoutGraph, type GraphEdge, type GraphModel, type GraphNode, type WireKind } from "$lib/luv-ae-graph";
+
+/** Widest classic scrollbar we expect. */
+const SCROLLBAR_SLACK = 24;
+/** `.bp-scroll` padding on both sides, its reserved scrollbar gutter and borders. */
+const SHEET_INSET = 24 + SCROLLBAR_SLACK + 2;
 
 export type GraphPick = { node: GraphNode } | { edge: GraphEdge; index: number } | null;
 
@@ -22,11 +28,24 @@ let kinds = $derived(WIRE_KINDS.filter(k => layout.edges.some(e => e.kind === k.
 let hidden = $state<WireKind[]>([]);
 let hoverNode = $state("");
 let hoverEdge = $state(-1);
+/**
+ * Width is read from the outer, non-scrolling wrapper. Measuring the scroll box itself fed its own
+ * scrollbar back into the zoom: bar appears → narrower → smaller sheet → bar gone → wider → …
+ */
+let measured = $state(0);
 let viewport = $state(0);
+
+// The page scrollbar can toggle the same way, so a change within one scrollbar width may only shrink.
+$effect(() => {
+	const width = measured;
+	if (!width) return;
+	const settled = untrack(() => viewport);
+	if (width < settled || width - settled > SCROLLBAR_SLACK) viewport = width;
+});
 let manualZoom = $state(0);
 let scroller = $state<HTMLDivElement>();
 
-let fitZoom = $derived(viewport ? Math.min(1, Math.max(0.56, (viewport - 2) / layout.w)) : 1);
+let fitZoom = $derived(viewport ? Math.min(1, Math.max(0.56, (viewport - SHEET_INSET) / layout.w)) : 1);
 let zoom = $derived(manualZoom || fitZoom);
 
 function stepZoom(factor: number) {
@@ -79,7 +98,7 @@ function endDrag() {
 }
 </script>
 
-<div class="flex flex-col">
+<div class="flex flex-col min-w-0" bind:clientWidth={measured}>
 	<div class="px-3 py-2 border-b border-shadow flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-mono">
 		<fieldset class="flex flex-wrap items-center gap-1.5" aria-label="按连线类型筛选">
 			{#each kinds as k (k.key)}
@@ -99,7 +118,7 @@ function endDrag() {
 	</div>
 
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div bind:this={scroller} bind:clientWidth={viewport} class="bp-scroll dot-paper" onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
+	<div bind:this={scroller} class="bp-scroll dot-paper" onpointerdown={startDrag} onpointermove={moveDrag} onpointerup={endDrag} onpointercancel={endDrag}>
 		<div class="bp-sizer" style:width={`${layout.w * zoom}px`} style:height={`${layout.h * zoom}px`}>
 			<figure class="bp-sheet" class:bp-active={active} style:width={`${layout.w}px`} style:height={`${layout.h}px`} style:transform={`scale(${zoom})`} aria-label={label}>
 				<svg class="bp-wires" width={layout.w} height={layout.h} viewBox={`0 0 ${layout.w} ${layout.h}`}>
