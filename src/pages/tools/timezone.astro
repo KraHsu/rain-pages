@@ -1,0 +1,8 @@
+---
+import ToolLayout from "$layouts/ToolLayout.astro";
+import TimezoneConverter from "$components/tools/TimezoneConverter.svelte";
+---
+
+<ToolLayout title="时区转换" description="多城市世界时钟、24 小时滑动对照、夏令时识别与时间戳互转。" category="tool" tags={["时间", "时区", "效率"]}>
+	<TimezoneConverter client:load />
+</ToolLayout>

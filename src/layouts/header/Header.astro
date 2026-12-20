@@ -1,0 +1,92 @@
+---
+import Icon from "$components/Icon.svelte";
+import config from "$config";
+import Navigator from "./Navigator.svelte";
+import ThemeSwitcher from "./ThemeSwitcher.astro";
+
+interface Props {
+	title: string;
+}
+
+const { title } = Astro.props;
+
+const routes: { path: string; icon: `${string}--${string}`; label: string }[] = [
+	{ label: "首页", path: "/", icon: "lucide--tent" },
+	{ label: "工具", path: "/tools", icon: "lucide--wrench" },
+	{ label: "作品", path: "/works", icon: "lucide--sparkles" },
+	{ label: "关于", path: "/about", icon: "lucide--at-sign" }
+];
+
+const route = Astro.url.pathname;
+---
+
+<style>
+#sidebar {
+	transform: translateX(100%);
+
+	&.active {
+		transform: translateX(0);
+	}
+}
+
+#sidebar-overlay {
+	pointer-events: none;
+	background-color: transparent;
+
+	&.active {
+		pointer-events: auto;
+		background-color: #aaaaaa88;
+	}
+}
+</style>
+
+<header class="sticky top-0 flex items-center justify-between pt-3 pb-1 mb-4 bg-background z-150 sm:static sm:mb-12 select-none">
+	<a href="/" class="text-lg sm:text-2xl font-bold">{title}</a>
+
+	<button type="button" id="sidebar-open" aria-label="打开导航" class="sm:hidden"><Icon name="lucide--align-justify" /></button>
+	<div id="sidebar-overlay" aria-hidden="true" class="sm:hidden fixed top-0 inset-s-0 w-screen h-screen transition-[background-color]"></div>
+
+	<nav id="sidebar" class="fixed top-0 inset-e-0 flex flex-col justify-between items-start gap-5 p-5 bg-background h-full sm:contents overflow-hidden transition-transform">
+		<header class="grid gap-5 sm:text-secondary grid-rows-[repeat(5,1fr)] sm:grid-rows-none sm:grid-cols-[repeat(4,1fr)]">
+			<button type="button" id="sidebar-close" aria-label="关闭导航" class="sm:hidden"><Icon name="lucide--x" /></button>
+			<Navigator {route} {routes} client:load />
+		</header>
+
+		<footer class="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-6">
+			{config.theme?.showToggle !== false && <ThemeSwitcher />}
+
+			{config.author.blog && (
+				<a href={config.author.blog} target="_blank" rel="noopener noreferrer" aria-label="博客" class="inline-flex">
+					<Icon name="lucide--book-open" title="返回博客" />
+				</a>
+			)}
+
+			{config.author.github && (
+				<a href={config.author.github} target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库" class="inline-flex">
+					<Icon name="simple-icons--github" title="GitHub" />
+				</a>
+			)}
+		</footer>
+	</nav>
+</header>
+
+<script>
+const sidebar = document.getElementById("sidebar")!;
+const overlay = document.getElementById("sidebar-overlay")!;
+const open = document.getElementById("sidebar-open")!;
+const close = document.getElementById("sidebar-close")!;
+
+function handleOpen() {
+	overlay.classList.add("active");
+	sidebar.classList.add("active");
+}
+
+function handleClose() {
+	overlay.classList.remove("active");
+	sidebar.classList.remove("active");
+}
+
+open.addEventListener("click", handleOpen);
+close.addEventListener("click", handleClose);
+overlay.addEventListener("click", handleClose);
+</script>

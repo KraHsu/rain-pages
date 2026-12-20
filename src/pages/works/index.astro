@@ -1,0 +1,19 @@
+---
+import Base from "$layouts/Base.astro";
+import Catalog from "$components/Catalog.svelte";
+import { getCatalogByCategories, getCatalogTags } from "$data/catalog";
+
+const items = getCatalogByCategories(["work", "experiment"]);
+const tags = getCatalogTags(items);
+---
+
+<Base title="作品" description="个人作品、静态展示页与创意实验集合">
+	<main class="flex flex-col gap-8 grow">
+		<header class="flex flex-col gap-1.5 border-b border-dashed border-weak pb-4">
+			<h1 class="text-2xl sm:text-3xl font-bold">作品与实验</h1>
+			<p class="text-secondary text-sm">独立静态页面、交互实验与个人小作品。</p>
+		</header>
+
+		<Catalog {items} {tags} showCategoryFilter={false} emptyText="还没有收录作品" client:load />
+	</main>
+</Base>

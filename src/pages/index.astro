@@ -1,0 +1,28 @@
+---
+import config from "$config";
+import Base from "$layouts/Base.astro";
+import InteractiveSlogan from "$components/InteractiveSlogan.astro";
+import Catalog from "$components/Catalog.svelte";
+import Logo from "$icons/site-logo.svg";
+import { getCatalogByCategories, getCatalogTags } from "$data/catalog";
+
+const items = getCatalogByCategories();
+const tags = getCatalogTags(items);
+---
+
+<Base>
+	<main class="flex flex-col gap-10 sm:gap-14 grow">
+		<header class="flex items-center justify-center flex-wrap-reverse gap-6 py-4 sm:py-8">
+			{config.prologue && <InteractiveSlogan text={config.prologue} />}
+			<Logo id="web-logo" width={96} height={96} stroke="currentColor" />
+		</header>
+
+		<Catalog {items} {tags} showCategoryFilter={true} client:load />
+	</main>
+</Base>
+
+<style is:global>
+[data-theme="dark"] #web-logo {
+	filter: invert();
+}
+</style>

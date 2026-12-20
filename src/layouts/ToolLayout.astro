@@ -1,0 +1,62 @@
+---
+import Base from "$layouts/Base.astro";
+import Icon from "$components/Icon.svelte";
+import { categoryMeta, type PageCategory } from "$data/catalog";
+
+interface Props {
+	title: string;
+	description?: string;
+	category?: PageCategory;
+	tags?: string[];
+	source?: string;
+	wide?: boolean;
+}
+
+const { title, description, category = "tool", tags = [], source, wide = false } = Astro.props;
+const backHref = category === "tool" ? "/tools" : category === "work" ? "/works" : "/";
+const backLabel = category === "tool" ? "返回工具" : category === "work" ? "返回作品" : "返回首页";
+const meta = categoryMeta[category];
+---
+
+<Base {title} {description} {wide}>
+	<main class="flex flex-col gap-6 grow">
+		<header class="flex flex-col gap-3 border-b border-dashed border-weak pb-5">
+			<div class="flex flex-wrap items-center justify-between gap-2 text-sm font-mono text-secondary">
+				<a href={backHref} class="inline-flex items-center gap-1.5 link hover:text-primary transition-colors">
+					<Icon name="lucide--arrow-left" size={15} />
+					<span>{backLabel}</span>
+				</a>
+
+				<div class="flex items-center gap-3">
+					<span class="inline-flex items-center gap-1 px-2 py-0.5 text-xs border border-shadow bg-block text-primary">
+						<Icon name={meta.icon} size={13} />
+						<span>{meta.label}</span>
+					</span>
+					{source && (
+						<a href={source} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 link hover:text-primary">
+							<Icon name="simple-icons--github" size={14} />
+							<span>源码</span>
+						</a>
+					)}
+				</div>
+			</div>
+
+			<div class="flex flex-col gap-1.5">
+				<h1 class="text-2xl sm:text-3xl font-bold leading-snug">{title}</h1>
+				{description && <p class="text-secondary text-sm sm:text-base leading-relaxed">{description}</p>}
+			</div>
+
+			{tags.length > 0 && (
+				<div class="flex flex-wrap gap-2 text-xs font-mono text-secondary">
+					{tags.map(tag => (
+						<span>#{tag}</span>
+					))}
+				</div>
+			)}
+		</header>
+
+		<section class="grow flex flex-col">
+			<slot />
+		</section>
+	</main>
+</Base>

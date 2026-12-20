@@ -1,0 +1,61 @@
+{
+	"name": "rain-pages",
+	"type": "module",
+	"private": true,
+	"version": "0.1.0",
+	"description": "KraHsu's personal collection of static tools, experiments, and web works.",
+	"keywords": [
+		"astro",
+		"svelte",
+		"tailwindcss",
+		"typescript",
+		"tools",
+		"pages"
+	],
+	"homepage": "https://pages.krahsu.top",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/KraHsu/rain-pages.git"
+	},
+	"license": "MIT",
+	"author": {
+		"name": "KraHsu",
+		"url": "https://blog.krahsu.top"
+	},
+	"engines": {
+		"node": ">=22.12.0"
+	},
+	"packageManager": "pnpm@10.33.3",
+	"scripts": {
+		"dev": "astro dev",
+		"build": "astro build",
+		"preview": "astro preview",
+		"check": "astro check",
+		"format": "biome format --write",
+		"lint": "biome lint",
+		"lint:check": "biome check",
+		"deploy:ssh": "rsync -avz --delete --exclude='**/.user.ini' ./dist/ rain:/www/wwwroot/pages.krahsu.top/"
+	},
+	"dependencies": {
+		"@astrojs/sitemap": "^3.7.7",
+		"@astrojs/svelte": "^9.1.6",
+		"@iconify-json/fa6-brands": "^1.2.6",
+		"@iconify-json/lucide": "^1.2.165",
+		"@iconify-json/simple-icons": "^1.2.106",
+		"@iconify-json/svg-spinners": "^1.2.4",
+		"@iconify/tailwind4": "^1.2.3",
+		"@tailwindcss/vite": "^4.3.5",
+		"astro": "^7.4.14",
+		"svelte": "^5.60.2",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^6.0.3"
+	},
+	"devDependencies": {
+		"@astrojs/check": "^0.9.12",
+		"@biomejs/biome": "2.6.10",
+		"@types/css-tree": "^3.2.0",
+		"@types/node": "^26.6.11",
+		"css-tree": "^3.2.1",
+		"unifont": "^1.0.3"
+	}
+}

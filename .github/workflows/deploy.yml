@@ -1,0 +1,69 @@
+name: Build and Deploy rain-pages
+
+on:
+    push:
+        branches:
+            - "main"
+    workflow_dispatch:
+
+jobs:
+    build-and-deploy:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Setup Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: "24"
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v4
+              with:
+                  run_install: false
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            # 字体 CDN（尤其 zeoseven）偶尔超时；已下载的字体缓存在 node_modules/.astro，重试只补缺的
+            - name: Build project
+              run: |
+                  for i in 1 2 3; do
+                    pnpm build && exit 0
+                    echo "::warning::build attempt $i failed, retrying"
+                    sleep 5
+                  done
+                  exit 1
+
+            - name: Setup SSH
+              uses: webfactory/ssh-agent@v0.9.0
+              with:
+                  ssh-private-key: ${{ secrets.DEPLOY_KEY }}
+
+            # SSH 在 22222 端口（如需自定义可配置 DEPLOY_PORT secret，默认 22222）
+            - name: Add known hosts
+              run: |
+                  PORT="${{ secrets.DEPLOY_PORT }}"
+                  PORT="${PORT:-22222}"
+                  mkdir -p ~/.ssh
+                  for i in 1 2 3 4 5; do
+                    ssh-keyscan -p "$PORT" -H ${{ secrets.DEPLOY_HOST }} >> ~/.ssh/known_hosts && [ -s ~/.ssh/known_hosts ] && break
+                    sleep 5
+                  done
+                  [ -s ~/.ssh/known_hosts ]
+
+            - name: Deploy via rsync
+              run: |
+                  PORT="${{ secrets.DEPLOY_PORT }}"
+                  PORT="${PORT:-22222}"
+                  for i in 1 2 3; do
+                    rsync -avz --delete \
+                      -e "ssh -p $PORT -o ConnectTimeout=20" \
+                      --exclude='**/.user.ini' \
+                      ./dist/ \
+                      ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:${{ secrets.DEPLOY_PATH }}/ && exit 0
+                    sleep 10
+                  done
+                  exit 1

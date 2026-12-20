@@ -1,0 +1,44 @@
+---
+import config from "$config";
+import Base from "$layouts/Base.astro";
+import Icon from "$components/Icon.svelte";
+---
+
+<Base title="关于" description="关于 pages.krahsu.top">
+	<main class="flex flex-col gap-8 grow max-w-3xl">
+		<header class="flex flex-col gap-1.5 border-b border-dashed border-weak pb-4">
+			<h1 class="text-2xl sm:text-3xl font-bold">关于</h1>
+			<p class="text-secondary text-sm">KraHsu 的个人工具、静态页面与作品收纳箱。</p>
+		</header>
+
+		<section class="flex flex-col gap-4 leading-relaxed">
+			<p>这里是 <code class="font-mono text-sm px-1.5 py-0.5 bg-block">pages.krahsu.top</code>，用来存放平时顺手写的小工具、静态展示页、交互实验和零散作品。</p>
+			<p class="text-secondary text-sm">
+				如果想看长文与日常记录，可以前往博客
+				{config.author.blog ? (
+					<a href={config.author.blog} target="_blank" rel="noopener noreferrer" class="text-link link">
+						枢衡の巢
+					</a>
+				) : (
+					"枢衡の巢"
+				)}
+				。
+			</p>
+		</section>
+
+		<section class="flex flex-wrap gap-3 pt-2 border-t border-dashed border-weak text-sm font-mono">
+			{config.author.blog && (
+				<a href={config.author.blog} target="_blank" rel="noopener noreferrer" class="btn-outline">
+					<Icon name="lucide--book-open" size={15} />
+					<span>访问博客</span>
+				</a>
+			)}
+			{config.author.github && (
+				<a href={config.author.github} target="_blank" rel="noopener noreferrer" class="btn-outline">
+					<Icon name="simple-icons--github" size={15} />
+					<span>GitHub</span>
+				</a>
+			)}
+		</section>
+	</main>
+</Base>

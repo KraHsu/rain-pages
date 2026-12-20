@@ -1,0 +1,19 @@
+---
+import Base from "$layouts/Base.astro";
+import Catalog from "$components/Catalog.svelte";
+import { getCatalogByCategories, getCatalogTags } from "$data/catalog";
+
+const items = getCatalogByCategories(["tool"]);
+const tags = getCatalogTags(items);
+---
+
+<Base title="工具" description="日常使用的纯前端小工具集合">
+	<main class="flex flex-col gap-8 grow">
+		<header class="flex flex-col gap-1.5 border-b border-dashed border-weak pb-4">
+			<h1 class="text-2xl sm:text-3xl font-bold">工具</h1>
+			<p class="text-secondary text-sm">纯前端运行、即开即用的小工具集合。</p>
+		</header>
+
+		<Catalog {items} {tags} showCategoryFilter={false} emptyText="还没有收录工具" client:load />
+	</main>
+</Base>

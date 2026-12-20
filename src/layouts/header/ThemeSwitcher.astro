@@ -1,0 +1,81 @@
+---
+import Icon from "$components/Icon.svelte";
+---
+
+<style>
+#theme-toggle {
+	#sun-icon {
+		display: contents;
+	}
+
+	#moon-icon {
+		display: none;
+	}
+}
+
+:global([data-theme="dark"]) #theme-toggle {
+	#sun-icon {
+		display: none;
+	}
+
+	#moon-icon {
+		display: contents;
+	}
+}
+</style>
+
+<button type="button" id="theme-toggle" aria-label="切换明暗主题">
+	<span id="sun-icon"><Icon name="lucide--sun" title="切换到暗色主题" /></span>
+	<span id="moon-icon"><Icon name="lucide--moon" title="切换到亮色主题" /></span>
+</button>
+
+<script>
+type Scheme = "light" | "dark";
+
+const button = document.getElementById("theme-toggle")!;
+
+function trigger(scheme: Scheme) {
+	document.documentElement.dataset.theme = scheme;
+
+	try {
+		localStorage.setItem("theme", scheme);
+	} catch {
+		// Keep switching usable when browser storage is blocked.
+	}
+	document.dispatchEvent(new CustomEvent("rain-pages:scheme", { detail: scheme }));
+}
+
+function toggle() {
+	const current = document.documentElement.dataset.theme;
+	const target: Scheme = current === "dark" ? "light" : "dark";
+	const transit = () => trigger(target);
+
+	let transition: ViewTransition;
+	if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return transit();
+	if (!(transition = document.startViewTransition?.(transit))) return transit();
+
+	const rectangular = button.getBoundingClientRect();
+	const x = rectangular.left + rectangular.width / 2;
+	const y = rectangular.top + rectangular.height / 2;
+
+	transition.ready
+		.then(() => {
+			const path = [`circle(0% at ${x}px ${y}px)`, `circle(130% at ${x}px ${y}px)`];
+			const animation = document.documentElement.animate(
+				{
+					clipPath: target === "dark" ? [...path].reverse() : path
+				},
+				{
+					duration: 400,
+					easing: "ease-in",
+					fill: "both",
+					pseudoElement: target === "dark" ? "::view-transition-old(root)" : "::view-transition-new(root)"
+				}
+			);
+			transition.finished.finally(() => animation.cancel());
+		})
+		.catch(() => {});
+}
+
+button.onclick = toggle;
+</script>

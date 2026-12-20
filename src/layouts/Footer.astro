@@ -1,0 +1,68 @@
+---
+import Icon from "$components/Icon.svelte";
+import { catalog } from "$data/catalog";
+
+interface Props {
+	author: {
+		name: string;
+		link?: string;
+		blog?: string;
+		github?: string;
+	};
+	copyright: {
+		year: string;
+		license: string;
+		licenseUrl?: string;
+	};
+}
+
+const { author, copyright } = Astro.props;
+const totalCount = catalog.length;
+const toolCount = catalog.filter(item => item.category === "tool").length;
+const workCount = catalog.filter(item => item.category === "work").length;
+---
+
+<footer class="flex flex-col sm:flex-row items-center justify-between gap-2 mt-10 mb-5 sm:mb-3 text-sm font-mono text-secondary">
+	<div class="flex flex-wrap items-center justify-center gap-1.5">
+		<Icon name="lucide--copyright" />
+		<span>{copyright.year}</span>
+		{author.link ? (
+			<a href={author.link} target="_blank" rel="noopener noreferrer" class="link text-primary">
+				{author.name}
+			</a>
+		) : (
+			<span class="text-primary">{author.name}</span>
+		)}
+		<span>|</span>
+		{copyright.licenseUrl ? (
+			<a href={copyright.licenseUrl} target="_blank" rel="noopener noreferrer" class="link">
+				{copyright.license}
+			</a>
+		) : (
+			<span>{copyright.license}</span>
+		)}
+		<span>·</span>
+		<Icon name="lucide--layers" title={`共收录 ${totalCount} 项（${toolCount} 工具 · ${workCount} 作品）`} />
+	</div>
+
+	<code class="flex items-center gap-2.5">
+		<span>Powered by</span>
+		<a href="https://astro.build/" aria-label="Astro" target="_blank" rel="noopener noreferrer" class="inline-flex hover:text-primary transition-colors">
+			<Icon name="simple-icons--astro" title="Astro" />
+		</a>
+		<span>·</span>
+		{author.blog && (
+			<>
+				<a href={author.blog} aria-label="Blog" target="_blank" rel="noopener noreferrer" class="inline-flex hover:text-primary transition-colors">
+					<Icon name="lucide--book-open" title="枢衡の巢（博客）" />
+				</a>
+				<span>·</span>
+			</>
+		)}
+		{author.github && (
+			<a href={author.github} aria-label="GitHub" target="_blank" rel="noopener noreferrer" class="inline-flex hover:text-primary transition-colors">
+				<Icon name="simple-icons--github" title="KraHsu/rain-pages" />
+			</a>
+		)}
+	</code>
+</footer>

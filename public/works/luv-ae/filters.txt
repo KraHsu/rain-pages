@@ -1,0 +1,53 @@
+矿物分拣规则
+
+优先级从高到低。矿典过滤卡复制从 ^ 到 $ 的整行表达式。
+实物白名单只匹配列出的样品，其余留空。异常检查不设过滤。
+
+洗净矿专存  ·  优先级 200  ·  矿典正则匹配
+^crushedPurified(?:Galena|Sphalerite|Lepidolite)$
+
+初段粉碎  ·  优先级 100  ·  矿典正则匹配
+^(?:ore(?!Any|.*Oilsands$|Runite$|Debris$|HeeInstabilityOrb$)|rawOre(?!Any|(?:Ammonia|CarbonDioxide|Hydrogen|Methane|Nitrogen|Oilsands|Oxygen|Runite|SulfurDioxide)$))[A-Z][A-Za-z0-9_-]*$
+
+蒸馏水洗  ·  优先级 100  ·  矿典正则匹配
+^crushed(?!Any|Purified|Centrifuged|(?:Bastnasite|FluoriteF|Monazite|PineMaterial|Quartzite|Runite|Stibnite)$)[A-Z][A-Za-z0-9_-]*$
+
+过硫酸钠浸洗  ·  优先级 100  ·  矿典正则匹配
+^crushed(?:Quartzite|Stibnite)$
+
+氟石氢洗  ·  优先级 100  ·  矿典正则匹配
+^crushed(?:FluoriteF)$
+
+独居石处理  ·  优先级 100  ·  矿典正则匹配
+^crushed(?:Monazite)$
+
+氟碳镧铈矿处理  ·  优先级 100  ·  矿典正则匹配
+^crushed(?:Bastnasite)$
+
+油砂处理  ·  优先级 100  ·  矿典正则匹配
+^(?:ore[A-Za-z0-9_-]*|rawOre)Oilsands$
+
+气冰提取  ·  优先级 100  ·  矿典正则匹配
+^rawOre(?:Ammonia|CarbonDioxide|Hydrogen|Methane|Nitrogen|Oxygen|SulfurDioxide)$
+
+热力离心  ·  优先级 100  ·  矿典正则匹配
+^crushedPurified(?!Any|(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|Galena|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|Lepidolite|NetherStar|Olenite|Olivine|Opal|Orundum|Prasiolite|Quartzite|RedZircon|Redstone|Ruby|Runite|Sapphire|Sodalite|Sphalerite|Tanzanite|Tiberium|Topaz|Vanadio-Oxy-Dravite|Vinteum)$)[A-Z][A-Za-z0-9_-]*$
+
+筛矿  ·  优先级 100  ·  矿典正则匹配
+^crushedPurified(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|NetherStar|Olenite|Olivine|Opal|Orundum|Prasiolite|Quartzite|RedZircon|Ruby|Sapphire|Sodalite|Tanzanite|Tiberium|Topaz|Vanadio-Oxy-Dravite|Vinteum)$
+
+末段粉碎  ·  优先级 100  ·  矿典正则匹配
+^crushedCentrifuged(?!Any|(?:Runite)$)[A-Z][A-Za-z0-9_-]*$|^crushedPurifiedRedstone$
+
+副粉离心  ·  优先级 100  ·  矿典正则匹配
+^dustPure(?!Any|(?:Runite)$)[A-Z][A-Za-z0-9_-]*$|^dustImpure(?!Any|(?:LanthanumChloride|Runite)$)[A-Z][A-Za-z0-9_-]*$
+
+成品归仓  ·  优先级 0  ·  矿典正则匹配
+^(?:dust(?!Pure|Impure)[A-Z].*|dustImpureLanthanumChloride|gem[A-Z].*|nugget[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
+
+实物归仓  ·  优先级 0  ·  实物白名单
+末影粉末（HardcoreEnderExpansion:end_powder:0）
+火成岩（HardcoreEnderExpansion:igneous_rock:0）
+星尘（HardcoreEnderExpansion:stardust:0）
+
+异常检查  ·  优先级 -100  ·  接收未匹配或溢出的物品
