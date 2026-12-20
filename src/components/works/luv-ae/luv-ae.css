@@ -247,13 +247,13 @@
 		column-gap: 0.25rem;
 	}
 
-	/* Sort bus across the first row of trunks. */
+	/* Sort bus spanning from column 1 trunk to column 2 trunk. */
 	.luv-lanes::before {
 		content: "";
 		position: absolute;
 		top: 0;
 		left: 0.5rem;
-		right: 0.5rem;
+		right: calc(50% - 0.625rem - 2px);
 		border-top: 2px solid var(--luv-wire);
 	}
 
@@ -274,14 +274,14 @@
 		background-color: var(--luv-wire);
 	}
 
-	/* Two-up layout: each trunk runs on from the first-row lane into the lane below it. */
+	/* Two-up layout: run first-row trunks full row height into the second-row lanes below. */
+	.luv-lane:nth-child(-n + 2)::before {
+		height: 100%;
+	}
+
 	.luv-lane:nth-child(n + 3)::before {
 		top: -1rem;
 		height: 3.25rem;
-	}
-
-	.luv-lane:nth-child(-n + 2) .luv-port:last-child::before {
-		bottom: 0;
 	}
 
 	.luv-lane-title {
@@ -302,7 +302,7 @@
 		padding-bottom: 0;
 	}
 
-	/* Trunk segment: full cell height, but only down to the card centre on the last port. */
+	/* Trunk segment: full cell height, stopping cleanly at the elbow on the last port. */
 	.luv-port::before {
 		content: "";
 		position: absolute;
@@ -314,39 +314,24 @@
 	}
 
 	.luv-port:last-child::before {
-		bottom: 50%;
+		bottom: calc(50% - 1px);
 	}
 
-	/* Tick from the trunk into the card. */
-	.luv-port::after {
-		content: "";
-		position: absolute;
-		left: -1rem;
-		top: calc(50% - var(--lane-gap) / 2 - 1px);
-		width: 0.625rem;
-		height: 2px;
-		background-color: var(--luv-wire);
-	}
-
-	.luv-port:last-child::after {
-		top: calc(50% - 1px);
-	}
-
+	/* Single atomic horizontal stem + arrowhead, vertically centered on the card itself. */
 	.luv-port-card::before {
 		content: "";
 		position: absolute;
-		left: -15px;
-		top: calc(50% - 4px);
-		border: 4px solid transparent;
-		border-left: 5px solid var(--luv-wire);
-	}
-
-	.luv-port:has(> [aria-current="true"])::after {
-		background-color: var(--luv-ink-accent);
+		right: calc(100% + 3px);
+		top: 50%;
+		transform: translateY(-50%);
+		width: 1rem;
+		height: 10px;
+		background-color: var(--luv-wire);
+		clip-path: polygon(0 4px, calc(100% - 6px) 4px, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, calc(100% - 6px) 6px, 0 6px);
 	}
 
 	.luv-port-card[aria-current="true"]::before {
-		border-left-color: var(--luv-ink-accent);
+		background-color: var(--luv-ink-accent);
 	}
 }
 
@@ -357,18 +342,18 @@
 		row-gap: 0;
 	}
 
-	/* The bus ends at the last trunk. */
+	/* The bus ends at the 4th lane's trunk. */
 	.luv-lanes::before {
 		right: calc(25% - 0.5rem - 2px);
+	}
+
+	.luv-lane:nth-child(-n + 2)::before {
+		height: 2.25rem;
 	}
 
 	.luv-lane:nth-child(n + 3)::before {
 		top: 0;
 		height: 2.25rem;
-	}
-
-	.luv-lane:nth-child(-n + 2) .luv-port:last-child::before {
-		bottom: 50%;
 	}
 }
 

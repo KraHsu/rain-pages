@@ -252,9 +252,9 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						<div class="flex flex-col">
 							<!-- Unified Source Hub -->
 							<div class="flex flex-col items-center">
-								<div class="px-5 py-2.5 bg-primary text-background font-bold text-sm sm:text-base flex items-center gap-4" class:luv-hub-feeds={relations.up.has(HUB_NAME)}>
+								<div class="px-5 py-2.5 bg-primary text-background font-bold text-sm sm:text-base flex items-center gap-3" class:luv-hub-feeds={relations.up.has(HUB_NAME)}>
 									<span>统一投料</span>
-									<span class="font-mono opacity-70" aria-hidden="true">→</span>
+									<Icon name="lucide--arrow-right" size={16} class="opacity-75" />
 									<span>{HUB_NAME}</span>
 								</div>
 								<div class="luv-hub-rail" aria-hidden="true"></div>
@@ -305,7 +305,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						<!-- External Supply Bar -->
 						<div class="p-2.5 luv-supply-bar flex flex-wrap items-center gap-2 text-xs">
 							<a href="#supply" class="px-2.5 py-1 font-mono font-semibold supply-pill shrink-0">外部网络</a>
-							<span class="font-mono font-bold supply-text" aria-hidden="true">→</span>
+							<Icon name="lucide--arrow-right" size={14} class="supply-text shrink-0" />
 							{#each db.supply.stages as g}
 								<a href={`#supply/环节/${g}`} aria-current={activeStation === g ? "true" : undefined} class="luv-supply-stage px-2 py-1 border border-shadow bg-background hover:border-primary transition-colors font-mono text-xs supply-text"> {g} · {uniqueTargetsCount(stageSupplyEdges(g))} 道 </a>
 							{/each}
