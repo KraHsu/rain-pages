@@ -1,0 +1,499 @@
+/*
+ * Shared, page-scoped styles for the LuV-AE explorer.
+ * Everything is namespaced under .luv-root / .luv-dialog so the site theme stays untouched.
+ */
+
+/* ---------- Tokens ---------- */
+
+.luv-root,
+.luv-dialog {
+	/* Catppuccin mauve: Latte by default, Mocha below. */
+	--luv-supply: #8839ef;
+
+	/*
+	 * "Ink" variants for small text and thin strokes. Latte's raw hues only reach
+	 * 2.3–3.0:1 on the page background, so they are darkened to clear WCAG AA (4.5:1).
+	 */
+	--luv-ink-accent: color-mix(in srgb, var(--accent-color) 70%, black);
+	--luv-ink-link: color-mix(in srgb, var(--link-color) 70%, black);
+	--luv-ink-info: color-mix(in srgb, var(--info-color) 85%, black);
+	--luv-ink-warning: color-mix(in srgb, var(--warning-color) 62%, black);
+	--luv-ink-supply: color-mix(in srgb, var(--luv-supply) 88%, black);
+	--luv-ink-secondary: color-mix(in srgb, var(--secondary-color) 72%, var(--primary-color));
+	--luv-wire: color-mix(in srgb, var(--secondary-color) 60%, var(--shadow-color));
+}
+
+:root[data-theme="dark"] .luv-root,
+:root[data-theme="dark"] .luv-dialog {
+	--luv-supply: #cba6f7;
+	--luv-ink-accent: var(--accent-color);
+	--luv-ink-link: var(--link-color);
+	--luv-ink-info: var(--info-color);
+	--luv-ink-warning: var(--warning-color);
+	--luv-ink-supply: var(--luv-supply);
+	--luv-ink-secondary: var(--secondary-color);
+	--luv-wire: color-mix(in srgb, var(--weak-color) 75%, var(--shadow-color));
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) .luv-root,
+	:root:not([data-theme]) .luv-dialog {
+		--luv-supply: #cba6f7;
+		--luv-ink-accent: var(--accent-color);
+		--luv-ink-link: var(--link-color);
+		--luv-ink-info: var(--info-color);
+		--luv-ink-warning: var(--warning-color);
+		--luv-ink-supply: var(--luv-supply);
+		--luv-ink-secondary: var(--secondary-color);
+		--luv-wire: color-mix(in srgb, var(--weak-color) 75%, var(--shadow-color));
+	}
+}
+
+/* Text utilities pick up the ink variants; fills and borders keep the raw palette. */
+.luv-root .text-accent,
+.luv-dialog .text-accent {
+	color: var(--luv-ink-accent);
+}
+
+.luv-root .text-link,
+.luv-dialog .text-link,
+.luv-dialog .hover\:text-link:hover {
+	color: var(--luv-ink-link);
+}
+
+.luv-root .text-info {
+	color: var(--luv-ink-info);
+}
+
+.luv-root .text-warning {
+	color: var(--luv-ink-warning);
+}
+
+.luv-root .text-secondary,
+.luv-root .text-weak,
+.luv-dialog .text-secondary {
+	color: var(--luv-ink-secondary);
+}
+
+/* ---------- Focus ---------- */
+
+.luv-root :focus-visible,
+.luv-dialog :focus-visible {
+	outline: 2px solid var(--luv-ink-link);
+	outline-offset: 2px;
+}
+
+.luv-root [id] {
+	scroll-margin-top: 4rem;
+}
+
+/* ---------- Shared pieces ---------- */
+
+.luv-root .dot-paper {
+	background-image: radial-gradient(color-mix(in srgb, var(--weak-color) 32%, transparent) 1px, transparent 1px);
+	background-size: 16px 16px;
+}
+
+.luv-root .supply-pill {
+	background-color: var(--luv-ink-supply);
+	color: var(--background-color);
+}
+
+.luv-root .supply-text,
+.luv-root .supply-link {
+	color: var(--luv-ink-supply);
+}
+
+.luv-root .supply-box {
+	border: 1px solid color-mix(in srgb, var(--luv-supply) 45%, transparent);
+	background-color: color-mix(in srgb, var(--luv-supply) 9%, var(--background-color));
+	color: var(--luv-ink-supply);
+}
+
+.luv-root .supply-chip {
+	background-color: color-mix(in srgb, var(--luv-supply) 14%, transparent);
+	color: var(--luv-ink-supply);
+	border: 1px solid color-mix(in srgb, var(--luv-supply) 35%, transparent);
+}
+
+.luv-root .mode-badge-0 {
+	background-color: color-mix(in srgb, var(--accent-color) 18%, transparent);
+	color: var(--luv-ink-accent);
+}
+
+.luv-root .mode-badge-1 {
+	background-color: color-mix(in srgb, var(--info-color) 18%, transparent);
+	color: var(--luv-ink-info);
+}
+
+.luv-root .mode-badge-2 {
+	background-color: color-mix(in srgb, var(--warning-color) 20%, transparent);
+	color: var(--luv-ink-warning);
+}
+
+.luv-root .mode-badge-3 {
+	background-color: color-mix(in srgb, var(--secondary-color) 20%, transparent);
+	color: var(--luv-ink-secondary);
+}
+
+.luv-root .mode-badge-4 {
+	background-color: color-mix(in srgb, var(--danger-color) 18%, transparent);
+	color: var(--danger-color);
+}
+
+/* Brief highlight for the element a deep link points at. */
+.luv-root .luv-target {
+	border-color: var(--accent-color);
+	box-shadow: inset 3px 0 0 var(--accent-color);
+}
+
+/* ---------- Overview: sort bus, lane trunks, port ticks ---------- */
+
+.luv-board {
+	container-type: inline-size;
+}
+
+.luv-hub-rail {
+	width: 2px;
+	height: 1.25rem;
+	background-color: var(--luv-wire);
+}
+
+.luv-lanes {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	row-gap: 1rem;
+}
+
+.luv-lane {
+	--lane-gap: 0.5rem;
+	position: relative;
+	border-top: 2px solid var(--luv-wire);
+	padding-top: 0.25rem;
+}
+
+.luv-lane-0 {
+	--lane-accent: var(--luv-ink-info);
+}
+
+.luv-lane-1 {
+	--lane-accent: var(--luv-ink-accent);
+}
+
+.luv-lane-2 {
+	--lane-accent: var(--luv-ink-warning);
+}
+
+.luv-lane-3 {
+	--lane-accent: var(--luv-ink-supply);
+}
+
+.luv-lane-title {
+	display: flex;
+	align-items: center;
+	height: 2rem;
+	color: var(--lane-accent);
+}
+
+/* Narrow boards: ports sit in a compact two-up grid, no trunk. */
+.luv-ports {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--lane-gap);
+}
+
+.luv-port {
+	position: relative;
+	display: flex;
+}
+
+.luv-port-card {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	border: 1px solid var(--shadow-color);
+	border-left: 3px solid var(--lane-accent);
+	background-color: var(--background-color);
+	transition:
+		border-color 0.15s,
+		background-color 0.15s;
+}
+
+.luv-port-card:hover {
+	border-color: var(--primary-color);
+	border-left-color: var(--lane-accent);
+}
+
+.luv-port-card[aria-current="true"] {
+	border-color: var(--accent-color);
+	background-color: color-mix(in srgb, var(--accent-color) 11%, var(--background-color));
+}
+
+.luv-port-card[data-rel] {
+	border-style: dashed;
+	border-left-style: solid;
+	border-color: color-mix(in srgb, var(--luv-ink-info) 60%, var(--shadow-color));
+	border-left-color: var(--lane-accent);
+}
+
+.luv-rel-tag {
+	color: var(--luv-ink-info);
+}
+
+@container (min-width: 34rem) {
+	.luv-lanes {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		column-gap: 0.25rem;
+	}
+
+	/* Sort bus across the first row of trunks. */
+	.luv-lanes::before {
+		content: "";
+		position: absolute;
+		top: 0;
+		left: 0.5rem;
+		right: 0.5rem;
+		border-top: 2px solid var(--luv-wire);
+	}
+
+	.luv-lane {
+		--lane-gap: 0.625rem;
+		border-top: none;
+		padding: 0 0.5rem 0 1.5rem;
+	}
+
+	/* Trunk stub beside the lane title, fed from the bus above. */
+	.luv-lane::before {
+		content: "";
+		position: absolute;
+		left: 0.5rem;
+		top: 0;
+		width: 2px;
+		height: 2.25rem;
+		background-color: var(--luv-wire);
+	}
+
+	/* Two-up layout: each trunk runs on from the first-row lane into the lane below it. */
+	.luv-lane:nth-child(n + 3)::before {
+		top: -1rem;
+		height: 3.25rem;
+	}
+
+	.luv-lane:nth-child(-n + 2) .luv-port:last-child::before {
+		bottom: 0;
+	}
+
+	.luv-lane-title {
+		height: 2.25rem;
+	}
+
+	.luv-ports {
+		display: flex;
+		flex-direction: column;
+		gap: 0;
+	}
+
+	.luv-port {
+		padding-bottom: var(--lane-gap);
+	}
+
+	.luv-port:last-child {
+		padding-bottom: 0;
+	}
+
+	/* Trunk segment: full cell height, but only down to the card centre on the last port. */
+	.luv-port::before {
+		content: "";
+		position: absolute;
+		left: -1rem;
+		top: 0;
+		bottom: 0;
+		width: 2px;
+		background-color: var(--luv-wire);
+	}
+
+	.luv-port:last-child::before {
+		bottom: 50%;
+	}
+
+	/* Tick from the trunk into the card. */
+	.luv-port::after {
+		content: "";
+		position: absolute;
+		left: -1rem;
+		top: calc(50% - var(--lane-gap) / 2 - 1px);
+		width: 0.625rem;
+		height: 2px;
+		background-color: var(--luv-wire);
+	}
+
+	.luv-port:last-child::after {
+		top: calc(50% - 1px);
+	}
+
+	.luv-port-card::before {
+		content: "";
+		position: absolute;
+		left: -15px;
+		top: calc(50% - 4px);
+		border: 4px solid transparent;
+		border-left: 5px solid var(--luv-wire);
+	}
+
+	.luv-port:has(> [aria-current="true"])::after {
+		background-color: var(--luv-ink-accent);
+	}
+
+	.luv-port-card[aria-current="true"]::before {
+		border-left-color: var(--luv-ink-accent);
+	}
+}
+
+@container (min-width: 54rem) {
+	.luv-lanes {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		column-gap: 0;
+		row-gap: 0;
+	}
+
+	/* The bus ends at the last trunk. */
+	.luv-lanes::before {
+		right: calc(25% - 0.5rem - 2px);
+	}
+
+	.luv-lane:nth-child(n + 3)::before {
+		top: 0;
+		height: 2.25rem;
+	}
+
+	.luv-lane:nth-child(-n + 2) .luv-port:last-child::before {
+		bottom: 50%;
+	}
+}
+
+.luv-return-bus {
+	border: 1px solid color-mix(in srgb, var(--warning-color) 50%, transparent);
+	background-color: color-mix(in srgb, var(--warning-color) 12%, var(--background-color));
+	color: var(--luv-ink-warning);
+}
+
+.luv-supply-bar {
+	border: 1px solid color-mix(in srgb, var(--luv-supply) 40%, transparent);
+	background-color: color-mix(in srgb, var(--luv-supply) 8%, var(--background-color));
+}
+
+.luv-supply-stage[aria-current="true"] {
+	border-color: var(--luv-ink-supply);
+	background-color: color-mix(in srgb, var(--luv-supply) 16%, var(--background-color));
+}
+
+/* ---------- Tree with branch ticks (supply view) ---------- */
+
+.luv-tree {
+	--tree-indent: 1.25rem;
+	--tree-gap: 1rem;
+	display: flex;
+	flex-direction: column;
+	padding-left: var(--tree-indent);
+}
+
+.luv-branch {
+	position: relative;
+	padding-bottom: var(--tree-gap);
+}
+
+.luv-branch:last-child {
+	padding-bottom: 0;
+}
+
+.luv-branch::before {
+	content: "";
+	position: absolute;
+	left: calc(var(--tree-indent) * -1);
+	top: 0;
+	bottom: 0;
+	width: 2px;
+	background-color: color-mix(in srgb, var(--luv-supply) 55%, transparent);
+}
+
+/* Reach up to the root box above the tree. */
+.luv-branch:first-child::before {
+	top: -1rem;
+}
+
+.luv-branch:last-child::before {
+	bottom: auto;
+	height: 1.125rem;
+}
+
+.luv-branch:first-child:last-child::before {
+	height: 2.125rem;
+}
+
+.luv-branch::after {
+	content: "";
+	position: absolute;
+	left: calc(var(--tree-indent) * -1);
+	top: 1.125rem;
+	width: var(--tree-indent);
+	height: 2px;
+	background-color: color-mix(in srgb, var(--luv-supply) 55%, transparent);
+}
+
+@media (min-width: 640px) {
+	.luv-tree {
+		--tree-indent: 1.75rem;
+	}
+}
+
+/* ---------- Step sequence (rare earth lines) ---------- */
+
+.luv-steps {
+	--step-gap: 1.25rem;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.75rem var(--step-gap);
+}
+
+.luv-step {
+	position: relative;
+}
+
+/* Arrow to the next step, drawn in the column gap at the height of the task card. */
+.luv-step-arrow {
+	position: absolute;
+	right: calc(var(--step-gap) * -1 + 3px);
+	bottom: 38px;
+	width: calc(var(--step-gap) - 6px);
+	height: 2px;
+	background-color: var(--luv-ink-accent);
+}
+
+.luv-step-arrow::after {
+	content: "";
+	position: absolute;
+	right: -1px;
+	top: -4px;
+	border: 5px solid transparent;
+	border-right-width: 0;
+	border-left: 6px solid var(--luv-ink-accent);
+}
+
+.luv-step:nth-child(2n) > .luv-step-arrow {
+	display: none;
+}
+
+@container (min-width: 40rem) {
+	.luv-steps {
+		grid-template-columns: repeat(var(--step-cols, 4), minmax(0, 1fr));
+	}
+
+	.luv-step:nth-child(2n) > .luv-step-arrow {
+		display: block;
+	}
+
+	.luv-step:nth-child(4n) > .luv-step-arrow {
+		display: none;
+	}
+}

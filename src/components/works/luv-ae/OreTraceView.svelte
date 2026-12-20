@@ -31,6 +31,18 @@ let searchMatches = $derived.by(() => {
 	return searchIndex.filter(entry => entry.text.includes(q)).slice(0, 60);
 });
 
+function pickFirstMatch(event: KeyboardEvent) {
+	if (event.key === "Escape") {
+		searchQuery = "";
+		return;
+	}
+	const first = searchMatches[0];
+	if (event.key !== "Enter" || !first) return;
+	event.preventDefault();
+	window.location.hash = `ore/${first.item.id}`;
+	searchQuery = "";
+}
+
 let sampleOres = $derived(SAMPLE_ORE_SUFFIXES.map(s => db.routes.raw.find(o => o.tag === `rawOre${s}`)).filter((v): v is RawOreEntry => Boolean(v)));
 
 interface RecipeBlock {
@@ -189,7 +201,15 @@ $effect(() => {
 	<div class="p-4 border-b border-shadow flex flex-col gap-3 bg-block/40">
 		<div class="flex flex-wrap items-center gap-2.5">
 			<h3 class="text-base font-bold mr-auto">矿物追踪</h3>
-			<input type="search" bind:value={searchQuery} aria-label="查矿物" placeholder="中文名、矿典名或物品 ID…" class="w-full sm:w-64 border border-shadow bg-background px-2.5 py-1.5 text-xs font-mono text-primary placeholder:text-weak focus:border-primary">
+			<input
+				type="search"
+				bind:value={searchQuery}
+				onkeydown={pickFirstMatch}
+				aria-label="查矿物，回车选中第一项"
+				aria-controls="ore-search-results"
+				placeholder="中文名、矿典名或物品 ID…"
+				class="w-full sm:w-64 border border-shadow bg-background px-2.5 py-1.5 text-xs font-mono text-primary placeholder:text-weak focus:border-primary"
+			>
 			<select
 				aria-label="选择粗矿"
 				value={trace.rawEntry?.tag ?? ""}
@@ -215,9 +235,12 @@ $effect(() => {
 		</div>
 
 		{#if searchQuery.trim()}
-			<div class="max-h-44 overflow-y-auto pt-2 border-t border-dashed border-shadow flex flex-wrap gap-1.5">
-				{#each searchMatches as match (match.id)}
-					<a href={`#ore/${match.item.id}`} class="btn-tag text-xs font-mono" onclick={() => (searchQuery = "")}> {match.item.name} · {match.item.tag || match.item.id} </a>
+			<div id="ore-search-results" class="max-h-44 overflow-y-auto pt-2 border-t border-dashed border-shadow flex flex-wrap items-center gap-1.5">
+				{#if searchMatches.length > 0}
+					<span class="text-xs font-mono text-secondary w-full">{searchMatches.length >= 60 ? "前 60 项" : `${searchMatches.length} 项`} · 回车选中第一项</span>
+				{/if}
+				{#each searchMatches as match, mi (match.id)}
+					<a href={`#ore/${match.item.id}`} class="btn-tag text-xs font-mono" class:btn-tag-active={mi === 0} onclick={() => (searchQuery = "")}> {match.item.name} · {match.item.tag || match.item.id} </a>
 				{:else}
 					<span class="text-xs text-secondary">无匹配物料</span>
 				{/each}
@@ -259,10 +282,10 @@ $effect(() => {
 			{#if trace.blocks.length === 0}
 				<p class="text-sm text-secondary">该物料直接送往对应库存。</p>
 			{:else}
-				<div class="flex flex-col gap-3">
+				<div class="trace-chain flex flex-col gap-3">
 					{#each trace.blocks as block}
 						{#if block.type === "continuation"}
-							<div class="flex flex-wrap items-center gap-2 text-xs font-mono p-3 border border-shadow bg-block/40">
+							<div class="trace-step flex flex-wrap items-center gap-2 text-xs font-mono p-3 border border-shadow bg-block/40">
 								<span class="px-2 py-0.5 border border-shadow bg-background">{block.name}</span>
 								<span class="text-info">→</span>
 								<a href={`#unit/${block.stage}`} class="btn-outline text-xs">{block.label}</a>
@@ -272,7 +295,7 @@ $effect(() => {
 						{:else if block.type === "rare-action"}
 							<a href={`#unit/${block.stage}`} class="btn-solid justify-center text-xs"> 查看 {block.stage} 完整路线 → </a>
 						{:else}
-							<article class="border border-shadow bg-background/70 overflow-hidden">
+							<article class="trace-step border border-shadow bg-background/70">
 								<header class="px-3.5 py-2.5 bg-block/70 border-b border-shadow flex flex-col gap-1.5">
 									<div class="flex flex-wrap items-center gap-2 text-sm">
 										{#if db.stages[block.stage]}
@@ -323,3 +346,20 @@ $effect(() => {
 		</div>
 	{/if}
 </div>
+
+<style>
+/* Short wire between consecutive trace blocks so the chain reads top to bottom. */
+.trace-step {
+	position: relative;
+}
+
+.trace-step:not(:first-child)::before {
+	content: "";
+	position: absolute;
+	left: 1.5rem;
+	top: calc(-0.75rem - 1px);
+	width: 2px;
+	height: 0.75rem;
+	background-color: var(--luv-wire);
+}
+</style>

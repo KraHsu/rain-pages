@@ -1,5 +1,6 @@
 <script lang="ts">
-import { onMount } from "svelte";
+import { onMount, tick } from "svelte";
+import "./luv-ae.css";
 import Icon from "$components/Icon.svelte";
 import SetupBadge from "./SetupBadge.svelte";
 import ReagentGraph from "./ReagentGraph.svelte";
@@ -17,9 +18,28 @@ let activeStation = $state(MONO_STAGE);
 let inspectorStage = $state(MONO_STAGE);
 let activeOre = $state<number>(0);
 
+let rootEl = $state<HTMLDivElement>();
+let asideEl = $state<HTMLElement>();
 let filesDialog = $state<HTMLDialogElement>();
 let toast = $state("");
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let copiedStage = $state("");
+let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Preview a stage in the inspector. Pointer hover waits briefly so that sweeping the
+ * cursor across other cards on the way to the inspector does not replace its content.
+ */
+function previewStage(stageName: string, immediate = false) {
+	clearTimeout(hoverTimer);
+	const apply = () => {
+		activeStation = stageName;
+		inspectorStage = stageName;
+	};
+	if (immediate) apply();
+	else hoverTimer = setTimeout(apply, 140);
+}
 
 function notify(msg: string) {
 	toast = msg;
@@ -33,6 +53,9 @@ async function copyRule(stageName: string) {
 	try {
 		await navigator.clipboard.writeText(rule);
 		notify(`已复制 ${stageName} 矿典规则`);
+		copiedStage = stageName;
+		clearTimeout(copiedTimer);
+		copiedTimer = setTimeout(() => (copiedStage = ""), 1600);
 	} catch {
 		notify("剪贴板写入失败");
 	}
@@ -40,7 +63,18 @@ async function copyRule(stageName: string) {
 
 function applyHash(data: TopologyData, rawHash: string) {
 	const parsed = parseHash(rawHash);
+	const prev = route;
 	route = parsed;
+	clearTimeout(hoverTimer);
+
+	// A new screen starts at its top; links that target something inside a screen handle their own scrolling.
+	const sameScreen = prev.view === parsed.view && prev.param1 === parsed.param1 && prev.param2 === parsed.param2;
+	const hasAnchor = parsed.view === "cards" ? Boolean(parsed.param1) : Boolean(parsed.param3);
+	if (!sameScreen && !hasAnchor) {
+		tick().then(() => {
+			if (rootEl && rootEl.getBoundingClientRect().top < 0) rootEl.scrollIntoView({ block: "start" });
+		});
+	}
 
 	if (parsed.view === "unit" && parsed.param1 && data.stages[parsed.param1]) {
 		activeStation = parsed.param1;
@@ -109,13 +143,51 @@ let cardOrder = $derived.by(() => {
 });
 
 let supplyModeNames = $derived(db ? Object.keys(db.supply.modes) : []);
+let ruleCardCount = $derived(db ? Object.values(db.stages).filter(s => s.rule).length : 0);
+
+/** Neighbours of the active stage on the overview: what feeds it and where its products go. */
+let relations = $derived.by(() => {
+	const up = new Set<string>();
+	const down = new Set<string>();
+	for (const edge of db?.routes.edges ?? []) {
+		if (edge.to === activeStation) up.add(edge.from);
+		if (edge.from === activeStation) down.add(edge.to);
+	}
+	return { up, down };
+});
+
+function relationOf(stageName: string): "up" | "down" | "both" | undefined {
+	if (stageName === activeStation) return undefined;
+	const isUp = relations.up.has(stageName);
+	const isDown = relations.down.has(stageName);
+	return isUp && isDown ? "both" : isUp ? "up" : isDown ? "down" : undefined;
+}
+
+const RELATION_LABELS = { up: "↑ 上游", down: "↓ 去向", both: "⇅ 往返" };
+
+// Clicking the backdrop (the dialog element itself, outside its padded content) closes the modal; Esc is native.
+$effect(() => {
+	const dialog = filesDialog;
+	if (!dialog) return;
+	const onBackdropClick = (event: MouseEvent) => {
+		if (event.target === dialog) dialog.close();
+	};
+	dialog.addEventListener("click", onBackdropClick);
+	return () => dialog.removeEventListener("click", onBackdropClick);
+});
+
+$effect(() => {
+	if (route.view !== "cards" || !route.param1 || !db) return;
+	const id = `card-${route.param1}`;
+	tick().then(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+});
 
 let unitSources = $derived(db ? db.routes.edges.filter(e => e.to === currentUnit) : []);
 let unitDests = $derived(db ? db.routes.edges.filter(e => e.from === currentUnit) : []);
 let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => p.includes(currentUnit))) : []);
 </script>
 
-<div class="luv-root flex flex-col gap-4">
+<div bind:this={rootEl} class="luv-root flex flex-col gap-4 scroll-mt-16">
 	{#if loading}
 		<div class="surface-card py-20 flex flex-col items-center justify-center gap-3 text-secondary font-mono text-sm">
 			<Icon name="svg-spinners--ring-resize" size={26} />
@@ -133,7 +205,18 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 				{#each TABS as tab}
 					{@const href = tab.key === "unit" ? `#unit/${currentUnit}` : `#${tab.key}`}
 					{@const isHere = route.view === tab.key}
-					<a {href} class="inline-flex items-center gap-1.5 px-3 py-1.5 border transition-colors" class:border-primary={isHere} class:bg-primary={isHere} class:text-background={isHere} class:border-shadow={!isHere} class:bg-block={!isHere} class:text-primary={!isHere} class:hover:border-primary={!isHere}>
+					<a
+						{href}
+						aria-current={isHere ? "page" : undefined}
+						class="inline-flex items-center gap-1.5 px-3 py-1.5 border transition-colors"
+						class:border-primary={isHere}
+						class:bg-primary={isHere}
+						class:text-background={isHere}
+						class:border-shadow={!isHere}
+						class:bg-block={!isHere}
+						class:text-primary={!isHere}
+						class:hover:border-primary={!isHere}
+					>
 						<Icon name={tab.icon} size={14} />
 						<span>{tab.label}</span>
 					</a>
@@ -141,7 +224,10 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 			</div>
 
 			<div class="flex items-center gap-2.5 text-xs font-mono text-secondary">
-				<span class="hidden sm:inline">GTNH 2.9.0 · 16 环节 · {db.routes.raw.length} 粗矿</span>
+				<span class="hidden sm:inline">GTNH 2.9.0 · {Object.keys(db.stages).length} 环节 · {db.routes.raw.length} 粗矿</span>
+				<button type="button" class="btn-outline text-xs lg:hidden" onclick={() => asideEl?.scrollIntoView({ block: "start" })}>
+					<span>{route.view === "supply" ? "原料索引" : "环节详情"} ↓</span>
+				</button>
 				<button type="button" class="btn-outline text-xs" onclick={() => filesDialog?.showModal()}>
 					<Icon name="lucide--download" size={14} />
 					<span>图纸与下载</span>
@@ -150,9 +236,9 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 		</nav>
 
 		<!-- Main Two-Column Workbench -->
-		<div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
+		<div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] gap-4 items-start">
 			<!-- Left Board -->
-			<section class="border border-shadow bg-block/35 min-w-0 overflow-hidden">
+			<section aria-label="拓扑画布" class="luv-board border border-shadow bg-block/35 min-w-0">
 				{#if route.view === "home"}
 					<!-- 环节总图 -->
 					<div class="p-4 border-b border-shadow flex flex-wrap items-center gap-2 bg-block/50">
@@ -162,64 +248,73 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						<a href="#cards" class="btn-outline text-xs">查看矿典卡</a>
 					</div>
 
-					<div class="p-4 sm:p-5 dot-paper flex flex-col gap-4">
-						<!-- Unified Source Hub -->
-						<div class="flex flex-col items-center">
-							<div class="px-5 py-2.5 bg-primary text-background font-bold text-sm sm:text-base flex items-center gap-4">
-								<span>统一投料</span>
-								<span class="text-accent font-mono">→</span>
-								<span>分拣主网</span>
-							</div>
-							<div class="w-0.5 h-5 bg-shadow"></div>
-						</div>
-
-						<!-- 4 Lanes Grid -->
-						<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-							{#each db.lanes as lane, laneIdx}
-								<div class={`flex flex-col gap-2.5 lane-col lane-${laneIdx}`}>
-									<h3 class="text-xs font-mono font-bold tracking-wider lane-title border-b border-dashed border-shadow pb-1">
-										{LANE_TITLES[laneIdx]}
-									</h3>
-									<div class="flex flex-col gap-2.5">
-										{#each lane as stageName}
-											{@const info = db.stages[stageName]}
-											{@const isSelected = activeStation === stageName}
-											<a
-												href={`#unit/${stageName}`}
-												onmouseenter={() => {
-													activeStation = stageName;
-													inspectorStage = stageName;
-												}}
-												class="p-3 border border-shadow bg-background hover:border-primary transition-colors flex flex-col gap-1 lane-card"
-												class:lane-card-active={isSelected}
-											>
-												<div class="flex items-center justify-between gap-2">
-													<strong class="text-sm font-bold text-primary">{stageName}</strong>
-													<code class="text-[0.72rem] font-mono font-semibold lane-priority">
-														{formatPriority(info.priority)}
-													</code>
-												</div>
-												<small class="text-xs text-secondary leading-snug">{info.hint}</small>
-											</a>
-										{/each}
-									</div>
+					<div class="p-3 sm:p-5 dot-paper flex flex-col gap-4">
+						<div class="flex flex-col">
+							<!-- Unified Source Hub -->
+							<div class="flex flex-col items-center">
+								<div class="px-5 py-2.5 bg-primary text-background font-bold text-sm sm:text-base flex items-center gap-4" class:luv-hub-feeds={relations.up.has(HUB_NAME)}>
+									<span>统一投料</span>
+									<span class="font-mono opacity-70" aria-hidden="true">→</span>
+									<span>{HUB_NAME}</span>
 								</div>
-							{/each}
+								<div class="luv-hub-rail" aria-hidden="true"></div>
+							</div>
+
+							<!-- Sort bus → lane trunks → stage ports -->
+							<div class="luv-lanes">
+								{#each db.lanes as lane, laneIdx}
+									<section class={`luv-lane luv-lane-${laneIdx}`} aria-labelledby={`luv-lane-title-${laneIdx}`}>
+										<h3 id={`luv-lane-title-${laneIdx}`} class="luv-lane-title text-xs font-mono font-bold tracking-wider">
+											{LANE_TITLES[laneIdx]}
+										</h3>
+										<ul class="luv-ports">
+											{#each lane as stageName}
+												{@const info = db.stages[stageName]}
+												{@const rel = relationOf(stageName)}
+												<li class="luv-port">
+													<a
+														href={`#unit/${stageName}`}
+														aria-current={activeStation === stageName ? "true" : undefined}
+														data-rel={rel}
+														onmouseenter={() => previewStage(stageName)}
+														onmouseleave={() => clearTimeout(hoverTimer)}
+														onfocus={() => previewStage(stageName, true)}
+														class="luv-port-card p-2.5 sm:p-3 flex flex-col gap-1"
+													>
+														<span class="flex items-baseline justify-between gap-2">
+															<strong class="text-sm font-bold text-primary">{stageName}</strong>
+															<code class="text-[0.72rem] font-mono font-semibold" style="color: var(--lane-accent);" title="ME 存储总线分拣优先级">
+																{formatPriority(info.priority)}
+															</code>
+														</span>
+														<span class="flex items-end justify-between gap-2">
+															<small class="text-xs text-secondary leading-snug">{info.hint}</small>
+															{#if rel}
+																<span class="luv-rel-tag text-[0.7rem] font-mono font-semibold leading-snug shrink-0">{RELATION_LABELS[rel]}</span>
+															{/if}
+														</span>
+													</a>
+												</li>
+											{/each}
+										</ul>
+									</section>
+								{/each}
+							</div>
 						</div>
 
 						<!-- External Supply Bar -->
-						<div class="p-2.5 border supply-bar flex flex-wrap items-center gap-2 text-xs">
+						<div class="p-2.5 luv-supply-bar flex flex-wrap items-center gap-2 text-xs">
 							<a href="#supply" class="px-2.5 py-1 font-mono font-semibold supply-pill shrink-0">外部网络</a>
-							<span class="font-mono font-bold supply-text">→</span>
+							<span class="font-mono font-bold supply-text" aria-hidden="true">→</span>
 							{#each db.supply.stages as g}
-								<a href={`#supply/环节/${g}`} class="px-2 py-1 border border-shadow bg-background hover:border-primary font-mono text-xs supply-text"> {g} · {uniqueTargetsCount(stageSupplyEdges(g))} 道 </a>
+								<a href={`#supply/环节/${g}`} aria-current={activeStation === g ? "true" : undefined} class="luv-supply-stage px-2 py-1 border border-shadow bg-background hover:border-primary transition-colors font-mono text-xs supply-text"> {g} · {uniqueTargetsCount(stageSupplyEdges(g))} 道 </a>
 							{/each}
 						</div>
 
 						<!-- Return Bus Banner -->
-						<div class="p-2.5 text-center text-xs font-mono return-bus">↩ 固体产物回到主网分拣，专线中间物留在环节内</div>
+						<div class="p-2.5 text-center text-xs font-mono luv-return-bus">↩ 固体产物回到主网分拣，专线中间物留在环节内</div>
 
-						<p class="text-center text-xs text-secondary">点击任意环节查看上游与去向；右上角数字为 ME 存储总线分拣优先级。</p>
+						<p class="text-center text-xs text-secondary leading-relaxed">悬停或聚焦环节可预览详情，并标出它的<span class="luv-rel-tag font-mono font-semibold"> ↑ 上游 </span>与<span class="luv-rel-tag font-mono font-semibold"> ↓ 去向</span>；点击进入环节流向。右上角数字为 ME 存储总线分拣优先级。</p>
 					</div>
 				{:else if route.view === "unit"}
 					<!-- 环节流向 -->
@@ -298,7 +393,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						{@const stageObj = db.stages[currentUnit]}
 						{@const stageSup = stageSupplyEdges(currentUnit)}
 						<div class="p-4 sm:p-5 flex flex-col gap-6">
-							<div class="grid grid-cols-1 md:grid-cols-[1fr_auto_minmax(180px,28%)_auto_1fr] gap-3 items-center">
+							<div class="grid grid-cols-1 @xl:grid-cols-[1fr_auto_minmax(170px,28%)_auto_1fr] gap-3 items-center">
 								<!-- Upstream -->
 								<div class="flex flex-col gap-2">
 									<h3 class="text-xs font-mono text-secondary text-center">上游</h3>
@@ -336,7 +431,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									{/if}
 								</div>
 
-								<span class="text-center font-mono text-info font-bold md:rotate-0 rotate-90">→</span>
+								<span class="text-center font-mono text-lg text-info font-bold @xl:rotate-0 rotate-90" aria-hidden="true">→</span>
 
 								<!-- Core Stage -->
 								<div class="p-4 border-2 border-accent bg-accent/10 text-center flex flex-col items-center gap-2">
@@ -350,7 +445,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									{/if}
 								</div>
 
-								<span class="text-center font-mono text-info font-bold md:rotate-0 rotate-90">→</span>
+								<span class="text-center font-mono text-lg text-info font-bold @xl:rotate-0 rotate-90" aria-hidden="true">→</span>
 
 								<!-- Downstream -->
 								<div class="flex flex-col gap-2">
@@ -407,15 +502,21 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 					<div class="p-4 border-b border-shadow flex flex-wrap items-center gap-2 bg-block/50">
 						<h2 class="text-base font-bold">矿典分流</h2>
 						<span class="grow"></span>
-						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">14 张矿典卡</span>
+						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{ruleCardCount} 张矿典卡</span>
 						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">实物白名单</span>
 						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">异常检查</span>
 					</div>
 
 					<div class="p-4 sm:p-5 flex flex-col gap-3">
+						<nav aria-label="矿典卡索引" class="flex flex-wrap gap-1.5 pb-3 border-b border-dashed border-shadow">
+							{#each cardOrder as stageName (stageName)}
+								<a href={`#cards/${stageName}`} class="btn-tag text-xs font-mono" class:btn-tag-active={route.param1 === stageName}>{stageName}</a>
+							{/each}
+						</nav>
+
 						{#each cardOrder as stageName (stageName)}
 							{@const info = db.stages[stageName]}
-							<article class="p-4 border border-shadow bg-background/70 flex flex-col gap-2">
+							<article id={`card-${stageName}`} class="p-4 border border-shadow bg-background/70 flex flex-col gap-2" class:luv-target={route.param1 === stageName}>
 								<div class="flex flex-wrap items-center gap-2">
 									<strong class="text-base">{stageName}</strong>
 									<span class="px-2 py-0.5 text-xs font-mono border border-accent/40 bg-accent/15 text-accent">
@@ -430,7 +531,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									<div class="p-3 border border-shadow bg-code-bg flex flex-col gap-2">
 										<div class="flex items-center justify-between gap-2 text-xs font-mono">
 											<span class="text-secondary">矿典表达式</span>
-											<button type="button" class="btn-tag text-xs" onclick={() => copyRule(stageName)}>复制整行</button>
+											<button type="button" class="btn-tag text-xs" onclick={() => copyRule(stageName)}>{copiedStage === stageName ? "已复制 ✓" : "复制整行"}</button>
 										</div>
 										<pre class="font-mono text-xs text-info whitespace-pre-wrap break-all leading-relaxed">{info.rule}</pre>
 									</div>
@@ -450,7 +551,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 			</section>
 
 			<!-- Right Inspector Sidebar -->
-			<aside class="border border-shadow bg-block/45 p-4 flex flex-col gap-4 xl:sticky xl:top-4">
+			<aside bind:this={asideEl} aria-label={route.view === "supply" ? "原料索引" : "环节详情"} class="border border-shadow bg-block/45 p-4 flex flex-col gap-4 scroll-mt-16 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto overscroll-contain">
 				{#if route.view === "supply"}
 					<!-- 原料索引 -->
 					<div class="flex items-center justify-between gap-2">
@@ -567,44 +668,10 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							{#if currentStageSupply.length > 6}
 								<details>
 									<summary class="cursor-pointer font-mono text-link">查看 {currentStageSupplyTargets.length} 道用料工序</summary>
-									<div class="mt-2 flex flex-col divide-y divide-shadow/60">
-										{#each currentStageSupplyTargets as key}
-											{@const node = db.supply.nodes[key]}
-											{@const mats = currentStageSupply.filter(e => e.target === key)}
-											<div class="py-1.5 flex items-center justify-between gap-2">
-												<span class="truncate">
-													{#each mats as m, mi}
-														{#if mi > 0}
-															、
-														{/if}
-														<a href={`#supply/${m.name}`} class="supply-text link">{m.name}</a>
-													{/each}
-												</span>
-												<span class="text-secondary">→</span>
-												<a href={`#${node.url}`} class="text-accent link shrink-0">{node.task}</a>
-											</div>
-										{/each}
-									</div>
+									<div class="mt-2">{@render supplyRows()}</div>
 								</details>
 							{:else}
-								<div class="flex flex-col divide-y divide-shadow/60">
-									{#each currentStageSupplyTargets as key}
-										{@const node = db.supply.nodes[key]}
-										{@const mats = currentStageSupply.filter(e => e.target === key)}
-										<div class="py-1.5 flex items-center justify-between gap-2">
-											<span class="truncate">
-												{#each mats as m, mi}
-													{#if mi > 0}
-														、
-													{/if}
-													<a href={`#supply/${m.name}`} class="supply-text link">{m.name}</a>
-												{/each}
-											</span>
-											<span class="text-secondary">→</span>
-											<a href={`#${node.url}`} class="text-accent link shrink-0">{node.task}</a>
-										</div>
-									{/each}
-								</div>
+								{@render supplyRows()}
 							{/if}
 						</div>
 					{/if}
@@ -617,7 +684,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									<div class="p-2.5 border border-shadow bg-code-bg flex flex-col gap-2">
 										<div class="flex items-center justify-between text-xs font-mono">
 											<span class="text-secondary">矿典表达式</span>
-											<button type="button" class="btn-tag text-xs" onclick={() => copyRule(inspectorStage)}>复制整行</button>
+											<button type="button" class="btn-tag text-xs" onclick={() => copyRule(inspectorStage)}>{copiedStage === inspectorStage ? "已复制 ✓" : "复制整行"}</button>
 										</div>
 										<pre class="font-mono text-xs text-info whitespace-pre-wrap break-all">{currentStageInfo.rule}</pre>
 									</div>
@@ -644,20 +711,45 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 	{/if}
 </div>
 
+{#snippet supplyRows()}
+	{#if db}
+		<div class="flex flex-col divide-y divide-shadow/60">
+			{#each currentStageSupplyTargets as key}
+				{@const node = db.supply.nodes[key]}
+				{@const mats = currentStageSupply.filter(e => e.target === key)}
+				<div class="py-1.5 flex items-baseline justify-between gap-2">
+					<span class="min-w-0">
+						{#each mats as m, mi}
+							{#if mi > 0}
+								、
+							{/if}
+							<a href={`#supply/${m.name}`} class="supply-text link">{m.name}</a>
+						{/each}
+					</span>
+					<span class="text-secondary shrink-0" aria-hidden="true">→</span>
+					<a href={`#${node.url}`} class="text-accent link shrink-0 text-right">{node.task}</a>
+				</div>
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
 <!-- Downloads Modal -->
-<dialog bind:this={filesDialog} class="luv-dialog p-5 border border-primary bg-background text-primary w-[min(480px,92vw)] m-auto shadow-xl">
-	<div class="flex items-center justify-between gap-2 pb-3 border-b border-dashed border-shadow">
-		<h3 class="text-base font-bold">图纸与配置</h3>
-		<button type="button" class="btn-outline text-xs" onclick={() => filesDialog?.close()}>关闭</button>
-	</div>
-	<p class="text-xs text-secondary my-3">可下载单表配置（CSV / TXT）或新窗口查看简明网络总览图。</p>
-	<div class="flex flex-col divide-y divide-shadow/70 text-sm">
-		{#each DOWNLOAD_FILES as item}
-			<a href={item.file} target={item.openNewTab ? "_blank" : undefined} rel={item.openNewTab ? "noopener noreferrer" : undefined} download={item.openNewTab ? undefined : true} class="py-2.5 px-1 flex items-center justify-between hover:text-link transition-colors">
-				<span>{item.label}</span>
-				<span class="font-mono text-xs text-secondary">{item.ext} ↗</span>
-			</a>
-		{/each}
+<dialog bind:this={filesDialog} aria-labelledby="luv-files-title" class="luv-dialog border border-primary bg-background text-primary w-[min(480px,92vw)] m-auto shadow-xl">
+	<div class="p-5">
+		<div class="flex items-center justify-between gap-2 pb-3 border-b border-dashed border-shadow">
+			<h3 id="luv-files-title" class="text-base font-bold">图纸与配置</h3>
+			<button type="button" class="btn-outline text-xs" onclick={() => filesDialog?.close()}>关闭</button>
+		</div>
+		<p class="text-xs text-secondary my-3">可下载单表配置（CSV / TXT）或新窗口查看简明网络总览图。</p>
+		<div class="flex flex-col divide-y divide-shadow/70 text-sm">
+			{#each DOWNLOAD_FILES as item}
+				<a href={item.file} target={item.openNewTab ? "_blank" : undefined} rel={item.openNewTab ? "noopener noreferrer" : undefined} download={item.openNewTab ? undefined : true} class="py-2.5 px-1 flex items-center justify-between hover:text-link transition-colors">
+					<span>{item.label}</span>
+					<span class="font-mono text-xs text-secondary">{item.ext} {item.openNewTab ? "↗" : "↓"}</span>
+				</a>
+			{/each}
+		</div>
 	</div>
 </dialog>
 
@@ -668,97 +760,9 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 {/if}
 
 <style>
-.luv-root {
-	--luv-supply: #8839ef;
-}
-
-:global([data-theme="dark"]) .luv-root {
-	--luv-supply: #cba6f7;
-}
-
-:global(.dot-paper) {
-	background-image: radial-gradient(color-mix(in srgb, var(--weak-color) 32%, transparent) 1px, transparent 1px);
-	background-size: 16px 16px;
-}
-
-.lane-0 {
-	--lane-accent: var(--info-color);
-}
-
-.lane-1 {
-	--lane-accent: var(--accent-color);
-}
-
-.lane-2 {
-	--lane-accent: var(--warning-color);
-}
-
-.lane-3 {
-	--lane-accent: var(--luv-supply);
-}
-
-.lane-title,
-.lane-priority {
-	color: var(--lane-accent);
-}
-
-.lane-card {
-	border-left: 3px solid var(--lane-accent);
-}
-
-.lane-card-active {
-	border-color: var(--accent-color);
-	background-color: color-mix(in srgb, var(--accent-color) 10%, var(--background-color));
-}
-
-.supply-bar {
-	border-color: color-mix(in srgb, var(--luv-supply) 40%, transparent);
-	background-color: color-mix(in srgb, var(--luv-supply) 8%, var(--background-color));
-}
-
-.supply-box {
-	border-color: color-mix(in srgb, var(--luv-supply) 45%, transparent);
-	background-color: color-mix(in srgb, var(--luv-supply) 8%, var(--background-color));
-}
-
-.supply-pill {
-	background-color: var(--luv-supply);
-	color: var(--background-color);
-}
-
-.supply-text {
-	color: var(--luv-supply);
-}
-
-.return-bus {
-	border: 1px solid color-mix(in srgb, var(--warning-color) 45%, transparent);
-	background-color: color-mix(in srgb, var(--warning-color) 12%, var(--background-color));
-	color: var(--warning-color);
-}
-
-.mode-badge-0 {
-	background-color: color-mix(in srgb, var(--accent-color) 18%, transparent);
-	color: var(--accent-color);
-}
-
-.mode-badge-1 {
-	background-color: color-mix(in srgb, var(--info-color) 18%, transparent);
-	color: var(--info-color);
-}
-
-.mode-badge-2 {
-	background-color: color-mix(in srgb, var(--warning-color) 20%, transparent);
-	color: var(--warning-color);
-}
-
-.mode-badge-3 {
-	background-color: color-mix(in srgb, var(--secondary-color) 20%, transparent);
-	color: var(--secondary-color);
-}
-
-.mode-badge-4 {
-	background-color: color-mix(in srgb, var(--danger-color) 18%, transparent);
-	color: var(--danger-color);
+.luv-hub-feeds {
+	outline: 2px solid var(--luv-ink-accent);
+	outline-offset: 2px;
 }
 
 .luv-dialog::backdrop {

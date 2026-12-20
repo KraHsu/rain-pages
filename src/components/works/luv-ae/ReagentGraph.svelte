@@ -46,19 +46,19 @@ const svgX = [14, 256, 498, 740];
 	</div>
 
 	<!-- Desktop SVG Flow Graph -->
-	<svg class="rx-svg w-full max-w-[1040px] mx-auto hidden md:block" viewBox="0 0 936 350" role="img" aria-label="外网供料至制氧、制酸和中和，工艺水回流，药剂进入浸洗，两路氢气单独回收">
+	<svg class="rx-svg w-full max-w-[1040px] mx-auto hidden @3xl:block" viewBox="0 0 936 350" role="img" aria-label="外网供料至制氧、制酸和中和，工艺水回流，药剂进入浸洗，两路氢气单独回收">
 		<defs>
 			<marker id="rxMain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-				<path d="M0 0L10 5L0 10Z" fill="var(--accent-color)" />
+				<path d="M0 0L10 5L0 10Z" fill="var(--luv-ink-accent)" />
 			</marker>
 			<marker id="rxFeed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-				<path d="M0 0L10 5L0 10Z" fill="var(--luv-supply)" />
+				<path d="M0 0L10 5L0 10Z" fill="var(--luv-ink-supply)" />
 			</marker>
 			<marker id="rxLoop" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-				<path d="M0 0L10 5L0 10Z" fill="var(--info-color)" />
+				<path d="M0 0L10 5L0 10Z" fill="var(--luv-ink-info)" />
 			</marker>
 			<marker id="rxGas" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-				<path d="M0 0L10 5L0 10Z" fill="var(--warning-color)" />
+				<path d="M0 0L10 5L0 10Z" fill="var(--luv-ink-warning)" />
 			</marker>
 		</defs>
 
@@ -137,7 +137,7 @@ const svgX = [14, 256, 498, 740];
 	</svg>
 
 	<!-- Mobile Compact Flow -->
-	<div class="flex flex-col items-center gap-3 md:hidden">
+	<div class="flex flex-col items-center gap-3 @3xl:hidden">
 		<a href={originHref} class="px-3 py-1 text-xs font-mono supply-pill">外部网络 ↗</a>
 		{#each ps.steps as step, idx}
 			{@const stepEdges = stageEdges.filter(e => e.line === step.line)}
@@ -173,12 +173,12 @@ const svgX = [14, 256, 498, 740];
 			<strong class="text-sm">每产 1,000 L 过硫酸钠</strong>
 			<label class="flex items-center gap-2.5 text-xs font-mono text-secondary">
 				<span>外网供氧</span>
-				<output class="min-w-10 text-right font-bold text-accent">{oxygenShare}%</output>
-				<input type="range" min={0} max={100} step={5} bind:value={oxygenShare} class="w-32 sm:w-40 accent-accent cursor-pointer">
+				<output class="min-w-10 text-right font-bold text-accent tabular-nums">{oxygenShare}%</output>
+				<input type="range" min={0} max={100} step={5} bind:value={oxygenShare} aria-valuetext={`外网供氧 ${oxygenShare}%`} class="w-32 sm:w-40 accent-accent cursor-pointer">
 			</label>
 		</div>
 
-		<div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+		<div class="grid grid-cols-2 @2xl:grid-cols-5 gap-2">
 			<div class="p-2.5 border border-shadow bg-background">
 				<span class="block text-xs text-secondary">硫粉</span>
 				<strong class="font-mono text-base text-accent tabular-nums">{balance.sulfur} 份</strong>
@@ -195,7 +195,7 @@ const svgX = [14, 256, 498, 740];
 				<span class="block text-xs text-secondary">外供氧气</span>
 				<strong class="font-mono text-base text-accent tabular-nums">{formatCount(balance.oxygen)} L</strong>
 			</div>
-			<div class="p-2.5 border border-shadow bg-background col-span-2 sm:col-span-1">
+			<div class="p-2.5 border border-shadow bg-background col-span-2 @2xl:col-span-1">
 				<span class="block text-xs text-secondary">回收氢气</span>
 				<strong class="font-mono text-base text-accent tabular-nums">{formatCount(balance.gas)} L</strong>
 			</div>
@@ -205,7 +205,7 @@ const svgX = [14, 256, 498, 740];
 	</div>
 
 	<!-- Single-Batch Recipes -->
-	<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+	<div class="grid grid-cols-1 @2xl:grid-cols-2 gap-2.5">
 		{#each ps.steps as step (step.line)}
 			{@const incoming = stageEdges.filter(e => e.line === step.line)}
 			{@const isSelected = selected === step.task}
@@ -228,7 +228,11 @@ const svgX = [14, 256, 498, 740];
 </section>
 
 <style>
-.rx-svg text {
+/*
+ * Text defaults live on the <svg> and are inherited, so the per-role classes below
+ * can override them (a ".rx-svg text" rule would outrank every single-class selector).
+ */
+.rx-svg {
 	text-anchor: middle;
 	font-family: var(--font-body);
 	font-size: 15px;
@@ -252,42 +256,43 @@ const svgX = [14, 256, 498, 740];
 
 .svg-bus-text,
 .svg-feed-link text {
-	fill: var(--luv-supply);
+	fill: var(--luv-ink-supply);
+}
+
+.svg-main,
+.svg-feed,
+.svg-loop,
+.svg-gas {
+	stroke-width: 2;
+	fill: none;
 }
 
 .svg-main {
-	stroke: var(--accent-color);
-	stroke-width: 2;
-	fill: none;
+	stroke: var(--luv-ink-accent);
 }
 
 .svg-feed {
-	stroke: var(--luv-supply);
-	stroke-width: 2;
-	fill: none;
+	stroke: var(--luv-ink-supply);
 }
 
 .svg-loop {
-	stroke: var(--info-color);
-	stroke-width: 2;
-	fill: none;
+	stroke: var(--luv-ink-info);
+	stroke-dasharray: 6 4;
 }
 
 .svg-gas {
-	stroke: var(--warning-color);
-	stroke-width: 2;
-	fill: none;
+	stroke: var(--luv-ink-warning);
 }
 
 .svg-step rect {
 	fill: var(--block-color);
-	stroke: var(--shadow-color);
+	stroke: var(--luv-wire);
 	stroke-width: 1.5;
 }
 
 .svg-step:hover rect,
 .svg-step-active rect {
-	stroke: var(--accent-color);
+	stroke: var(--luv-ink-accent);
 	stroke-width: 2.2;
 	fill: color-mix(in srgb, var(--accent-color) 14%, var(--block-color));
 }
@@ -297,13 +302,13 @@ const svgX = [14, 256, 498, 740];
 }
 
 .svg-step-sub {
-	fill: var(--secondary-color);
+	fill: var(--luv-ink-secondary);
 	font-size: 13px;
 	font-weight: 400;
 }
 
 .svg-step-circuit {
-	fill: var(--accent-color);
+	fill: var(--luv-ink-accent);
 	font-family: var(--font-mono);
 	font-size: 12.5px;
 }
@@ -325,7 +330,7 @@ const svgX = [14, 256, 498, 740];
 }
 
 .svg-token {
-	fill: var(--accent-color);
+	fill: var(--luv-ink-accent);
 	font-size: 14px;
 }
 
@@ -336,12 +341,12 @@ const svgX = [14, 256, 498, 740];
 }
 
 .svg-return {
-	fill: var(--info-color);
+	fill: var(--luv-ink-info);
 	font-size: 14px;
 }
 
 .svg-hydrogen {
-	fill: var(--warning-color);
+	fill: var(--luv-ink-warning);
 	font-size: 14px;
 }
 
@@ -349,21 +354,6 @@ const svgX = [14, 256, 498, 740];
 	fill: color-mix(in srgb, var(--warning-color) 14%, var(--background-color));
 	stroke: color-mix(in srgb, var(--warning-color) 55%, transparent);
 	stroke-width: 1.5;
-}
-
-.supply-link {
-	color: var(--luv-supply);
-}
-
-.supply-pill {
-	background-color: var(--luv-supply);
-	color: var(--background-color);
-}
-
-.supply-chip {
-	background-color: color-mix(in srgb, var(--luv-supply) 14%, transparent);
-	color: var(--luv-supply);
-	border: 1px solid color-mix(in srgb, var(--luv-supply) 35%, transparent);
 }
 
 .chosen-card {

@@ -58,19 +58,19 @@ function modeIndex(mode: string): number {
 	<div class="p-4 sm:p-5 dot-paper flex flex-col gap-4">
 		<div class="p-3 border border-shadow bg-background flex flex-wrap items-center gap-2.5 text-sm">
 			<a href="#supply" class="px-2.5 py-1 text-xs font-mono supply-pill">外部网络</a>
-			<span class="supply-text font-bold">→</span>
+			<span class="supply-text font-bold" aria-hidden="true">→</span>
 			<strong>{title}</strong>
 			<span class="grow"></span>
 			<span class="text-xs font-mono text-secondary">{uniqueTargetsCount} 道工序 · {activeEdges.length} 条补料线</span>
 		</div>
 
-		<div class="pl-4 sm:pl-6 border-l-2 supply-border flex flex-col gap-4">
+		<div class="luv-tree">
 			{#each activeStages as stageName (stageName)}
 				{@const edges = activeEdges.filter(e => e.to === stageName)}
 				{@const targets = uniqueTargets(edges)}
 				{@const stageHref = stageName === PS_STAGE ? `#${PS_REAGENT_PATH}` : `#unit/${stageName}`}
 
-				<section class="flex flex-col gap-2">
+				<section class="luv-branch flex flex-col gap-2" aria-label={stageName}>
 					<header class="px-3 py-2 border border-shadow bg-block/80 flex flex-wrap items-center gap-2 text-xs">
 						<a href={stageHref} class="text-sm font-bold text-primary link">{stageName}</a>
 						<span class="font-mono text-secondary">{targets.length} 道</span>
@@ -91,7 +91,7 @@ function modeIndex(mode: string): number {
 							{@const setup = getSetupForNode(dest.stage, dest.line)}
 
 							<div class="flex flex-col gap-1">
-								<div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto_minmax(220px,38%)] gap-2 items-center">
+								<div class="grid grid-cols-1 @xl:grid-cols-[minmax(0,1fr)_auto_minmax(200px,38%)] gap-x-2 gap-y-1 items-center">
 									<div class="flex flex-col gap-1.5">
 										{#each supplies as edge}
 											<div class="px-2.5 py-1.5 border border-shadow bg-background flex items-center gap-2 text-xs">
@@ -108,7 +108,7 @@ function modeIndex(mode: string): number {
 										{/each}
 									</div>
 
-									<span class="hidden md:inline-block font-mono supply-text text-center px-1">→</span>
+									<span class="font-mono supply-text text-center px-1 leading-none rotate-90 @xl:rotate-0" aria-hidden="true">→</span>
 
 									<a href={`#${dest.url}`} class="p-2.5 border border-accent/45 bg-accent/10 hover:border-accent transition-colors flex flex-col items-center justify-center gap-1 text-center">
 										<span class="text-xs sm:text-sm font-semibold text-primary">{dest.task} ↗</span>
@@ -129,43 +129,3 @@ function modeIndex(mode: string): number {
 		</div>
 	</div>
 </div>
-
-<style>
-.supply-pill {
-	background-color: var(--luv-supply);
-	color: var(--background-color);
-}
-
-.supply-text {
-	color: var(--luv-supply);
-}
-
-.supply-border {
-	border-color: color-mix(in srgb, var(--luv-supply) 50%, transparent);
-}
-
-.mode-badge-0 {
-	background-color: color-mix(in srgb, var(--accent-color) 18%, transparent);
-	color: var(--accent-color);
-}
-
-.mode-badge-1 {
-	background-color: color-mix(in srgb, var(--info-color) 18%, transparent);
-	color: var(--info-color);
-}
-
-.mode-badge-2 {
-	background-color: color-mix(in srgb, var(--warning-color) 20%, transparent);
-	color: var(--warning-color);
-}
-
-.mode-badge-3 {
-	background-color: color-mix(in srgb, var(--secondary-color) 20%, transparent);
-	color: var(--secondary-color);
-}
-
-.mode-badge-4 {
-	background-color: color-mix(in srgb, var(--danger-color) 18%, transparent);
-	color: var(--danger-color);
-}
-</style>

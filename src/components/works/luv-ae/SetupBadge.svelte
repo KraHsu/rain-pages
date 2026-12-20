@@ -34,18 +34,18 @@ let { setup, detailed = false, centered = false }: Props = $props();
 .circuit-active {
 	background-color: color-mix(in srgb, var(--warning-color) 18%, transparent);
 	border-color: color-mix(in srgb, var(--warning-color) 45%, transparent);
-	color: var(--warning-color);
+	color: var(--luv-ink-warning, var(--warning-color));
 }
 
 .circuit-empty {
 	background-color: color-mix(in srgb, var(--shadow-color) 45%, transparent);
 	border-color: var(--shadow-color);
-	color: var(--secondary-color);
+	color: var(--luv-ink-secondary, var(--secondary-color));
 }
 
 .mode-chip {
 	background-color: color-mix(in srgb, var(--info-color) 16%, transparent);
 	border: 1px solid color-mix(in srgb, var(--info-color) 38%, transparent);
-	color: var(--info-color);
+	color: var(--luv-ink-info, var(--info-color));
 }
 </style>

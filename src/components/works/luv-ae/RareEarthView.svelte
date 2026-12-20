@@ -98,11 +98,54 @@ function findStepByGroup(groupName: string): RareEarthStep | undefined {
 $effect(() => {
 	if (!focusGroup) return;
 	const el = document.getElementById(`phase-${focusGroup}`);
-	if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+	if (el) el.scrollIntoView({ block: focusRecipe ? "nearest" : "start", behavior: "smooth" });
 });
 </script>
 
-<div class="p-4 sm:p-5 flex flex-col gap-4">
+{#snippet stepDetail(step: RareEarthStep)}
+	{@const stepFeeds = stageEdges.filter(e => e.line === step.line)}
+	<strong class="text-sm text-primary">{step.task}</strong>
+	<SetupBadge setup={step.setup} detailed={true} />
+	<p class="font-mono text-secondary">投入：{step.inputs.map(formatIoAmount).join(" ＋ ")}</p>
+	{#each step.outputs as o}
+		{@const targets = Array.from(new Set(o.targets ?? []))
+			.map(l => stepByLine.get(l))
+			.filter((t): t is RareEarthStep => Boolean(t))}
+		<p class="font-mono text-secondary">
+			{formatIoAmount(o)} →
+			{#if targets.length > 0}
+				{#each targets as t, ti}
+					{#if ti > 0}
+						、
+					{/if}
+					{#if t.group === step.group}
+						{t.task}
+					{:else}
+						<a href={jumpHref(t)} class="text-link link">{t.task}</a>
+					{/if}
+				{/each}
+			{:else}
+				{o.fluid ? "副产流体回收" : "成品归仓"}
+			{/if}
+			{o.hint ? `，${o.hint}` : ""}
+		</p>
+	{/each}
+	{#each step.inputs.filter(f => f.hint) as f}
+		<p class="text-secondary">{f.name} · {f.hint}</p>
+	{/each}
+	{#if stepFeeds.length > 0}
+		<div class="flex flex-wrap gap-1.5 pt-1">
+			{#each stepFeeds as edge}
+				<a href={`#supply/${edge.name}`} class="px-2 py-0.5 font-mono supply-chip"> 外网 · {edge.mode} {edge.name} </a>
+			{/each}
+		</div>
+	{/if}
+	{#if step.note}
+		<p class="text-warning">{step.note}</p>
+	{/if}
+{/snippet}
+
+<div class="p-3 sm:p-5 flex flex-col gap-4">
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<div class="flex flex-col gap-1">
 			<h3 class="text-lg font-bold">{stageName}</h3>
@@ -117,12 +160,14 @@ $effect(() => {
 			{@const chosenStep = isFocused && focusRecipe ? group.steps.find(s => String(s.line) === focusRecipe) : undefined}
 			{@const restSteps = chosenStep ? group.steps.filter(s => s.line !== chosenStep.line) : group.steps}
 
-			<section id={`phase-${group.name}`} class="p-4 border border-shadow bg-background/70 flex flex-col gap-3" class:phase-focused={isFocused}>
+			<section id={`phase-${group.name}`} aria-labelledby={`phase-title-${group.name}`} class="p-3 sm:p-4 border border-shadow bg-background/70 flex flex-col gap-3" class:luv-target={isFocused}>
 				<div class="flex flex-wrap items-center gap-2">
 					<span class="px-2 py-0.5 text-xs font-mono border border-accent/40 bg-accent/15 text-accent">
 						{activePage === "主线" ? `主线 ${idx + 1}` : activePage === "药剂与回用" ? "回用与补给" : "分离支路"}
 					</span>
-					<h4 class="text-base font-bold">{group.name}</h4>
+					<h4 id={`phase-title-${group.name}`} class="text-base font-bold">{group.name}</h4>
+					<span class="grow"></span>
+					<span class="text-xs font-mono text-secondary">{group.steps.length} 道工序</span>
 				</div>
 
 				{#if activePage !== "主线" && group.upstream.length > 0}
@@ -151,14 +196,14 @@ $effect(() => {
 						</div>
 					{/if}
 
-					<div class="grid gap-3" style={`grid-template-columns: repeat(${Math.min(group.steps.length, 4)}, minmax(0, 1fr));`}>
+					<ol class="luv-steps" style={`--step-cols: ${Math.min(group.steps.length, 4)}`}>
 						{#each group.steps as step, si (step.line)}
 							{@const feeds = group.feedsPerStep[si]}
 							{@const firstNode = feeds[0] ? supply.nodes[feeds[0].target] : undefined}
 							{@const taskUrl = firstNode?.url ?? `unit/${stageName}/${activePage}/${step.group}/${step.line}`}
 							{@const isActiveTask = isFocused && String(step.line) === focusRecipe}
 
-							<div class="flex flex-col justify-end gap-2 min-w-0">
+							<li class="luv-step flex flex-col justify-end gap-2 min-w-0">
 								{#if feeds.length > 0}
 									<div class="flex flex-col gap-1">
 										{#each feeds as edge}
@@ -167,50 +212,36 @@ $effect(() => {
 												<span class="block text-[0.7rem] font-mono text-secondary">{edge.mode} · {formatDose(edge)}</span>
 											</a>
 										{/each}
-										<div class="text-center text-xs supply-text leading-none">↓</div>
+										<div class="feed-drop" aria-hidden="true"></div>
 									</div>
 								{/if}
 
-								<a href={`#${taskUrl}`} class="p-2.5 border text-center flex flex-col items-center justify-center gap-1.5 transition-colors min-h-[78px]" class:task-active={isActiveTask} class:task-consumes={!isActiveTask && feeds.length > 0} class:task-plain={!isActiveTask && feeds.length === 0}>
+								<a
+									href={`#${taskUrl}`}
+									aria-current={isActiveTask ? "true" : undefined}
+									class="relative px-2 pt-4 pb-2.5 border text-center flex flex-col items-center justify-center gap-1.5 transition-colors min-h-[86px]"
+									class:task-active={isActiveTask}
+									class:task-consumes={!isActiveTask && feeds.length > 0}
+									class:task-plain={!isActiveTask && feeds.length === 0}
+								>
+									{#if group.steps.length > 1}
+										<span class="step-index font-mono" aria-hidden="true">{si + 1}</span>
+									{/if}
 									<span class="text-xs sm:text-sm font-bold leading-snug">{step.task}</span>
 									<SetupBadge setup={step.setup} centered={true} />
 								</a>
-							</div>
+
+								{#if si < group.steps.length - 1}
+									<span class="luv-step-arrow" aria-hidden="true"></span>
+								{/if}
+							</li>
 						{/each}
-					</div>
+					</ol>
 				</div>
 
 				{#if chosenStep}
 					<div class="p-3 border border-shadow chosen-recipe flex flex-col gap-1.5 text-xs">
-						<strong class="text-sm text-primary">{chosenStep.task}</strong>
-						<SetupBadge setup={chosenStep.setup} detailed={true} />
-						<p class="font-mono text-secondary">投入：{chosenStep.inputs.map(formatIoAmount).join(" ＋ ")}</p>
-						{#each chosenStep.outputs as o}
-							{@const targets = Array.from(new Set(o.targets ?? []))
-								.map(l => stepByLine.get(l))
-								.filter((s): s is RareEarthStep => Boolean(s))}
-							<p class="font-mono text-secondary">
-								{formatIoAmount(o)} →
-								{#if targets.length > 0}
-									{#each targets as t, ti}
-										{#if ti > 0}
-											、
-										{/if}
-										{#if t.group === chosenStep.group}
-											{t.task}
-										{:else}
-											<a href={jumpHref(t)} class="text-link link">{t.task}</a>
-										{/if}
-									{/each}
-								{:else}
-									{o.fluid ? "副产流体回收" : "成品归仓"}
-								{/if}
-								{o.hint ? `，${o.hint}` : ""}
-							</p>
-						{/each}
-						{#if chosenStep.note}
-							<p class="text-warning">{chosenStep.note}</p>
-						{/if}
+						{@render stepDetail(chosenStep)}
 					</div>
 				{/if}
 
@@ -243,45 +274,7 @@ $effect(() => {
 							{#each restSteps as step (step.line)}
 								{@const stepFeeds = stageEdges.filter(e => e.line === step.line)}
 								<div class="py-2.5 first:pt-0 last:pb-0 flex flex-col gap-1 text-xs">
-									<strong class="text-sm text-primary">{step.task}</strong>
-									<SetupBadge setup={step.setup} detailed={true} />
-									<p class="font-mono text-secondary">投入：{step.inputs.map(formatIoAmount).join(" ＋ ")}</p>
-									{#each step.outputs as o}
-										{@const targets = Array.from(new Set(o.targets ?? []))
-											.map(l => stepByLine.get(l))
-											.filter((s): s is RareEarthStep => Boolean(s))}
-										<p class="font-mono text-secondary">
-											{formatIoAmount(o)} →
-											{#if targets.length > 0}
-												{#each targets as t, ti}
-													{#if ti > 0}
-														、
-													{/if}
-													{#if t.group === step.group}
-														{t.task}
-													{:else}
-														<a href={jumpHref(t)} class="text-link link">{t.task}</a>
-													{/if}
-												{/each}
-											{:else}
-												{o.fluid ? "副产流体回收" : "成品归仓"}
-											{/if}
-											{o.hint ? `，${o.hint}` : ""}
-										</p>
-									{/each}
-									{#each step.inputs.filter(f => f.hint) as f}
-										<p class="text-secondary">{f.name} · {f.hint}</p>
-									{/each}
-									{#if stepFeeds.length > 0}
-										<div class="flex flex-wrap gap-1.5 pt-1">
-											{#each stepFeeds as edge}
-												<a href={`#supply/${edge.name}`} class="px-2 py-0.5 font-mono supply-chip"> 外网 · {edge.mode} {edge.name} </a>
-											{/each}
-										</div>
-									{/if}
-									{#if step.note}
-										<p class="text-warning">{step.note}</p>
-									{/if}
+									{@render stepDetail(step)}
 								</div>
 							{/each}
 						</div>
@@ -290,7 +283,7 @@ $effect(() => {
 			</section>
 
 			{#if activePage === "主线" && idx < groups.length - 1}
-				<div class="text-center font-mono text-accent text-sm leading-none select-none">↓</div>
+				<div class="phase-link" aria-hidden="true"></div>
 			{/if}
 		{/each}
 	</div>
@@ -309,30 +302,57 @@ $effect(() => {
 </div>
 
 <style>
-.phase-focused {
-	border-color: var(--accent-color);
-	box-shadow: inset 3px 0 0 var(--accent-color);
+/* Drop from the supply boxes into the task that consumes them. */
+.feed-drop {
+	position: relative;
+	width: 2px;
+	height: 10px;
+	margin: 0 auto 3px;
+	background-color: var(--luv-ink-supply);
 }
 
-.supply-pill {
-	background-color: var(--luv-supply);
-	color: var(--background-color);
+.feed-drop::after {
+	content: "";
+	position: absolute;
+	left: -4px;
+	top: 7px;
+	border: 5px solid transparent;
+	border-bottom-width: 0;
+	border-top: 6px solid var(--luv-ink-supply);
 }
 
-.supply-text {
-	color: var(--luv-supply);
+/* Link between consecutive main-line phases. */
+.phase-link {
+	position: relative;
+	width: 2px;
+	height: 14px;
+	margin: -2px auto 2px;
+	background-color: var(--luv-ink-accent);
 }
 
-.supply-box {
-	border: 1px solid color-mix(in srgb, var(--luv-supply) 40%, transparent);
-	background-color: color-mix(in srgb, var(--luv-supply) 10%, var(--background-color));
-	color: var(--luv-supply);
+.phase-link::after {
+	content: "";
+	position: absolute;
+	left: -4px;
+	top: 11px;
+	border: 5px solid transparent;
+	border-bottom-width: 0;
+	border-top: 6px solid var(--luv-ink-accent);
 }
 
-.supply-chip {
-	background-color: color-mix(in srgb, var(--luv-supply) 14%, transparent);
-	color: var(--luv-supply);
-	border: 1px solid color-mix(in srgb, var(--luv-supply) 35%, transparent);
+.step-index {
+	position: absolute;
+	top: 0;
+	left: 0;
+	min-width: 1.15rem;
+	padding: 0 0.25rem;
+	font-size: 0.68rem;
+	font-weight: 600;
+	line-height: 1.15rem;
+	color: var(--luv-ink-secondary);
+	border-right: 1px solid var(--shadow-color);
+	border-bottom: 1px solid var(--shadow-color);
+	background-color: var(--background-color);
 }
 
 .task-plain {
@@ -356,6 +376,11 @@ $effect(() => {
 .task-active {
 	border-color: var(--accent-color);
 	background-color: color-mix(in srgb, var(--accent-color) 20%, var(--block-color));
+}
+
+.task-active .step-index {
+	color: var(--luv-ink-accent);
+	border-color: var(--accent-color);
 }
 
 .chosen-recipe {
