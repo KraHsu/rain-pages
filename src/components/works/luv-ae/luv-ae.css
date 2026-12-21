@@ -11,6 +11,7 @@
 	--luv-supply: #8839ef;
 	/* Catppuccin green / blue / peach for wire kinds. */
 	--luv-wire-item: #40a02b;
+	--luv-wire-subnet: #a53e91;
 	--luv-wire-pipe: #1e66f5;
 	--luv-wire-draw: #fe640b;
 	--luv-ink-item: color-mix(in srgb, var(--luv-wire-item) 72%, black);
@@ -34,6 +35,7 @@
 :root[data-theme="dark"] .luv-dialog {
 	--luv-supply: #cba6f7;
 	--luv-wire-item: #a6e3a1;
+	--luv-wire-subnet: #f5bde6;
 	--luv-wire-pipe: #89b4fa;
 	--luv-wire-draw: #fab387;
 	--luv-ink-item: var(--luv-wire-item);
@@ -53,6 +55,7 @@
 	:root:not([data-theme]) .luv-dialog {
 		--luv-supply: #cba6f7;
 		--luv-wire-item: #a6e3a1;
+		--luv-wire-subnet: #f5bde6;
 		--luv-wire-pipe: #89b4fa;
 		--luv-wire-draw: #fab387;
 		--luv-ink-item: var(--luv-wire-item);
@@ -175,6 +178,11 @@
 .luv-root [data-kind="item"] {
 	--wire: var(--luv-wire-item);
 	--wire-ink: var(--luv-ink-item);
+}
+
+.luv-root [data-kind="subnet"] {
+	--wire: var(--luv-wire-subnet);
+	--wire-ink: var(--luv-wire-subnet);
 }
 
 .luv-root [data-kind="pipe"] {
@@ -381,6 +389,11 @@
 .bp-node[data-role="hub"] {
 	--node-accent: var(--luv-ink-item);
 	background-color: color-mix(in srgb, var(--luv-wire-item) 10%, var(--background-color));
+}
+
+.bp-node.bp-subnet {
+	--node-accent: var(--luv-wire-subnet);
+	background-color: color-mix(in srgb, var(--luv-wire-subnet) 12%, var(--background-color));
 }
 
 .bp-node[data-role="source"] {

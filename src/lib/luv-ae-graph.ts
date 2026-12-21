@@ -7,10 +7,11 @@
  */
 import { EXTERNAL_NAME, HUB_NAME, RECOVERY_NAME, STOCK_STAGE, type RawGraph, type RawGraphNode, type TopologyData } from "./luv-ae.ts";
 
-export type WireKind = "item" | "pipe" | "draw" | "feed" | "hold";
+export type WireKind = "item" | "subnet" | "pipe" | "draw" | "feed" | "hold";
 
 export const WIRE_KINDS: { key: WireKind; label: string }[] = [
 	{ key: "item", label: "物品分拣" },
+	{ key: "subnet", label: "AE 子网" },
 	{ key: "pipe", label: "流体管道" },
 	{ key: "draw", label: "主网取料" },
 	{ key: "feed", label: "主网补库" },
@@ -224,7 +225,8 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		}
 		const fromInterface = src === "interface" && kind === "item";
 		if (fromInterface) interfaceTargets.add(dst);
-		const key = bundle || fromInterface ? `${src}|${dst}|${kind}` : `${src}|${dst}|${kind}|${label}`;
+		// Every device uses one subnet connection per direction, including same-machine recipe returns.
+		const key = bundle || fromInterface || kind === "subnet" ? `${src}|${dst}|${kind}` : `${src}|${dst}|${kind}|${label}`;
 		const hit = merged.get(key) ?? { src, dst, kind, labels: [], details: [] };
 		if (!hit.labels.includes(label)) hit.labels.push(label);
 		if (!hit.details.includes(detail)) hit.details.push(detail);
@@ -244,7 +246,8 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		} else if (!aOut) {
 			const macro = macroOf(b);
 			if (kind === "item") {
-				for (const x of localIds(a)) add(x, OUT + HUB_NAME, kind, e.label, `${e.detail}\n经主网分拣 → ${macro}`, true);
+				const detail = macro === HUB_NAME ? e.detail : `${e.detail}\n经主网分拣 → ${macro}`;
+				for (const x of localIds(a)) add(x, OUT + HUB_NAME, kind, e.label, detail, true);
 			} else {
 				const peer = peerOf(b);
 				peers.set(OUT + peer.name, peer);
@@ -266,7 +269,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		if (src === "interface" && kind === "item") {
 			// A single recipient takes everything the upstream card allows. Only splits need filter labels.
 			if (interfaceTargets.size === 1) label = "";
-		} else if (labels.length > 2) {
+		} else if (labels.length > 2 && src !== "subnet") {
 			label = `${labels[0].split(/等| · /)[0]}等 ${labels.length} 组`;
 		}
 		return { src, dst, kind, label, detail: details.join("\n") };
@@ -290,7 +293,8 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 							title: n.title,
 							sub: n.sub,
 							extra: n.extra,
-							role: n.id === "interface" ? "hub" : n.kind === "machine" ? "machine" : "store",
+							role: n.kind === "hub" ? "hub" : n.kind === "machine" ? "machine" : "store",
+							stage,
 							url: n.url,
 							row: 0,
 							col: 0
@@ -363,7 +367,13 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 	const top = band(IN);
 	const bottom = band(OUT);
 
-	const cols = local.length <= 2 ? 3 : 4;
+	const subnet = localMap.get("subnet");
+	const cols = subnet ? 5 : local.length <= 2 ? 3 : 4;
+	if (subnet) {
+		// Reserve the left column for the inlet, the shared subnet and the return to main.
+		local.splice(local.indexOf(subnet), 1);
+		local.splice(cols, 0, subnet);
+	}
 	let row = 0;
 	const nodes: GraphNode[] = [];
 	for (const group of [top, local, bottom]) {

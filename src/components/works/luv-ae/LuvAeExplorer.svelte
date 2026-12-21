@@ -326,7 +326,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							<ReagentGraph ps={db.ps} stage={db.stages[PS_STAGE]} stageEdges={stageSupplyEdges(PS_STAGE)} selected={route.param3} />
 						</div>
 					{:else if unitPart}
-						<RareEarthView stageName={currentUnit} flow={currentUnit === MONO_STAGE ? db.mono : db.bast} supply={db.supply} page={unitPart} focusGroup={route.param3} focusRecipe={route.param4} />
+						<RareEarthView stageName={currentUnit} flow={currentUnit === MONO_STAGE ? db.mono : db.bast} {db} page={unitPart} focusGroup={route.param3} focusRecipe={route.param4} />
 					{:else if unitModel}
 						<BlueprintGraph
 							model={unitModel}
@@ -334,7 +334,9 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							pickedNode={pick && "node" in pick ? pick.node.id : ""}
 							pickedEdge={pick && "edge" in pick ? pick.index : -1}
 							onpick={next => (pick = next)}
-							hint="同功能并机共用一个节点。ME 接口只有一个去向时直接送入，分流时按箭头标注过滤。点连线查看物料明细。"
+							hint={db.stages[currentUnit].network.itemSubnet
+								? "点「独居石 AE 子网」查看存储分区与回主网白名单，点机器查看选料。橙色线为主网单独供料，蓝色线为流体专管。"
+								: "同功能并机共用一个节点。ME 接口只有一个去向时直接送入，分流时按箭头标注过滤。点连线查看物料明细。"}
 						/>
 
 						{#if unitRelatedOres.length > 0}
@@ -393,6 +395,14 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									<p class="text-xs text-secondary">表达式已明确排除需跨环节加工的复用中间品。</p>
 								{/if}
 
+								{#if info.network.itemSubnet}
+									{@const config = info.network.itemSubnet}
+									<details class="text-xs leading-relaxed">
+										<summary class="cursor-pointer text-link">子网分区与回送白名单 · 原主网矿典卡不变</summary>
+										<p class="mt-2">存储元件只收 · {[...config.incoming, ...config.internal].join("、")}</p>
+										<p class="mt-1">回主网仅写口 · {config.outgoing.join("、")}</p>
+									</details>
+								{/if}
 								{#if info.network.readItems}
 									<p class="text-xs leading-relaxed text-accent">独立只读口 · {info.network.readItems.join("、")}</p>
 								{/if}
@@ -508,8 +518,13 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								<dd>{net.port}</dd>
 								<dt class="font-mono text-secondary">子网</dt>
 								<dd>{net.subnet}</dd>
-								<dt class="font-mono text-secondary">机器</dt>
-								<dd>{net.machine}</dd>
+								{#if net.itemSubnet}
+									<dt class="font-mono text-secondary">频道</dt>
+									<dd>子网 {net.itemSubnet.channels} · 主网 {net.itemSubnet.mainChannels}（新增 1）</dd>
+								{:else}
+									<dt class="font-mono text-secondary">机器</dt>
+									<dd>{net.machine}</dd>
+								{/if}
 								{#if net.parallel}
 									<dt class="font-mono text-secondary">并行</dt>
 									<dd>{net.parallel.join("、")} 号</dd>
@@ -521,6 +536,12 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							</dl>
 							{#if net.note}
 								<p class="text-xs text-warning leading-relaxed">{net.note}</p>
+							{/if}
+							{#if net.itemSubnet && route.view === "unit" && !unitPart}
+								{@const hub = unitModel?.nodes.find(n => n.id === "subnet")}
+								{#if hub}
+									<button type="button" class="btn-outline justify-center text-xs" onclick={() => (pick = { node: hub })}>子网接线与白名单 →</button>
+								{/if}
 							{/if}
 							{@render sharedRuleNote(inspectorStage)}
 							<a href={`#links/全部/${inspectorStage}`} class="text-xs font-mono text-link link self-start">查看本环节全部连线 ↗</a>

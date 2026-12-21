@@ -153,6 +153,7 @@ function endDrag() {
 						class:bp-bar={(n.span ?? 1) > 1}
 						class:bp-on={litNodes.has(n.id)}
 						data-role={n.role}
+						class:bp-subnet={n.id === "subnet"}
 						data-lane={n.lane}
 						aria-pressed={n.id === pickedNode}
 						title={[n.title, n.sub, n.extra].filter(Boolean).join(" · ")}
@@ -175,7 +176,7 @@ function endDrag() {
 				{/each}
 
 				{#each labelled as e (e.index)}
-					<span class="bp-label" class:bp-filter={e.src === "interface" && e.kind === "item"} data-kind={e.kind} style:left={`${e.lx}px`} style:top={`${e.ly}px`}>{e.label}</span>
+					<span class="bp-label" class:bp-filter={(e.src === "interface" && e.kind === "item") || e.src === "subnet"} data-kind={e.kind} style:left={`${e.lx}px`} style:top={`${e.ly}px`}>{e.label}</span>
 				{/each}
 			</figure>
 		</div>

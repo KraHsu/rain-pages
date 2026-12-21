@@ -276,7 +276,7 @@ test("同配置并机合一，复用配方仍在同一组，异用途设备独�
 });
 
 test("ME 接口到每个实际去向只有一支箭头，单一去向省略标签，多去向保留过滤品种", () => {
-	const branches = { 筛矿: 2, 气冰提取: 7, 独居石处理: 4, 异常检查: 0 };
+	const branches = { 筛矿: 2, 气冰提取: 7, 异常检查: 0 };
 	for (const stage of Object.keys(stages)) {
 		const model = buildUnitGraph(db, graphs[stage], stage);
 		const fromPort = e => e.src === "interface" && e.kind === "item";
@@ -292,7 +292,7 @@ test("ME 接口到每个实际去向只有一支箭头，单一去向省略标�
 		assert.equal(arrows.length, flows.length, stage);
 		for (const arrow of arrows) assert.equal(arrow.heads.length, 1, arrow.dst);
 		for (const e of tr.edges.filter(e => e.target === stage && e.via === "主网分拣" && tr.nodes[e.dst])) {
-			const wire = flows.find(w => w.dst === tr.nodes[e.dst].device);
+			const wire = flows.find(w => w.dst === (stage === "独居石处理" ? "subnet" : tr.nodes[e.dst].device));
 			assert.ok(wire?.detail.includes(e.name), `${stage} · ${e.name}`);
 			if (flows.length > 1) assert.ok(wire.label.includes(e.name), `${stage} · ${e.name}`);
 		}
@@ -305,12 +305,117 @@ test("ME 接口到每个实际去向只有一支箭头，单一去向省略标�
 	}
 });
 
+function monaziteTransfers() {
+	const stage = "独居石处理";
+	// The first digestion recipe gets crushed ore from bulk sorting, outside transport.edges.
+	const dst = "mono:51330";
+	const ore = steps.get(dst).inputs.find(m => !m.fluid);
+	const bulk = tr.bulk.find(e => e.target === stage && e.source === "初段粉碎");
+	assert.deepEqual(
+		bulk.items.map(i => routes.items[i].id),
+		[ore.id]
+	);
+	return {
+		incoming: [{ ...ore, dst }, ...tr.edges.filter(e => e.target === stage && e.via === "主网分拣")],
+		internal: tr.edges.filter(e => e.source === stage && e.target === stage && e.via === "子网物品"),
+		outgoing: tr.edges.filter(e => e.source === stage && e.via === "主网分拣")
+	};
+}
+
+test("独居石子网的三组实物白名单互斥，缓存、外送和各设备设置与下载文件一致", () => {
+	const flows = monaziteTransfers();
+	const config = stages.独居石处理.network.itemSubnet;
+	const cards = readFileSync(new URL("../public/works/luv-ae/filters.txt", import.meta.url), "utf8").split(/\r?\n/);
+	function checkCard(prefix, names) {
+		const index = cards.findIndex(row => row.startsWith(prefix));
+		assert.ok(index >= 0, prefix);
+		assert.deepEqual(cards[index + 1].split("、").sort(), names.toSorted(), prefix);
+	}
+	for (const [key, rows] of Object.entries(flows)) {
+		assert.deepEqual(config[key].toSorted(), rows.map(e => e.name).sort(), key);
+	}
+	const cached = [...config.incoming, ...config.internal];
+	assert.equal(new Set([...cached, ...config.outgoing]).size, 21);
+	assert.equal(
+		new Set(
+			Object.values(flows)
+				.flat()
+				.map(e => e.id)
+		).size,
+		21
+	);
+	assert.ok(config.outgoing.includes("三氧化二铕粉") && !cached.includes("三氧化二铕粉"));
+	checkCard("存储元件分区", cached);
+	checkCard("回主网仅写存储总线", config.outgoing);
+	const byDevice = Map.groupBy([...flows.incoming, ...flows.internal], e => tr.nodes[e.dst].device);
+	for (const [device, rows] of byDevice)
+		checkCard(
+			`${device} · 子网`,
+			rows.map(e => e.name)
+		);
+});
+
+test("独居石子网汇集 5 种来料和 6 种中间品，按设备分流并统一外送 10 种产物", () => {
+	const stage = "独居石处理";
+	const model = buildUnitGraph(db, graphs[stage], stage);
+	const { edges, nodes } = model;
+	assert.deepEqual(
+		nodes.filter(n => n.id === "subnet").map(n => n.role),
+		["hub"]
+	);
+	assert.deepEqual([tr.edges.length, tr.pipes.length, tr.feeds.length, tr.bulk.length], [181, 1, 50, 33]);
+	const { incoming, internal, outgoing } = monaziteTransfers();
+	assert.deepEqual([incoming.length, internal.length, outgoing.length], [5, 6, 10]);
+	const items = edges.filter(e => e.kind === "item");
+	assert.deepEqual(new Set(items.map(e => `${e.src} → ${e.dst}`)), new Set([`in:${hub} → interface`, "interface → subnet", `subnet → out:${hub}`]));
+	assert.equal(items.length, 3);
+	const inlet = items.find(e => e.src === "interface");
+	const outlet = items.find(e => e.src === "subnet");
+	assert.equal(inlet.label, "");
+	for (const e of incoming) assert.ok(inlet.detail.includes(e.name), e.name);
+	for (const e of outgoing) assert.ok(outlet.detail.includes(e.name), e.name);
+
+	const wires = edges.filter(e => e.kind === "subnet");
+	const sends = wires.filter(e => e.src === "subnet");
+	const returns = wires.filter(e => e.dst === "subnet");
+	assert.deepEqual([wires.length, sends.length, returns.length], [14, 6, 8]);
+	assert.equal(new Set(sends.map(e => e.dst)).size, sends.length);
+	assert.equal(new Set(returns.map(e => e.src)).size, returns.length);
+	for (const e of [...incoming, ...internal]) {
+		const wire = sends.find(w => w.dst === tr.nodes[e.dst].device);
+		assert.ok(wire?.label.includes(e.name) && wire.detail.includes(e.name), e.name);
+	}
+	for (const e of [...outgoing, ...internal]) {
+		const wire = returns.find(w => w.src === tr.nodes[e.src].device);
+		assert.ok(wire?.detail.includes(e.name), e.name);
+	}
+});
+
+test("氯化铈粉经独居石子网回送同机，独立流体回路及主网取料不变", () => {
+	const graph = layoutGraph(buildUnitGraph(db, graphs.独居石处理, "独居石处理"));
+	const local = graph.edges.filter(e => e.kind === "subnet");
+	for (const e of local) assert.equal(e.heads.length, 1, e.label);
+	const powder = tr.edges.find(e => e.src === "mono:38498" && e.dst === "mono:38493");
+	assert.deepEqual([powder.name, powder.via, powder.qty, powder.demand], ["氯化铈粉", "子网物品", 4, 8]);
+	const machine = tr.nodes[powder.src].device;
+	assert.equal(machine, tr.nodes[powder.dst].device);
+	const produced = local.find(e => e.src === machine && e.dst === "subnet");
+	const consumed = local.find(e => e.src === "subnet" && e.dst === machine);
+	assert.match(produced.detail, /氯化铈粉[^\n]*×4/);
+	assert.match(consumed.detail, /氯化铈粉[^\n]*×8/);
+	const loops = graph.nodes.flatMap(n => n.loops ?? []);
+	assert.deepEqual(loops.map(e => e.label).sort(), ["氨", "氯化铵溶液", "盐酸", "硝酸铵溶液"].sort());
+	assert.ok(loops.every(e => e.kind === "pipe"));
+	assert.equal(graph.edges.filter(e => e.kind === "pipe").length, 17);
+	assert.equal(graph.edges.filter(e => e.kind === "draw" && e.src === `in:${hub}`).length, 4);
+});
+
 test("ME 接口合线不影响主网取料、流体专管与回主网分拣", () => {
 	const edges = Object.keys(stages).flatMap(stage => buildUnitGraph(db, graphs[stage], stage).edges);
 	const pipes = edges.filter(e => e.kind === "pipe");
 	const pulls = edges.filter(e => e.kind === "draw" && e.src === `in:${hub}`);
 	const returns = edges.filter(e => e.kind === "item" && e.dst === `out:${hub}`);
-	assert.deepEqual([pipes.length, pulls.length, returns.length], [114, 14, 30]);
+	assert.deepEqual([pipes.length, pulls.length, returns.length], [114, 14, 24]);
 	for (const e of [...pipes, ...pulls, ...returns]) assert.ok(e.label.trim() && e.detail.trim(), `${e.src} → ${e.dst}`);
 	for (const e of draws) {
 		const wire = pulls.find(w => w.dst === tr.nodes[e.dst].device);

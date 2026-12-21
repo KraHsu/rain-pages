@@ -1,7 +1,7 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
 import type { GraphPick } from "./BlueprintGraph.svelte";
-import { EXTERNAL_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, type RareEarthIO, type RecipeSetup, type TopologyData, type TransportEdge } from "$lib/luv-ae";
+import { EXTERNAL_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, subnetPath, type RareEarthIO, type RecipeSetup, type TopologyData, type TransportEdge } from "$lib/luv-ae";
 import { WIRE_KINDS, type GraphModel } from "$lib/luv-ae-graph";
 
 interface Props {
@@ -53,6 +53,8 @@ let dutyKey = $derived.by(() => {
 let record = $derived(tr.nodes[dutyKey]);
 let step = $derived(steps.get(dutyKey));
 let busInputs = $derived(record ? allEdges.filter(e => e.bus === 2718 && tr.nodes[e.dst]?.device === record.device) : []);
+let subnet = $derived(db.stages[model.nodes.find(n => n.id === "subnet")?.stage ?? ""]?.network.itemSubnet);
+let localInput = $derived(model.edges.find(e => e.kind === "subnet" && e.dst === node?.id));
 let members = $derived(node?.general ? db.stages[node.id.split("-")[0]]?.network.parallel : undefined);
 let hostStage = $derived(node && dutyKey === GENERAL ? node.id.split("-")[0] : "");
 let related = $derived(node ? model.edges.map((e, index) => ({ e, index })).filter(({ e }) => e.src === node.id || e.dst === node.id) : []);
@@ -68,13 +70,15 @@ function sendersOf(ref: string, m: RareEarthIO): { text: string; href: string; v
 		.map(e => {
 			if (e.source === EXTERNAL_NAME) return { text: `外供 · ${e.mode ?? ""}`, href: `#supply/${m.name}`, via: e.via };
 			const url = endpointUrl(db, e.src);
-			return { text: peerLabel(e.src, e.target), href: url ? `#${url}` : "", via: e.via };
+			return { text: peerLabel(e.src, e.target), href: url ? `#${url}` : "", via: subnetPath(db, e) ?? e.via };
 		});
-	if (!list.length && m.name.startsWith("粉碎的")) list.push({ text: "初段粉碎", href: "#unit/初段粉碎", via: "主网分拣" });
+	if (!list.length && m.name.startsWith("粉碎的")) list.push({ text: "初段粉碎", href: "#unit/初段粉碎", via: subnet ? "主网 → 子网" : "主网分拣" });
 	return list;
 }
 
 function routeName(e: TransportEdge): string {
+	const path = subnetPath(db, e);
+	if (path) return path;
 	if (e.via === "主网分拣") return e.target === STOCK_STAGE ? "主网归仓" : "主网物品";
 	if (e.via === "独立管道") return "流体管道";
 	return e.via;
@@ -111,7 +115,17 @@ function outputsOf(ref: string): TransportEdge[][] {
 			<button type="button" class="btn-tag text-xs" onclick={() => onpick({ node: model.nodes.find(n => n.id === edge.dst) ?? model.nodes[0] })}>{titleOf(edge.dst)}</button>
 		</div>
 		<p class="text-xs text-primary leading-relaxed whitespace-pre-line wrap-anywhere max-h-72 overflow-y-auto pr-1">{edge.detail}</p>
-		{#if edge.src === "interface" && edge.kind === "item"}
+		{#if edge.kind === "subnet" && subnet}
+			<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs text-secondary leading-relaxed">
+				{#if edge.src === "subnet"}
+					{edge.dst === subnet.standalone ? "用子网 ME 输出总线送入单方块。" : "用子网存储输入总线（GT 2718）精确选取上列物品。"} 数量为配方单批用量。
+				{:else}
+					{edge.src === subnet.standalone ? "用子网 ME 输入总线从机器输出侧抽取。" : "本机所有固体从同一只 GT 2710 返回子网，无需分输出槽。"}
+				{/if}
+			</p>
+		{:else if edge.src === "subnet"}
+			<p class="text-xs text-secondary">设精确实物白名单。子网存储元件排除这批外送物，主网拒收时在源端等待。</p>
+		{:else if edge.src === "interface" && edge.kind === "item"}
 			<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs text-secondary leading-relaxed">
 				{edge.label ? "此接口有多个去向，按标注的物品分流。" : "接口只供这一个去向，直接送入即可，无需再加物品过滤。"}
 			</p>
@@ -143,6 +157,19 @@ function outputsOf(ref: string): TransportEdge[][] {
 			<p class="text-xs font-mono text-accent">{record.stage === record.host ? "本环节工序" : `${record.stage} 专线 · 借用本机`} · {step.task}</p>
 			<SetupBadge setup={step.setup} detailed={true} />
 			<p class="text-xs font-mono text-secondary">{record.device}</p>
+			{#if subnet}
+				<div class="p-2.5 border-l-2 bg-background/70 text-xs leading-relaxed" data-kind="subnet" style="border-color: var(--wire)">
+					{#if node.id === subnet.standalone}
+						<p>子网 ME 输出总线只送{localInput?.label}。从另一面的输出槽用 ME 输入总线抽回全部产物。</p>
+					{:else}
+						{#if localInput}<p>子网 2718 选料 · {localInput.label}</p>{/if}
+						<p>全部固体用一只 GT 2710 回子网。关闭本地缓存，启用防溢出。</p>
+						{#if busInputs.length && localInput}
+							<p>主网和子网各用一只输入总线。两只不染色，关闭输入分离，两边选料不要重复。</p>
+						{/if}
+					{/if}
+				</div>
+			{/if}
 			{#if busInputs.length}
 				<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs leading-relaxed">本机接一只主网存储输入总线（ME，GT 2718），精确选择 {busInputs.map(e => e.name).join("、")}。用量按下方配方。</p>
 			{/if}
@@ -202,6 +229,25 @@ function outputsOf(ref: string): TransportEdge[][] {
 				<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs text-secondary leading-relaxed">{step.note}</p>
 			{/if}
 			<a href={`#${record.url}`} class="btn-outline justify-center text-xs">沿 {record.stage} 分步查看 →</a>
+		{:else if node.id === "subnet" && subnet}
+			<div class="flex flex-col gap-3 text-xs leading-relaxed">
+				<div class="border-l-2 bg-background p-2.5" data-kind="subnet" style="border-color: var(--wire)">
+					<strong>子网 {subnet.channels} 频道 · 主网 {subnet.mainChannels} 频道</strong>
+					<p>子网独立控制器和致密主干。两网线缆隔离，进出各用一对仅写存储总线与空白 ME 接口。</p>
+				</div>
+				<div>
+					<strong>存储元件分区 · {subnet.incoming.length + subnet.internal.length} 种</strong>
+					<p>主网来料 · {subnet.incoming.join("、")}</p>
+					<p>内部周转 · {subnet.internal.join("、")}</p>
+				</div>
+				<div>
+					<strong>回主网仅写口 · {subnet.outgoing.length} 种</strong>
+					<p>{subnet.outgoing.join("、")}</p>
+					<p class="text-secondary">精确选实物，所有子网存储元件只收上面的来料和中间品。不要挂未分区的盘。</p>
+				</div>
+				<p>氯化铈粉每批产 4 份，攒够 8 份由大化反 2 号取回。三氧化二铕粉先送主网归仓，选配铕精炼从主网取用。</p>
+				<a href="/works/luv-ae/retrofit.md" download class="btn-outline justify-center">下载施工清单 · 第 5 节 ↓</a>
+			</div>
 		{:else}
 			<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs text-secondary leading-relaxed">{node.sub}</p>
 			{#if node.url}

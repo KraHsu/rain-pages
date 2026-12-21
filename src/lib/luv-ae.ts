@@ -24,6 +24,14 @@ export interface StageNetwork {
 	parallel?: string[];
 	gases?: string[];
 	readItems?: string[];
+	itemSubnet?: {
+		incoming: string[];
+		internal: string[];
+		outgoing: string[];
+		standalone: string;
+		channels: number;
+		mainChannels: number;
+	};
 	subnet: string;
 	machine: string;
 	port: string;
@@ -275,6 +283,14 @@ export const STOCK_STAGE = "成品归仓";
 export const EXTERNAL_NAME = "外部网络";
 export const RECOVERY_NAME = "流体回收";
 export const PS_REAGENT_PATH = `unit/${PS_STAGE}/药剂自补`;
+
+/** Recipe endpoints describe the consumers. Show the physical AE hops between them. */
+export function subnetPath(db: TopologyData, e: TransportEdge | TransportBulk): string | undefined {
+	if (e.via === "子网物品" && db.stages[e.source]?.network.itemSubnet) return "AE 子网周转";
+	if (e.via !== "主网分拣") return;
+	if (db.stages[e.source]?.network.itemSubnet) return "子网 → 主网";
+	if (db.stages[e.target]?.network.itemSubnet) return "主网 → 子网";
+}
 
 export const LANE_TITLES = ["初碎与洗矿", "专项处理", "分选与精制", "库存与出口"];
 

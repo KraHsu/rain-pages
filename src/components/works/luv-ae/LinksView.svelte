@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ELECTRO_STAGE, EXTERNAL_NAME, LINK_MODES, RECOVERY_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, type TopologyData, type TransportBulk, type TransportEdge } from "$lib/luv-ae";
+import { ELECTRO_STAGE, EXTERNAL_NAME, LINK_MODES, RECOVERY_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, subnetPath, type TopologyData, type TransportBulk, type TransportEdge } from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -24,6 +24,8 @@ const isStock = (e: TransportEdge) => e.target === STOCK_STAGE || isDraw(e);
 const STORES = [STOCK_STAGE, "洗净矿专存", "流体储罐", RECOVERY_NAME];
 
 function routeLabel(e: TransportEdge): string {
+	const path = subnetPath(db, e);
+	if (path) return path;
 	if (isDraw(e)) return `${e.via} · AE 主网`;
 	if (e.target === STOCK_STAGE && e.via === "主网分拣") return e.recover ? "主网归仓 · 余量" : "主网归仓";
 	return e.via + (e.recover ? " · 余量" : e.mode ? ` · ${e.mode}` : "");
@@ -162,7 +164,7 @@ function toggleBulk(key: string, open: boolean) {
 
 		{#each result.records as e}
 			{@const consumer = e.consumerRef ? tr.nodes[e.consumerRef] : undefined}
-			<div class="luv-link-row" data-kind={e.fluid ? "pipe" : "item"}>
+			<div class="luv-link-row" data-kind={e.fluid ? "pipe" : e.via === "子网物品" && db.stages[e.source]?.network.itemSubnet ? "subnet" : "item"}>
 				{@render endCard(senderOf(e))}
 				<div class="luv-link-carrier">
 					<small class="font-mono text-[0.7rem]">{routeLabel(e)}</small>
@@ -195,7 +197,7 @@ function toggleBulk(key: string, open: boolean) {
 				<div class="luv-link-row" data-kind={fluid ? "pipe" : "item"}>
 					{@render endCard(held ? { title: "统一投料", unit: "投料缓冲箱", device: "", href: "" } : endOf(e.source, e.source))}
 					<div class="luv-link-carrier">
-						<small class="font-mono text-[0.7rem]">{held ? "不入网" : e.target === STOCK_STAGE ? "主网归仓" : e.via}</small>
+						<small class="font-mono text-[0.7rem]">{held ? "不入网" : e.target === STOCK_STAGE ? "主网归仓" : subnetPath(db, e) ?? e.via}</small>
 						<strong class="font-semibold">{bulkSummary(e)}</strong>
 						<span class="luv-link-arrow" aria-hidden="true"></span>
 					</div>

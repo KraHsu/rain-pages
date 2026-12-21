@@ -1,18 +1,27 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { BAST_STAGE, RARE_LINES, formatDose, formatIoAmount, getRareSection, type RareEarthFlow, type RareEarthStep, type SupplyData, type SupplyEdge } from "$lib/luv-ae";
+import { BAST_STAGE, RARE_LINES, formatDose, formatIoAmount, getRareSection, subnetPath, transportRef, type RareEarthFlow, type RareEarthStep, type TopologyData, type SupplyEdge } from "$lib/luv-ae";
 
 interface Props {
 	stageName: string;
 	flow: RareEarthFlow;
-	supply: SupplyData;
+	db: TopologyData;
 	page: string;
 	focusGroup?: string;
 	focusRecipe?: string;
 }
 
-let { stageName, flow, supply, page, focusGroup = "", focusRecipe = "" }: Props = $props();
+let { stageName, flow, db, page, focusGroup = "", focusRecipe = "" }: Props = $props();
 
+let supply = $derived(db.supply);
+let solidRoutes = $derived.by(() => {
+	const paths = new Map<string, string>();
+	for (const e of db.transport.edges) {
+		const route = subnetPath(db, e);
+		if (route) paths.set(`${e.src}/${e.id}`, route);
+	}
+	return paths;
+});
 let meta = $derived(RARE_LINES[stageName]);
 let activePage = $derived(Object.hasOwn(meta.desc, page) ? page : "主线");
 let stepByLine = $derived(new Map(flow.steps.map(r => [r.line, r])));
@@ -105,11 +114,13 @@ $effect(() => {
 	<SetupBadge setup={step.setup} detailed={true} />
 	<p class="font-mono text-secondary">投入：{step.inputs.map(formatIoAmount).join(" ＋ ")}</p>
 	{#each step.outputs as o}
+		{@const route = solidRoutes.get(`${transportRef(stageName, step.line)}/${o.id}`)}
 		{@const targets = Array.from(new Set(o.targets ?? []))
 			.map(l => stepByLine.get(l))
 			.filter((t): t is RareEarthStep => Boolean(t))}
 		<p class="font-mono text-secondary">
 			{formatIoAmount(o)} →
+			{#if route}<span class="text-accent">{route}</span> →{/if}
 			{#if targets.length > 0}
 				{#each targets as t, ti}
 					{#if ti > 0}
