@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ELECTRO_STAGE, EXTERNAL_NAME, LINK_MODES, RECOVERY_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, subnetPath, type TopologyData, type TransportBulk, type TransportEdge } from "$lib/luv-ae";
+import { ELECTRO_STAGE, EXTERNAL_NAME, LINK_MODES, RECOVERY_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, itemSearchScore, subnetPath, type TopologyData, type TransportBulk, type TransportEdge } from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -49,20 +49,26 @@ let result = $derived.by(() => {
 		if (activeMode === "回收") return STORES.includes(e.target) || isDraw(e);
 		return true;
 	};
-	const records = allEdges.filter(e => {
-		if (!accept(e)) return false;
-		if (!q) return true;
+	const records = allEdges.filter(accept).filter(e => {
+		if (!q || itemSearchScore(db.routes, e, q)) return true;
 		const consumer = e.consumerRef ? tr.nodes[e.consumerRef] : undefined;
-		return [e.name, e.source, e.target, e.id, e.via, routeLabel(e), e.consumer, consumer?.task, consumer?.device, tr.nodes[e.src]?.task, tr.nodes[e.dst]?.task, tr.nodes[e.src]?.device, tr.nodes[e.dst]?.device].some(match);
+		return [e.source, e.target, e.via, routeLabel(e), e.consumer, consumer?.task, consumer?.device, tr.nodes[e.src]?.task, tr.nodes[e.dst]?.task, tr.nodes[e.src]?.device, tr.nodes[e.dst]?.device].some(match);
 	});
 	const bulkMode = (e: TransportBulk) => activeMode === "全部" || (activeMode === "物品" && e.via !== "独立管道" && e.target !== "异常检查") || (activeMode === "回收" && STORES.includes(e.target));
+	const score = (i: number) => itemSearchScore(db.routes, db.routes.items[i], q);
 	const bulk = tr.bulk
 		.filter(e => onPath(e) && bulkMode(e))
 		.map(e => {
-			if ([e.source, e.target, e.via, e.target === STOCK_STAGE ? "主网归仓" : "", machineOf(e.source), machineOf(e.target)].some(match)) return e;
-			return { ...e, items: e.items.filter(i => [db.routes.items[i].name, db.routes.items[i].id, db.routes.items[i].tag].some(match)) };
+			if (!q) return e;
+			const wholeGroup = [e.source, e.target, e.via, e.target === STOCK_STAGE ? "主网归仓" : "", machineOf(e.source), machineOf(e.target)].some(match);
+			const items = e.items.filter(i => wholeGroup || score(i)).sort((a, b) => score(b) - score(a));
+			return { ...e, items };
 		})
 		.filter(e => e.items.length);
+	if (q) {
+		records.sort((a, b) => itemSearchScore(db.routes, b, q) - itemSearchScore(db.routes, a, q));
+		bulk.sort((a, b) => score(b.items[0]) - score(a.items[0]));
+	}
 	return { records, bulk };
 });
 

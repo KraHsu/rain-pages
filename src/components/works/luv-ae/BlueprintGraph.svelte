@@ -176,7 +176,7 @@ function endDrag() {
 				{/each}
 
 				{#each labelled as e (e.index)}
-					<span class="bp-label" class:bp-filter={(e.src === "interface" && e.kind === "item") || e.src === "subnet"} data-kind={e.kind} style:left={`${e.lx}px`} style:top={`${e.ly}px`}>{e.label}</span>
+					<span class="bp-label" data-kind={e.kind} style:left={`${e.lx}px`} style:top={`${e.ly}px`}>{e.label}</span>
 				{/each}
 			</figure>
 		</div>

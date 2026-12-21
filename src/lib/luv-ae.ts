@@ -262,6 +262,7 @@ export interface TopologyData {
 		raw: RawOreEntry[];
 		items: RouteItem[];
 		lookup: number[];
+		aliases?: Record<string, string[]>;
 	};
 	mono: RareEarthFlow;
 	bast: RareEarthFlow;
@@ -283,6 +284,21 @@ export const STOCK_STAGE = "成品归仓";
 export const EXTERNAL_NAME = "外部网络";
 export const RECOVERY_NAME = "流体回收";
 export const PS_REAGENT_PATH = `unit/${PS_STAGE}/药剂自补`;
+
+/** Rank a normalized query without treating legacy display names as item identifiers. */
+export function itemSearchScore(routes: TopologyData["routes"], item: Pick<RouteItem, "name" | "id" | "tag">, query: string): number {
+	const name = item.name.toLowerCase();
+	const id = item.id.toLowerCase();
+	const tag = item.tag?.toLowerCase();
+	if (name === query || id === query || tag === query) return 3;
+	let partial = name.includes(query) || id.includes(query) || tag?.includes(query);
+	for (const alias of routes.aliases?.[item.id] ?? []) {
+		const old = alias.toLowerCase();
+		if (old === query) return 2;
+		partial ||= old.includes(query);
+	}
+	return partial ? 1 : 0;
+}
 
 /** Recipe endpoints describe the consumers. Show the physical AE hops between them. */
 export function subnetPath(db: TopologyData, e: TransportEdge | TransportBulk): string | undefined {
@@ -331,12 +347,12 @@ export const RARE_LINES: Record<string, RareLineMeta> = {
 		end: "钐粉、钆粉",
 		desc: {
 			主线: "溶解罐使用 09 号电路。每批用 9,000 L 原泥浆、90,000 L 普通水和 9 份硝石粉，直接产出整粉和 99,000 L 稀释泥浆。",
-			副产回收: "主线的副产分别回收。铕精炼可选，未启用时保留三氧化二铕粉。",
+			副产回收: "主线的副产分别回收。铕精炼可选，未启用时保留氧化铕（III）粉。",
 			药剂与回用: "氯化铵在铈回收支路内循环。硝酸铵溶液单独补给，氯气优先用回收产物。"
 		},
 		elements: [
-			["钐残渣", "钐、钆", "主线/提取钐和钆"],
-			["二氧化铈", "铈", "副产回收/铈回收"]
+			["钐沉淀粉", "钐、钆", "主线/提取钐和钆"],
+			["二氧化铈粉", "铈", "副产回收/铈回收"]
 		],
 		other: BAST_STAGE
 	},
@@ -345,13 +361,13 @@ export const RARE_LINES: Record<string, RareLineMeta> = {
 		end: "钕粉、镧粉、钬粉、铽粉、钐粉、钆粉、铈粉",
 		desc: {
 			主线: "氟碳镧铈矿稀土泥浆先裂解、调理，再溶解。每 1,000 L 调理泥浆配 10,000 L 普通水和 1 份硝石粉。",
-			元素分离: "钕精矿分出钕和镧。钐精矿先取钬，再分出铽、钐和钆。铈从主线分出的二氧化铈单独回收。",
+			元素分离: "钕稀土精粉分出钕和镧。钐稀土精粉先取钬，再分出铽、钐和钆。铈从主线分出的二氧化铈粉单独回收。",
 			药剂与回用: "每批悬液补 550 L 丙酮。钙首批投 4 份，随后全量回用。氟气与盐酸优先回用，不足外补。"
 		},
 		elements: [
-			["钕精矿", "钕、镧", "元素分离/钕镧分流"],
-			["钐精矿", "钬、铽、钐、钆", "元素分离/提取钬"],
-			["二氧化铈", "铈", "元素分离/铈回收"]
+			["钕稀土精粉", "钕、镧", "元素分离/钕镧分流"],
+			["钐稀土精粉", "钬、铽、钐、钆", "元素分离/提取钬"],
+			["二氧化铈粉", "铈", "元素分离/铈回收"]
 		],
 		other: MONO_STAGE
 	}
@@ -361,6 +377,7 @@ export const DOWNLOAD_FILES: { file: string; label: string; ext: string; openNew
 	{ file: "/works/luv-ae/overview.html", label: "简明网络总览", ext: "HTML", openNewTab: true },
 	{ file: "/works/luv-ae/retrofit.md", label: "AE 主网改造清单", ext: "MD" },
 	{ file: "/works/luv-ae/filters.txt", label: "矿典规则", ext: "TXT" },
+	{ file: "/works/luv-ae/item-names.csv", label: "支线物品名对照（简体中文）", ext: "CSV" },
 	{ file: "/works/luv-ae/transport.csv", label: "物品与流体连线", ext: "CSV" },
 	{ file: "/works/luv-ae/routes.csv", label: "粗矿路线", ext: "CSV" },
 	{ file: "/works/luv-ae/process-settings.csv", label: "工序、机器与编程电路", ext: "CSV" },

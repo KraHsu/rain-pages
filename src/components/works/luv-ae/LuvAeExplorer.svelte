@@ -346,7 +346,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								<div class="flex flex-wrap gap-1.5">
 									{#each unitRelatedOres.slice(0, 14) as ore}
 										<a href={`#ore/${ore.tag}`} class="btn-tag text-xs font-mono">
-											{ore.name.split(" ·")[0]}
+											{ore.name}
 										</a>
 									{/each}
 								</div>
@@ -479,7 +479,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							<a href={`#unit/${route.param2}`} class="btn-tag text-xs font-mono">打开{route.param2}</a>
 						{/if}
 					</div>
-					<p class="pt-3 border-t border-dashed border-shadow text-xs text-secondary leading-relaxed">一项配方有多种产物时，每个产出槽单独列出。共用筛选机的两条钐残渣路线使用同一批量规则。</p>
+					<p class="pt-3 border-t border-dashed border-shadow text-xs text-secondary leading-relaxed">一项配方有多种产物时，每个产出槽单独列出。共用筛选机的两条钐沉淀粉路线使用同一批量规则。</p>
 				{:else if pick && activeModel && !pickIsStage}
 					<GraphInspector {db} model={activeModel} {pick} onpick={next => (pick = next)} focusUrl={[route.view, route.param1, route.param2, route.param3, route.param4].filter(Boolean).join("/")} />
 				{:else if currentStageInfo}

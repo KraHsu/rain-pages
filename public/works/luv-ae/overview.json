@@ -147,7 +147,7 @@
       "id": "washstore",
       "type": "database",
       "label": "洗净矿专存",
-      "sublabel": "只读取料，锂云母留存",
+      "sublabel": "只读取料，洗净的锂云母矿石留存",
       "pos": [
         30,
         50
@@ -161,7 +161,7 @@
       "id": "special",
       "type": "backend",
       "label": "特殊处理",
-      "sublabel": "洗净方铅矿与闪锌矿 3∶1",
+      "sublabel": "洗净的方铅矿矿石与洗净的闪锌矿矿石 3∶1",
       "pos": [
         333,
         50

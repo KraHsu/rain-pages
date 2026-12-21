@@ -73,7 +73,13 @@ function sendersOf(ref: string, m: RareEarthIO): { text: string; href: string; v
 			const url = endpointUrl(db, e.src);
 			return { text: peerLabel(e.src, e.target), href: url ? `#${url}` : "", via: subnetPath(db, e) ?? e.via };
 		});
-	if (!list.length && m.name.startsWith("粉碎的")) list.push({ text: "初段粉碎", href: "#unit/初段粉碎", via: subnet ? "主网 → 子网" : "主网分拣" });
+	if (!list.length) {
+		for (const e of tr.bulk) {
+			if (e.target !== tr.nodes[ref]?.host || !e.items.some(i => db.routes.items[i].id === m.id)) continue;
+			const url = endpointUrl(db, e.source);
+			list.push({ text: e.source, href: url ? `#${url}` : "", via: subnetPath(db, e) ?? e.via });
+		}
+	}
 	return list;
 }
 
@@ -247,7 +253,7 @@ function outputsOf(ref: string): TransportEdge[][] {
 				<div>
 					<strong>为什么要留周转空间？</strong>
 					<p>大化反 2 号每次从元件 1 取 3 份二氧化铈粉。每批产出的 4 份氯化铈粉先存入元件 2。攒够 8 份后，同一台机器取回，配 3,000 L 草酸制成 5 份草酸铈粉，再存入元件 2 等高炉取用。</p>
-					<p class="mt-1 text-secondary">三氧化二铕粉则直接回主网归仓。启用铕精炼时，大化反 2 号从主网另取。</p>
+					<p class="mt-1 text-secondary">氧化铕（III）粉则直接回主网归仓。启用铕精炼时，大化反 2 号从主网另取。</p>
 				</div>
 				<div>
 					<strong>堵料时先看哪一处？</strong>

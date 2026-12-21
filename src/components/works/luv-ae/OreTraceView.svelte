@@ -1,6 +1,26 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { ELECTRO_STAGE, HUB_NAME, MONO_STAGE, PS_REAGENT_PATH, RARE_LINES, SAMPLE_ORE_SUFFIXES, STOCK_STAGE, endpointUrl, formatChance, formatCount, formatQty, transportRef, type RawOreEntry, type RecipeSetup, type RouteItem, type TopologyData, type TransportBulk, type TransportNode } from "$lib/luv-ae";
+import {
+	ELECTRO_STAGE,
+	HUB_NAME,
+	MONO_STAGE,
+	PS_REAGENT_PATH,
+	RARE_LINES,
+	SAMPLE_ORE_SUFFIXES,
+	STOCK_STAGE,
+	endpointUrl,
+	formatChance,
+	formatCount,
+	formatQty,
+	itemSearchScore,
+	transportRef,
+	type RawOreEntry,
+	type RecipeSetup,
+	type RouteItem,
+	type TopologyData,
+	type TransportBulk,
+	type TransportNode
+} from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -15,24 +35,30 @@ let searchQuery = $state("");
 let itemsMap = $derived(db.routes.items);
 let rawByItem = $derived(new Map(db.routes.raw.map(r => [r.item, r])));
 // Keep raw ores first, then include terminal products and the stock-only recipes.
-let allIds = $derived(Array.from(new Set([...db.routes.raw.map(r => r.item), ...db.routes.lookup, ...itemsMap.keys()])));
-let searchIndex = $derived(
-	allIds
-		.map(id => {
-			const it = itemsMap[id];
-			if (!it) return null;
-			return { id, item: it, text: `${it.name} ${it.id} ${it.tag ?? ""}`.toLowerCase() };
-		})
-		.filter((v): v is { id: number; item: RouteItem; text: string } => Boolean(v))
-);
+let searchEntries = $derived.by(() => {
+	const entries = new Map<string, { item: Pick<RouteItem, "id" | "name" | "tag">; url: string }>();
+	for (const index of [...db.routes.raw.map(r => r.item), ...db.routes.lookup, ...itemsMap.keys()]) {
+		const item = itemsMap[index];
+		if (item && !entries.has(item.id)) entries.set(item.id, { item, url: `ore/${item.id}` });
+	}
+	// Special-line intermediates without a trace link to their first recorded producer.
+	for (const edge of db.transport.edges) {
+		if (edge.fluid || entries.has(edge.id) || !db.transport.nodes[edge.src]) continue;
+		const url = endpointUrl(db, edge.src);
+		if (url) entries.set(edge.id, { item: edge, url });
+	}
+	return Array.from(entries.values());
+});
 
 let searchMatches = $derived.by(() => {
 	const q = searchQuery.trim().toLowerCase();
 	if (!q) return [];
-	const matches = searchIndex.filter(entry => entry.text.includes(q));
-	const exact = matches.findIndex(({ item }) => [item.name, item.tag, item.id].some(s => s?.toLowerCase() === q));
-	if (exact > 0) matches.unshift(...matches.splice(exact, 1));
-	return matches.slice(0, 60);
+	const matches = [];
+	for (const { item, url } of searchEntries) {
+		const score = itemSearchScore(db.routes, item, q);
+		if (score) matches.push({ item, url, score });
+	}
+	return matches.sort((a, b) => b.score - a.score).slice(0, 60);
 });
 
 function pickFirstMatch(event: KeyboardEvent) {
@@ -43,7 +69,7 @@ function pickFirstMatch(event: KeyboardEvent) {
 	const first = searchMatches[0];
 	if (event.key !== "Enter" || !first) return;
 	event.preventDefault();
-	window.location.hash = `ore/${first.item.id}`;
+	window.location.hash = first.url;
 	searchQuery = "";
 }
 
@@ -255,7 +281,7 @@ $effect(() => {
 				onkeydown={pickFirstMatch}
 				aria-label="查矿物，回车选中第一项"
 				aria-controls="ore-search-results"
-				placeholder="中文名、矿典名或物品 ID…"
+				placeholder="游戏名、旧名、矿典名或物品 ID…"
 				class="w-full sm:w-64 border border-shadow bg-background px-2.5 py-1.5 text-xs font-mono text-primary placeholder:text-weak focus:border-primary"
 			>
 			<select
@@ -277,7 +303,7 @@ $effect(() => {
 		<div class="flex flex-wrap gap-1.5">
 			{#each sampleOres as ore (ore.tag)}
 				<a href={`#ore/${ore.tag}`} class="btn-tag text-xs font-mono" class:btn-tag-active={trace.rawEntry?.tag === ore.tag}>
-					{ore.name.split(" ·")[0]}
+					{ore.name}
 				</a>
 			{/each}
 		</div>
@@ -287,8 +313,8 @@ $effect(() => {
 				{#if searchMatches.length > 0}
 					<span class="text-xs font-mono text-secondary w-full">{searchMatches.length >= 60 ? "前 60 项" : `${searchMatches.length} 项`} · 回车选中第一项</span>
 				{/if}
-				{#each searchMatches as match, mi (match.id)}
-					<a href={`#ore/${match.item.id}`} class="btn-tag text-xs font-mono" class:btn-tag-active={mi === 0} onclick={() => (searchQuery = "")}> {match.item.name} · {match.item.tag || match.item.id} </a>
+				{#each searchMatches as match, mi (match.item.id)}
+					<a href={`#${match.url}`} class="btn-tag text-xs font-mono max-w-full wrap-anywhere" class:btn-tag-active={mi === 0} onclick={() => (searchQuery = "")}> {match.item.name} · {match.item.tag || match.item.id} </a>
 				{:else}
 					<span class="text-xs text-secondary">无匹配物料</span>
 				{/each}
@@ -414,7 +440,7 @@ $effect(() => {
 							</div>
 						{:else if block.type === "indium"}
 							<div class="trace-step flex flex-col gap-2 p-3 border border-shadow bg-block/40 text-xs">
-								<p class="text-secondary leading-relaxed">洗净方铅矿 27 份与洗净闪锌矿 9 份合批，洗净锂云母留存。</p>
+								<p class="text-secondary leading-relaxed">洗净的方铅矿矿石 27 份与洗净的闪锌矿矿石 9 份合批，洗净的锂云母矿石留存。</p>
 								<div class="flex flex-wrap items-center gap-2 font-mono">
 									<a href="#unit/洗净矿专存" class="btn-tag text-xs">洗净矿专存</a>
 									<span class="text-info">→</span>

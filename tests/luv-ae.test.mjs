@@ -1,7 +1,9 @@
 // Run with Node 24: node --test tests/luv-ae.test.mjs
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { itemSearchScore } from "../src/lib/luv-ae.ts";
 import { buildHomeGraph, buildUnitGraph, layoutGraph } from "../src/lib/luv-ae-graph.ts";
 
 const load = name => JSON.parse(readFileSync(new URL(`../public/works/luv-ae/${name}.json`, import.meta.url), "utf8"));
@@ -22,7 +24,48 @@ const filters = Object.entries(stages)
 	.map(([stage, s]) => [stage, new RegExp(s.rule)]);
 const matches = tag => filters.filter(([, rule]) => rule.test(tag)).map(([stage]) => stage);
 
-test("成品归仓精确排除 17 种中间粉，保留近名粉和不纯氯化镧例外", () => {
+test("简体中文物品名与 GTNH 2.9.0 客户端的显示名一致，所有工序按同一 ID 取名", () => {
+	const names = new Map();
+	function verify(item) {
+		if (item.id.startsWith("fluid:")) return;
+		if (names.has(item.id)) assert.equal(item.name, names.get(item.id), item.id);
+		else names.set(item.id, item.name);
+	}
+	for (const item of routes.items) verify(item);
+	for (const ore of routes.raw) {
+		assert.equal(ore.id, routes.items[ore.item].id);
+		verify(ore);
+	}
+	for (const item of all) verify(item);
+	for (const step of steps.values()) {
+		for (const item of [...step.inputs, ...step.outputs]) verify(item);
+	}
+	assert.equal(names.size, 13021);
+	assert.equal(names.get(gt(6830)), "洗净的方铅矿矿石");
+	assert.equal(names.get(gt(5873)), "研磨沥青铀矿矿石");
+	assert.equal(names.get(bw(11019)), "硫酸独居石粉");
+	assert.equal(names.get(bw(11031)), "独居石罕土沉淀粉");
+	assert.equal(names.get(bw(11047)), "氧化铕粉");
+	assert.equal(names.get(bw(11050)), "氧化铕（III）粉");
+	// GTNH 2.9.0, zh_CN, gregtech 5.09.54.265. Sorted UTF-8 rows from ItemStack.getDisplayName().
+	const digest = createHash("sha256");
+	for (const id of [...names.keys()].sort()) digest.update(`${id}\t${names.get(id)}\n`);
+	assert.equal(digest.digest("hex"), "c98ebcbaae7a7ab9a107a636bf7dfcbd1901e3fe1c8d85b1b9cd571cd69e4ad4");
+});
+
+test("搜索兼容旧名，精确的游戏名、矿典和 ID 优先", () => {
+	const galena = routes.items[items.get(gt(6830))];
+	const sulfate = all.find(e => e.id === bw(11019));
+	for (const key of [galena.id, galena.tag, galena.name]) assert.equal(itemSearchScore(routes, galena, key.toLowerCase()), 3);
+	assert.equal(itemSearchScore(routes, galena, "洗净方铅矿"), 2);
+	assert.equal(itemSearchScore(routes, galena, "方铅矿 · 洗净矿"), 2);
+	assert.equal(itemSearchScore(routes, sulfate, "独居石硫酸盐粉"), 2);
+	assert.equal(itemSearchScore(routes, sulfate, "硫酸独居石粉"), 3);
+	assert.equal(itemSearchScore(routes, sulfate, "硫酸独居石"), 1);
+	assert.equal(itemSearchScore(routes, sulfate, "洗净方铅矿"), 0);
+});
+
+test("成品归仓精确排除 17 种中间粉，保留近名粉和含杂氯化镧粉例外", () => {
 	const rule = new RegExp(stages[stock].rule);
 	const excluded = new Set([
 		"AcidicMonazitePowder",
@@ -181,7 +224,7 @@ test("13 条固体外供先补成品库存，两类库存均由 GT 2718 按需�
 	);
 });
 
-test("碳粉、铕粉、三氧化二铕粉和钙粉全部先归仓，再按配方取用", () => {
+test("碳粉、铕粉、氧化铕（III）粉和钙粉全部先归仓，再按配方取用", () => {
 	for (const [id, src, dst, qty] of [
 		[gt(2010), "mono:23128", "mono:24159", 1],
 		[gt(2070), "mono:23129", "mono:38499", 1],
@@ -265,7 +308,7 @@ test("同配置并机合一，复用配方仍在同一组，异用途设备独�
 	assert.equal(inputs.length, 1);
 	assert.equal(inputs[0].src, "interface");
 	assert.equal(inputs[0].label, "");
-	for (const dose of ["独居石粉 ×2", "方钍石粉 ×3", "三氧化二铈粉 ×5", "氧化铕粉 ×2"]) {
+	for (const dose of ["独居石粉 ×2", "方钍石粉 ×3", "氧化铈（III）粉 ×5", "氧化铕粉 ×2"]) {
 		assert.ok(inputs[0].detail.includes(dose), dose);
 	}
 	const outputs = model.edges.filter(e => e.src === second && e.kind !== "pipe");
@@ -344,7 +387,7 @@ test("独居石子网的三组实物白名单互斥，缓存、外送和各设�
 		).size,
 		21
 	);
-	assert.ok(config.outgoing.includes("三氧化二铕粉") && !cached.includes("三氧化二铕粉"));
+	assert.ok(config.outgoing.includes("氧化铕（III）粉") && !cached.includes("氧化铕（III）粉"));
 	const checklist = readFileSync(new URL("../public/works/luv-ae/retrofit.md", import.meta.url), "utf8");
 	function checkCell(label, names) {
 		checkCard(label, names);
