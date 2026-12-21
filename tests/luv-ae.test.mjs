@@ -22,6 +22,67 @@ const filters = Object.entries(stages)
 	.map(([stage, s]) => [stage, new RegExp(s.rule)]);
 const matches = tag => filters.filter(([, rule]) => rule.test(tag)).map(([stage]) => stage);
 
+test("成品归仓精确排除 17 种中间粉，保留近名粉和不纯氯化镧例外", () => {
+	const rule = new RegExp(stages[stock].rule);
+	const excluded = new Set([
+		"AcidicMonazitePowder",
+		"Cerium(III)Oxide",
+		"CeriumDioxide",
+		"EuropiumOxide",
+		"Hafnia-ZirconiaBlend",
+		"Monazite",
+		"MonaziteSulfate",
+		"MonaziteRareEarthFiltrate",
+		"MonaziteRareEarthHydroxideConcentrate",
+		"NeutralizedMonaziteRareEarthFiltrate",
+		"NeutralizedUraniumFiltrate",
+		"SamaricResidue",
+		"SaturatedMonaziteRareEarth",
+		"Thorianite",
+		"Thorium-PhosphateCake",
+		"Thorium-PhosphateConcentrate",
+		"UraniumFiltrate"
+	]);
+	assert.equal(excluded.size, 17);
+	for (const name of excluded) {
+		// Monazite is itself excluded even though it is also a prefix of longer names.
+		for (let i = 1; i <= name.length; i++) {
+			const prefix = name.slice(0, i);
+			assert.equal(rule.test(`dust${prefix}`), !excluded.has(prefix), prefix);
+		}
+		assert.ok(rule.test(`dust${name}Extra`), name);
+	}
+	for (const tag of [
+		"dustImpureLanthanumChloride",
+		"dustPurity",
+		"dustImpurity",
+		"dustCeriumIIIOxide",
+		"gemMonazite",
+		"nuggetThorianite",
+		"quicksilver",
+		"coal",
+		"materialAspectShard",
+		"sand"
+	]) {
+		assert.ok(rule.test(tag), tag);
+	}
+	for (const tag of [
+		"dustPure",
+		"dustPureIron",
+		"dustImpure",
+		"dustImpureIron",
+		"dustImpureLanthanumChlorideExtra",
+		"dustiron",
+		"gem1",
+		"nugget",
+		"coalDust",
+		"sandstone",
+		"xdustIron"
+	]) {
+		assert.ok(!rule.test(tag), tag);
+	}
+});
+
 test("跨环节物品均走 AE 主网，常规分流和图纸不再绕行导管", () => {
 	const allowed = new Set(["主网分拣", "成品按需取用", "专存按需取用", "主网补库"]);
 	for (const e of all) {

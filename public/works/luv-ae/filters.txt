@@ -43,7 +43,7 @@
 ^crushedPurified(?:Galena|Sphalerite|Lepidolite)$
 
 成品归仓  ·  矿典正则匹配
-^(?!(?:dustAcidicMonazitePowder|dustCerium\(III\)Oxide|dustCeriumDioxide|dustEuropiumOxide|dustHafnia-ZirconiaBlend|dustMonaziteRareEarthFiltrate|dustMonaziteRareEarthHydroxideConcentrate|dustMonaziteSulfate|dustNeutralizedMonaziteRareEarthFiltrate|dustNeutralizedUraniumFiltrate|dustSamaricResidue|dustSaturatedMonaziteRareEarth|dustThorium-PhosphateCake|dustThorium-PhosphateConcentrate|dustUraniumFiltrate|dustMonazite|dustThorianite)$)(?:dust(?!Pure|Impure)[A-Z].*|dustImpureLanthanumChloride|gem[A-Z].*|nugget[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
+^(dustImpureLanthanumChloride|(gem|nugget|dust(?!Pure|Impure|(AcidicMonazitePowder|Cerium(\(III\)Oxide|Dioxide)|EuropiumOxide|Hafnia-ZirconiaBlend|Monazite(Sulfate|RareEarthHydroxideConcentrate)?|(Neutralized)?(MonaziteRareEarth|Uranium)Filtrate|SamaricResidue|SaturatedMonaziteRareEarth|Thorianite|Thorium-Phosphate(Cake|Concentrate))$))[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
 
 异常检查  ·  源端缓冲，不挂兜底总线
 

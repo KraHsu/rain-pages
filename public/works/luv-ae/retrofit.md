@@ -19,7 +19,7 @@
 **成品归仓**　排除 17 种中间粉，其中新增独居石粉和方钍石粉。
 
 ~~~text
-^(?!(?:dustAcidicMonazitePowder|dustCerium\(III\)Oxide|dustCeriumDioxide|dustEuropiumOxide|dustHafnia-ZirconiaBlend|dustMonaziteRareEarthFiltrate|dustMonaziteRareEarthHydroxideConcentrate|dustMonaziteSulfate|dustNeutralizedMonaziteRareEarthFiltrate|dustNeutralizedUraniumFiltrate|dustSamaricResidue|dustSaturatedMonaziteRareEarth|dustThorium-PhosphateCake|dustThorium-PhosphateConcentrate|dustUraniumFiltrate|dustMonazite|dustThorianite)$)(?:dust(?!Pure|Impure)[A-Z].*|dustImpureLanthanumChloride|gem[A-Z].*|nugget[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
+^(dustImpureLanthanumChloride|(gem|nugget|dust(?!Pure|Impure|(AcidicMonazitePowder|Cerium(\(III\)Oxide|Dioxide)|EuropiumOxide|Hafnia-ZirconiaBlend|Monazite(Sulfate|RareEarthHydroxideConcentrate)?|(Neutralized)?(MonaziteRareEarth|Uranium)Filtrate|SamaricResidue|SaturatedMonaziteRareEarth|Thorianite|Thorium-Phosphate(Cake|Concentrate))$))[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
 ~~~
 
 **电解**　接收四种整粉。保留表达式中铈的括号转义。
