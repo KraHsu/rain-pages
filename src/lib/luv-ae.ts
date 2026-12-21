@@ -308,7 +308,7 @@ export const RARE_LINES: Record<string, RareLineMeta> = {
 		raw: "rawOreMonazite",
 		end: "钐粉、钆粉",
 		desc: {
-			主线: "独居石原泥浆直接溶解。每批用 1,000 L 泥浆、10,000 L 普通水和 1 份硝石粉。",
+			主线: "溶解罐使用 09 号电路。每批用 9,000 L 原泥浆、90,000 L 普通水和 9 份硝石粉，直接产出整粉和 99,000 L 稀释泥浆。",
 			副产回收: "主线的副产分别回收。铕精炼可选，未启用时保留三氧化二铕粉。",
 			药剂与回用: "氯化铵在铈回收支路内循环。硝酸铵溶液单独补给，氯气优先用回收产物。"
 		},
@@ -430,6 +430,12 @@ export function parseHash(rawHash: string): ParsedRoute {
 	let [v = "", p1 = "", p2 = "", p3 = "", p4 = ""] = parts;
 
 	if (v === "flow") v = "unit";
+	// Old dissolution and packing bookmarks now point to the whole-dust route.
+	if (v === "unit" && p1 === MONO_STAGE) {
+		if (p4 === "26093") p4 = "26094";
+		if (p4 === "155981") p4 = "84969";
+		if (p4 === "157101") p4 = "22981";
+	}
 	if (v === "ps") {
 		v = "unit";
 		p1 = PS_STAGE;
