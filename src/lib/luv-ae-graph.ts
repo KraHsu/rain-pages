@@ -205,6 +205,8 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 	const gasByDevice = new Map(stageDevices(db, stage).map((id, i) => [id, gases?.[i]]));
 
 	const merged = new Map<string, { src: string; dst: string; kind: WireKind; labels: string[]; details: string[] }>();
+	// Count destinations after recipe aliases and parallel machines resolve to their cards.
+	const interfaceTargets = new Set<string>();
 	const loops = new Map<string, NodeLoop[]>();
 	const peers = new Map<string, { name: string; host?: string }>();
 	const add = (src: string, dst: string, kind: WireKind, label: string, detail: string, bundle: boolean) => {
@@ -220,7 +222,9 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 			loops.set(src, list);
 			return;
 		}
-		const key = bundle ? `${src}|${dst}|${kind}` : `${src}|${dst}|${kind}|${label}`;
+		const fromInterface = src === "interface" && kind === "item";
+		if (fromInterface) interfaceTargets.add(dst);
+		const key = bundle || fromInterface ? `${src}|${dst}|${kind}` : `${src}|${dst}|${kind}|${label}`;
 		const hit = merged.get(key) ?? { src, dst, kind, labels: [], details: [] };
 		if (!hit.labels.includes(label)) hit.labels.push(label);
 		if (!hit.details.includes(detail)) hit.details.push(detail);
@@ -257,13 +261,16 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		}
 	}
 
-	const edges: GraphEdge[] = Array.from(merged.values(), m => ({
-		src: m.src,
-		dst: m.dst,
-		kind: m.kind,
-		label: m.labels.length > 2 ? `${m.labels[0].split(/等| · /)[0]}等 ${m.labels.length} 组` : m.labels.join("、"),
-		detail: m.details.join("\n")
-	}));
+	const edges: GraphEdge[] = Array.from(merged.values(), ({ src, dst, kind, labels, details }) => {
+		let label = labels.join("、");
+		if (src === "interface" && kind === "item") {
+			// A single recipient takes everything the upstream card allows. Only splits need filter labels.
+			if (interfaceTargets.size === 1) label = "";
+		} else if (labels.length > 2) {
+			label = `${labels[0].split(/等| · /)[0]}等 ${labels.length} 组`;
+		}
+		return { src, dst, kind, label, detail: details.join("\n") };
+	});
 
 	const used = new Set(edges.flatMap(e => [e.src, e.dst]));
 	const duties = new Map<string, { tasks: string[]; extras: string[] }>();

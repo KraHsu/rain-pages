@@ -60,7 +60,7 @@ let active = $derived(Boolean(focusNode) || focusEdge >= 0);
 let visibleEdges = $derived(layout.edges.filter(e => !hidden.includes(e.kind)));
 let litEdges = $derived(visibleEdges.filter(e => e.index === focusEdge || (focusNode !== "" && (e.src === focusNode || e.dst === focusNode))));
 let litNodes = $derived(new Set(litEdges.flatMap(e => [e.src, e.dst]).concat(focusNode ? [focusNode] : [])));
-let labelled = $derived(focusEdge >= 0 ? litEdges : []);
+let labelled = $derived(focusEdge >= 0 ? litEdges.filter(e => e.label) : []);
 
 function toggleKind(kind: WireKind) {
 	hidden = hidden.includes(kind) ? hidden.filter(k => k !== kind) : [...hidden, kind];
@@ -141,7 +141,7 @@ function endDrag() {
 					{/each}
 					{#each visibleEdges as e (e.index)}
 						<path class="bp-hit" d={e.d} onpointerenter={() => (hoverEdge = e.index)} onpointerleave={() => (hoverEdge = -1)} onpointerup={() => pickEdge(e)}>
-							<title>{e.label}</title>
+							{#if e.label}<title>{e.label}</title>{/if}
 						</path>
 					{/each}
 				</svg>
@@ -175,7 +175,7 @@ function endDrag() {
 				{/each}
 
 				{#each labelled as e (e.index)}
-					<span class="bp-label" data-kind={e.kind} style:left={`${e.lx}px`} style:top={`${e.ly}px`}>{e.label}</span>
+					<span class="bp-label" class:bp-filter={e.src === "interface" && e.kind === "item"} data-kind={e.kind} style:left={`${e.lx}px`} style:top={`${e.ly}px`}>{e.label}</span>
 				{/each}
 			</figure>
 		</div>

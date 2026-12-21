@@ -453,6 +453,12 @@
 	pointer-events: none;
 }
 
+.bp-label.bp-filter {
+	width: max-content;
+	white-space: normal;
+	text-wrap: balance;
+}
+
 /* ---------- Material links: sender | carrier | receiver ---------- */
 
 .luv-link-row {

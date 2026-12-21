@@ -200,12 +200,61 @@ test("同配置并机合一，复用配方仍在同一组，异用途设备独�
 	const machines = model.nodes.filter(n => n.role === "machine");
 	assert.deepEqual(machines.map(n => n.id).sort(), ["电解-工业电解机-1号", "电解-工业电解机-2号"]);
 	const second = "电解-工业电解机-2号";
-	assert.equal(model.edges.filter(e => e.dst === second && e.kind === "item").length, 4);
+	const inputs = model.edges.filter(e => e.dst === second && e.kind === "item");
+	assert.equal(inputs.length, 1);
+	assert.equal(inputs[0].src, "interface");
+	assert.equal(inputs[0].label, "");
+	for (const dose of ["独居石粉 ×2", "方钍石粉 ×3", "三氧化二铈粉 ×5", "氧化铕粉 ×2"]) {
+		assert.ok(inputs[0].detail.includes(dose), dose);
+	}
 	const outputs = model.edges.filter(e => e.src === second && e.kind !== "pipe");
 	assert.deepEqual(
 		outputs.map(e => e.dst),
 		["out:分拣主网"]
 	);
+});
+
+test("ME 接口到每个实际去向只有一支箭头，单一去向省略标签，多去向保留过滤品种", () => {
+	const branches = { 筛矿: 2, 气冰提取: 7, 独居石处理: 4, 异常检查: 0 };
+	for (const stage of Object.keys(stages)) {
+		const model = buildUnitGraph(db, graphs[stage], stage);
+		const fromPort = e => e.src === "interface" && e.kind === "item";
+		const flows = model.edges.filter(fromPort);
+		assert.equal(flows.length, branches[stage] ?? 1, stage);
+		assert.equal(new Set(flows.map(e => e.dst)).size, flows.length, stage);
+		for (const e of flows) {
+			assert.ok(e.detail.trim(), e.dst);
+			if (flows.length === 1) assert.equal(e.label, "", stage);
+			else assert.ok(e.label.trim(), e.dst);
+		}
+		const arrows = layoutGraph(model).edges.filter(fromPort);
+		assert.equal(arrows.length, flows.length, stage);
+		for (const arrow of arrows) assert.equal(arrow.heads.length, 1, arrow.dst);
+		for (const e of tr.edges.filter(e => e.target === stage && e.via === "主网分拣" && tr.nodes[e.dst])) {
+			const wire = flows.find(w => w.dst === tr.nodes[e.dst].device);
+			assert.ok(wire?.detail.includes(e.name), `${stage} · ${e.name}`);
+			if (flows.length > 1) assert.ok(wire.label.includes(e.name), `${stage} · ${e.name}`);
+		}
+		if (stage === "气冰提取") {
+			for (const [i, gas] of stages[stage].network.gases.entries()) {
+				const wire = flows.find(e => e.dst.endsWith(`-${i + 1}号`));
+				assert.ok(wire?.label.includes(gas), gas);
+			}
+		}
+	}
+});
+
+test("ME 接口合线不影响主网取料、流体专管与回主网分拣", () => {
+	const edges = Object.keys(stages).flatMap(stage => buildUnitGraph(db, graphs[stage], stage).edges);
+	const pipes = edges.filter(e => e.kind === "pipe");
+	const pulls = edges.filter(e => e.kind === "draw" && e.src === `in:${hub}`);
+	const returns = edges.filter(e => e.kind === "item" && e.dst === `out:${hub}`);
+	assert.deepEqual([pipes.length, pulls.length, returns.length], [114, 14, 30]);
+	for (const e of [...pipes, ...pulls, ...returns]) assert.ok(e.label.trim() && e.detail.trim(), `${e.src} → ${e.dst}`);
+	for (const e of draws) {
+		const wire = pulls.find(w => w.dst === tr.nodes[e.dst].device);
+		assert.ok(wire?.detail.includes(`${e.name} ×${e.demand}`), e.dst);
+	}
 });
 
 test("显示层所有工序均有唯一宿主，跨环节固体边仅在主网进出", () => {

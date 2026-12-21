@@ -334,7 +334,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							pickedNode={pick && "node" in pick ? pick.node.id : ""}
 							pickedEdge={pick && "edge" in pick ? pick.index : -1}
 							onpick={next => (pick = next)}
-							hint="同功能并机共用一个节点，点开可查各台编号。跨环节物品经主网分拣或按需取用。物品导管只在环节内部使用，流体专管标出对端。"
+							hint="同功能并机共用一个节点。ME 接口只有一个去向时直接送入，分流时按箭头标注过滤。点连线查看物料明细。"
 						/>
 
 						{#if unitRelatedOres.length > 0}

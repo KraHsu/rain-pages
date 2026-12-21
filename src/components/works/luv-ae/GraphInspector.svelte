@@ -104,14 +104,18 @@ function outputsOf(ref: string): TransportEdge[][] {
 	</div>
 
 	{#if edge}
-		<h3 class="text-lg font-bold leading-snug">{edge.label}</h3>
+		<h3 class="text-lg font-bold leading-snug">{edge.label || "ME 接口直送"}</h3>
 		<div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
 			<button type="button" class="btn-tag text-xs" onclick={() => onpick({ node: model.nodes.find(n => n.id === edge.src) ?? model.nodes[0] })}>{titleOf(edge.src)}</button>
 			<span class="text-secondary" aria-hidden="true">{edge.both ? "⇄" : "→"}</span>
 			<button type="button" class="btn-tag text-xs" onclick={() => onpick({ node: model.nodes.find(n => n.id === edge.dst) ?? model.nodes[0] })}>{titleOf(edge.dst)}</button>
 		</div>
 		<p class="text-xs text-primary leading-relaxed whitespace-pre-line wrap-anywhere max-h-72 overflow-y-auto pr-1">{edge.detail}</p>
-		{#if KIND_NOTES[edge.kind]}
+		{#if edge.src === "interface" && edge.kind === "item"}
+			<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs text-secondary leading-relaxed">
+				{edge.label ? "此接口有多个去向，按标注的物品分流。" : "接口只供这一个去向，直接送入即可，无需再加物品过滤。"}
+			</p>
+		{:else if KIND_NOTES[edge.kind]}
 			<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs text-secondary leading-relaxed">{KIND_NOTES[edge.kind]}</p>
 		{/if}
 	{:else if node}
@@ -223,7 +227,7 @@ function outputsOf(ref: string): TransportEdge[][] {
 				{#each related as { e, index }}
 					<button type="button" class="bp-key justify-start text-xs text-left" data-kind={e.kind} onclick={() => onpick({ edge: e, index })}>
 						<span class="bp-key-line shrink-0" aria-hidden="true"></span>
-						<span class="truncate">{e.src === node.id ? `→ ${titleOf(e.dst)}` : `← ${titleOf(e.src)}`} · {e.label}</span>
+						<span class="truncate">{e.src === node.id ? `→ ${titleOf(e.dst)}` : `← ${titleOf(e.src)}`}{e.label ? ` · ${e.label}` : ""}</span>
 					</button>
 				{/each}
 			</div>
