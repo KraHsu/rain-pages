@@ -1,5 +1,6 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
+import MonaziteStorage from "./MonaziteStorage.svelte";
 import type { GraphPick } from "./BlueprintGraph.svelte";
 import { EXTERNAL_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, subnetPath, type RareEarthIO, type RecipeSetup, type TopologyData, type TransportEdge } from "$lib/luv-ae";
 import { WIRE_KINDS, type GraphModel } from "$lib/luv-ae-graph";
@@ -123,8 +124,10 @@ function outputsOf(ref: string): TransportEdge[][] {
 					{edge.src === subnet.standalone ? "用子网 ME 输入总线从机器输出侧抽取。" : "本机所有固体从同一只 GT 2710 返回子网，无需分输出槽。"}
 				{/if}
 			</p>
-		{:else if edge.src === "subnet"}
-			<p class="text-xs text-secondary">设精确实物白名单。子网存储元件排除这批外送物，主网拒收时在源端等待。</p>
+		{:else if edge.src === "subnet" && subnet}
+			<p class="text-xs text-secondary leading-relaxed">子网的仅写 ME 存储总线贴主网空白 ME 接口，只选这 {subnet.outgoing.length} 种实物。两张缓存元件都排除它们。主网拒收时，物品留在源端等待。</p>
+		{:else if edge.src === "interface" && edge.dst === "subnet" && subnet}
+			<p class="text-xs text-secondary leading-relaxed">主网仅写存储总线沿用原矿典卡，贴子网空白 ME 接口。接口配置槽留空，来料存入子网 ME 驱动器的 1 号元件，供机器按需取用。</p>
 		{:else if edge.src === "interface" && edge.kind === "item"}
 			<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs text-secondary leading-relaxed">
 				{edge.label ? "此接口有多个去向，按标注的物品分流。" : "接口只供这一个去向，直接送入即可，无需再加物品过滤。"}
@@ -232,20 +235,28 @@ function outputsOf(ref: string): TransportEdge[][] {
 		{:else if node.id === "subnet" && subnet}
 			<div class="flex flex-col gap-3 text-xs leading-relaxed">
 				<div class="border-l-2 bg-background p-2.5" data-kind="subnet" style="border-color: var(--wire)">
-					<strong>子网 {subnet.channels} 频道 · 主网 {subnet.mainChannels} 频道</strong>
-					<p>子网独立控制器和致密主干。两网线缆隔离，进出各用一对仅写存储总线与空白 ME 接口。</p>
+					<strong>缓存放在独居石子网的 1 台 ME 驱动器里</strong>
+					<p>把驱动器接到子网任一有空余频道的支线，和机器共用这个子网。进料接口的配置槽留空，驱动器不用串在接口与机器之间。</p>
+					<p class="mt-1 text-secondary">子网 {subnet.channels} 频道 · 主网 {subnet.mainChannels} 频道。驱动器的 1 个频道已计入子网，两张元件不另占频道。子网用独立控制器和致密主干，两网线缆隔离。</p>
 				</div>
 				<div>
-					<strong>存储元件分区 · {subnet.incoming.length + subnet.internal.length} 种</strong>
-					<p>主网来料 · {subnet.incoming.join("、")}</p>
-					<p>内部周转 · {subnet.internal.join("、")}</p>
+					<strong>进料与取料</strong>
+					<p>主网仅写存储总线沿用原矿典卡，贴子网空白 ME 接口。来料进入元件 1。多方块按需从子网 GT 2718 取料，固体产物经 GT 2710 写回子网。关闭 GT 2710 的本地缓存，保留子网驱动器的共享缓存。电磁离析机用 ME 输出总线送料、ME 输入总线收料。</p>
+				</div>
+				<MonaziteStorage {subnet} />
+				<div>
+					<strong>为什么要留周转空间？</strong>
+					<p>大化反 2 号每次从元件 1 取 3 份二氧化铈粉。每批产出的 4 份氯化铈粉先存入元件 2。攒够 8 份后，同一台机器取回，配 3,000 L 草酸制成 5 份草酸铈粉，再存入元件 2 等高炉取用。</p>
+					<p class="mt-1 text-secondary">三氧化二铕粉则直接回主网归仓。启用铕精炼时，大化反 2 号从主网另取。</p>
 				</div>
 				<div>
-					<strong>回主网仅写口 · {subnet.outgoing.length} 种</strong>
-					<p>{subnet.outgoing.join("、")}</p>
-					<p class="text-secondary">精确选实物，所有子网存储元件只收上面的来料和中间品。不要挂未分区的盘。</p>
+					<strong>堵料时先看哪一处？</strong>
+					<ul class="list-disc pl-4 space-y-1">
+						<li>来料进不去，检查元件 1 的剩余容量和进料口。</li>
+						<li>中间品出不来，检查元件 2 的余量和下游机器的取料设置。</li>
+						<li>外送物堵在机器，检查回送白名单和主网接收端。主网满时物品在源端等，回送口也不会主动搬走盘里的旧库存。</li>
+					</ul>
 				</div>
-				<p>氯化铈粉每批产 4 份，攒够 8 份由大化反 2 号取回。三氧化二铕粉先送主网归仓，选配铕精炼从主网取用。</p>
 				<a href="/works/luv-ae/retrofit.md" download class="btn-outline justify-center">下载施工清单 · 第 5 节 ↓</a>
 			</div>
 		{:else}

@@ -345,7 +345,14 @@ test("独居石子网的三组实物白名单互斥，缓存、外送和各设�
 		21
 	);
 	assert.ok(config.outgoing.includes("三氧化二铕粉") && !cached.includes("三氧化二铕粉"));
-	checkCard("存储元件分区", cached);
+	const checklist = readFileSync(new URL("../public/works/luv-ae/retrofit.md", import.meta.url), "utf8");
+	function checkCell(label, names) {
+		checkCard(label, names);
+		const row = checklist.split(/\r?\n/).find(line => line.includes(label));
+		assert.ok(row?.includes(names.join("、")), label);
+	}
+	checkCell("元件 1 · 主网来料（5 种）", config.incoming);
+	checkCell("元件 2 · 内部周转（6 种）", config.internal);
 	checkCard("回主网仅写存储总线", config.outgoing);
 	const byDevice = Map.groupBy([...flows.incoming, ...flows.internal], e => tr.nodes[e.dst].device);
 	for (const [device, rows] of byDevice)

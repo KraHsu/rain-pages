@@ -9,6 +9,7 @@ import OreTraceView from "./OreTraceView.svelte";
 import SupplyView from "./SupplyView.svelte";
 import LinksView from "./LinksView.svelte";
 import GraphInspector from "./GraphInspector.svelte";
+import MonaziteStorage from "./MonaziteStorage.svelte";
 import BlueprintGraph, { type GraphPick } from "./BlueprintGraph.svelte";
 import { BAST_STAGE, DOWNLOAD_FILES, ELECTRO_STAGE, HUB_NAME, INDIUM_STAGE, LANE_TITLES, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, RARE_LINES, STOCK_STAGE, TABS, matchLabel, parseHash, type GraphsData, type ParsedRoute, type SupplyEdge, type TopologyData } from "$lib/luv-ae";
 import { buildHomeGraph, buildUnitGraph, type GraphNode } from "$lib/luv-ae-graph";
@@ -396,11 +397,11 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								{/if}
 
 								{#if info.network.itemSubnet}
-									{@const config = info.network.itemSubnet}
 									<details class="text-xs leading-relaxed">
 										<summary class="cursor-pointer text-link">子网分区与回送白名单 · 原主网矿典卡不变</summary>
-										<p class="mt-2">存储元件只收 · {[...config.incoming, ...config.internal].join("、")}</p>
-										<p class="mt-1">回主网仅写口 · {config.outgoing.join("、")}</p>
+										<div class="mt-2">
+											<MonaziteStorage subnet={info.network.itemSubnet} />
+										</div>
 									</details>
 								{/if}
 								{#if info.network.readItems}
@@ -519,6 +520,8 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								<dt class="font-mono text-secondary">子网</dt>
 								<dd>{net.subnet}</dd>
 								{#if net.itemSubnet}
+									<dt class="font-mono text-secondary">缓存</dt>
+									<dd class="leading-relaxed">1 台 ME 驱动器接独居石子网，插两张分区元件。1 号存主网来料，2 号存中间品。进料接口留空。</dd>
 									<dt class="font-mono text-secondary">频道</dt>
 									<dd>子网 {net.itemSubnet.channels} · 主网 {net.itemSubnet.mainChannels}（新增 1）</dd>
 								{:else}
