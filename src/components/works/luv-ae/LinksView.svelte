@@ -1,5 +1,5 @@
 <script lang="ts">
-import { EXTERNAL_NAME, LINK_MODES, RECOVERY_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, type TopologyData, type TransportBulk, type TransportEdge } from "$lib/luv-ae";
+import { ELECTRO_STAGE, EXTERNAL_NAME, LINK_MODES, RECOVERY_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, type TopologyData, type TransportBulk, type TransportEdge } from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -16,10 +16,18 @@ let tr = $derived(db.transport);
 let activeMode = $derived(LINK_MODES.some(m => m.key === mode) ? mode : "管道");
 let activeScope = $derived(db.stages[stageFilter] ? stageFilter : "");
 let allEdges = $derived([...tr.edges, ...tr.pipes, ...tr.feeds]);
+let powderIds = $derived(new Set(db.routes.items.filter(item => item.to === ELECTRO_STAGE).map(item => item.id)));
 
-/** Links that cross from one stage into a processing stage. */
-const isBranch = (e: TransportEdge) => Boolean(db.stages[e.source] && db.stages[e.target]?.setup && e.source !== e.target);
-const STORES = [STOCK_STAGE, "洗净矿专存", "异常检查"];
+const isBranch = (e: TransportEdge) => Boolean(db.stages[e.source] && db.stages[e.target] && e.source !== e.target);
+const isDraw = (e: TransportEdge) => e.via.endsWith("按需取用");
+const isStock = (e: TransportEdge) => e.target === STOCK_STAGE || isDraw(e);
+const STORES = [STOCK_STAGE, "洗净矿专存", "流体储罐", RECOVERY_NAME];
+
+function routeLabel(e: TransportEdge): string {
+	if (isDraw(e)) return `${e.via} · AE 主网`;
+	if (e.target === STOCK_STAGE && e.via === "主网分拣") return e.recover ? "主网归仓 · 余量" : "主网归仓";
+	return e.via + (e.recover ? " · 余量" : e.mode ? ` · ${e.mode}` : "");
+}
 
 const linkUrl = (m: string, g: string) => `#links/${m}${g ? `/${g}` : ""}`;
 
@@ -29,22 +37,27 @@ let result = $derived.by(() => {
 		String(x ?? "")
 			.toLowerCase()
 			.includes(q);
-	const onPath = (e: { source: string; target: string }) => !activeScope || e.source === activeScope || e.target === activeScope;
+	const onPath = (e: { source: string; target: string; consumer?: string }) => !activeScope || e.source === activeScope || e.target === activeScope || e.consumer === activeScope;
 	const accept = (e: TransportEdge) => {
 		if (!onPath(e)) return false;
 		if (activeMode === "管道") return isBranch(e) && e.fluid;
-		if (activeMode === "物品") return isBranch(e) && !e.fluid;
+		if (activeMode === "物品") return !e.fluid && (isBranch(e) || e.via === "主网补库");
 		if (activeMode === "环节内") return e.source === e.target;
 		if (activeMode === "外供") return e.source === EXTERNAL_NAME;
-		if (activeMode === "回收") return e.target === STOCK_STAGE || e.target === RECOVERY_NAME;
+		if (activeMode === "回收") return STORES.includes(e.target) || isDraw(e);
 		return true;
 	};
-	const records = allEdges.filter(e => accept(e) && [e.name, e.source, e.target, e.id, tr.nodes[e.src]?.task, tr.nodes[e.dst]?.task, tr.nodes[e.src]?.device, tr.nodes[e.dst]?.device].some(match));
-	const bulkMode = (e: TransportBulk) => activeMode === "全部" || (activeMode === "物品" && e.target !== "流体储罐" && !STORES.includes(e.target)) || (activeMode === "回收" && [STOCK_STAGE, "洗净矿专存", "流体储罐"].includes(e.target));
+	const records = allEdges.filter(e => {
+		if (!accept(e)) return false;
+		if (!q) return true;
+		const consumer = e.consumerRef ? tr.nodes[e.consumerRef] : undefined;
+		return [e.name, e.source, e.target, e.id, e.via, routeLabel(e), e.consumer, consumer?.task, consumer?.device, tr.nodes[e.src]?.task, tr.nodes[e.dst]?.task, tr.nodes[e.src]?.device, tr.nodes[e.dst]?.device].some(match);
+	});
+	const bulkMode = (e: TransportBulk) => activeMode === "全部" || (activeMode === "物品" && e.via !== "独立管道" && e.target !== "异常检查") || (activeMode === "回收" && STORES.includes(e.target));
 	const bulk = tr.bulk
 		.filter(e => onPath(e) && bulkMode(e))
 		.map(e => {
-			if ([e.source, e.target, machineOf(e.source), machineOf(e.target)].some(match)) return e;
+			if ([e.source, e.target, e.via, e.target === STOCK_STAGE ? "主网归仓" : "", machineOf(e.source), machineOf(e.target)].some(match)) return e;
 			return { ...e, items: e.items.filter(i => [db.routes.items[i].name, db.routes.items[i].id, db.routes.items[i].tag].some(match)) };
 		})
 		.filter(e => e.items.length);
@@ -78,6 +91,8 @@ function senderOf(e: TransportEdge): End {
 }
 
 function rateOf(e: TransportEdge): string {
+	if (isDraw(e)) return `每批取 ${formatQty(e.fluid, e.demand ?? e.qty)}`;
+	if (e.via === "主网补库") return "按库存缺口补入";
 	const supplied = e.source === EXTERNAL_NAME || !tr.nodes[e.src];
 	if (supplied) return `用 ${formatQty(e.fluid, e.demand ?? e.qty)}`;
 	return `产 ${formatQty(e.fluid, e.qty)}${formatChance(e.chance)}${e.demand ? ` / 用 ${formatQty(e.fluid, e.demand)}` : ""}`;
@@ -136,7 +151,7 @@ function toggleBulk(key: string, open: boolean) {
 	<div class="p-4 sm:p-5 flex flex-col gap-2.5">
 		<div class="flex flex-wrap items-center gap-2 text-xs font-mono">
 			<span class="bp-key" data-kind="pipe"><span class="bp-key-line" aria-hidden="true"></span>流体 · 独立管道</span>
-			<span class="bp-key" data-kind="item"><span class="bp-key-line" aria-hidden="true"></span>物品 · AE 或导管</span>
+			<span class="bp-key" data-kind="item"><span class="bp-key-line" aria-hidden="true"></span>物品 · 跨环节走 AE 主网</span>
 			<span class="grow"></span>
 			<span class="text-secondary" role="status">{result.records.length} 条工序连线 · {result.bulk.length} 组常规分流</span>
 		</div>
@@ -146,17 +161,27 @@ function toggleBulk(key: string, open: boolean) {
 		{/if}
 
 		{#each result.records as e}
+			{@const consumer = e.consumerRef ? tr.nodes[e.consumerRef] : undefined}
 			<div class="luv-link-row" data-kind={e.fluid ? "pipe" : "item"}>
 				{@render endCard(senderOf(e))}
 				<div class="luv-link-carrier">
-					<small class="font-mono text-[0.7rem]">{e.via}{e.recover ? " · 余量" : e.mode ? ` · ${e.mode}` : ""}</small>
-					<strong class="font-semibold">{e.name}</strong>
+					<small class="font-mono text-[0.7rem]">{routeLabel(e)}</small>
+					{#if isStock(e) || powderIds.has(e.id)}
+						<a href={`#ore/${e.id}`} class="font-semibold link" title="追踪这项物料">{e.name}</a>
+					{:else}
+						<strong class="font-semibold">{e.name}</strong>
+					{/if}
 					<span class="luv-link-arrow" aria-hidden="true"></span>
 					<span class="font-mono text-[0.7rem] text-secondary">{rateOf(e)}</span>
 				</div>
 				{@render endCard(endOf(e.dst, e.target))}
-				{#if e.note}
-					<p class="luv-link-note text-xs text-secondary leading-relaxed">{e.note}</p>
+				{#if consumer || e.note}
+					<p class="luv-link-note text-xs text-secondary leading-relaxed">
+						{#if consumer}
+							供 <a href={`#${consumer.url}`} class="link text-link">{consumer.host} · {consumer.task}</a>。
+						{/if}
+						{e.note ?? ""}
+					</p>
 				{/if}
 			</div>
 		{/each}
@@ -170,7 +195,7 @@ function toggleBulk(key: string, open: boolean) {
 				<div class="luv-link-row" data-kind={fluid ? "pipe" : "item"}>
 					{@render endCard(held ? { title: "统一投料", unit: "投料缓冲箱", device: "", href: "" } : endOf(e.source, e.source))}
 					<div class="luv-link-carrier">
-						<small class="font-mono text-[0.7rem]">{held ? "不入网" : e.via}</small>
+						<small class="font-mono text-[0.7rem]">{held ? "不入网" : e.target === STOCK_STAGE ? "主网归仓" : e.via}</small>
 						<strong class="font-semibold">{bulkSummary(e)}</strong>
 						<span class="luv-link-arrow" aria-hidden="true"></span>
 					</div>

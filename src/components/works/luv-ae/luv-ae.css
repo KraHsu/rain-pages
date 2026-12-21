@@ -12,10 +12,10 @@
 	/* Catppuccin green / blue / peach for wire kinds. */
 	--luv-wire-item: #40a02b;
 	--luv-wire-pipe: #1e66f5;
-	--luv-wire-direct: #fe640b;
+	--luv-wire-draw: #fe640b;
 	--luv-ink-item: color-mix(in srgb, var(--luv-wire-item) 72%, black);
 	--luv-ink-pipe: color-mix(in srgb, var(--luv-wire-pipe) 88%, black);
-	--luv-ink-direct: color-mix(in srgb, var(--luv-wire-direct) 62%, black);
+	--luv-ink-draw: color-mix(in srgb, var(--luv-wire-draw) 62%, black);
 
 	/*
 	 * "Ink" variants for small text and thin strokes. Latte's raw hues only reach
@@ -35,10 +35,10 @@
 	--luv-supply: #cba6f7;
 	--luv-wire-item: #a6e3a1;
 	--luv-wire-pipe: #89b4fa;
-	--luv-wire-direct: #fab387;
+	--luv-wire-draw: #fab387;
 	--luv-ink-item: var(--luv-wire-item);
 	--luv-ink-pipe: var(--luv-wire-pipe);
-	--luv-ink-direct: var(--luv-wire-direct);
+	--luv-ink-draw: var(--luv-wire-draw);
 	--luv-ink-accent: var(--accent-color);
 	--luv-ink-link: var(--link-color);
 	--luv-ink-info: var(--info-color);
@@ -54,10 +54,10 @@
 		--luv-supply: #cba6f7;
 		--luv-wire-item: #a6e3a1;
 		--luv-wire-pipe: #89b4fa;
-		--luv-wire-direct: #fab387;
+		--luv-wire-draw: #fab387;
 		--luv-ink-item: var(--luv-wire-item);
 		--luv-ink-pipe: var(--luv-wire-pipe);
-		--luv-ink-direct: var(--luv-wire-direct);
+		--luv-ink-draw: var(--luv-wire-draw);
 		--luv-ink-accent: var(--accent-color);
 		--luv-ink-link: var(--link-color);
 		--luv-ink-info: var(--info-color);
@@ -182,9 +182,9 @@
 	--wire-ink: var(--luv-ink-pipe);
 }
 
-.luv-root [data-kind="direct"] {
-	--wire: var(--luv-wire-direct);
-	--wire-ink: var(--luv-ink-direct);
+.luv-root [data-kind="draw"] {
+	--wire: var(--luv-wire-draw);
+	--wire-ink: var(--luv-ink-draw);
 }
 
 .luv-root [data-kind="feed"] {
@@ -227,7 +227,7 @@
 	border-top: 2px solid var(--wire);
 }
 
-.bp-key[data-kind="direct"] .bp-key-line,
+.bp-key[data-kind="draw"] .bp-key-line,
 .bp-key[data-kind="feed"] .bp-key-line,
 .bp-key[data-kind="hold"] .bp-key-line {
 	border-top-style: dashed;
@@ -285,7 +285,7 @@
 	fill: color-mix(in srgb, var(--wire) 58%, var(--background-color));
 }
 
-.bp-wire[data-kind="direct"] path {
+.bp-wire[data-kind="draw"] path {
 	stroke-dasharray: 7 3;
 }
 
@@ -356,6 +356,7 @@
 	font-weight: 700;
 	line-height: 1.2;
 	white-space: normal;
+	text-wrap: balance;
 	overflow-wrap: anywhere;
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
@@ -393,7 +394,7 @@
 }
 
 .bp-node[data-role="port"] {
-	--node-accent: var(--luv-ink-direct);
+	--node-accent: var(--luv-ink-draw);
 	border-style: dashed;
 	border-left-style: solid;
 }

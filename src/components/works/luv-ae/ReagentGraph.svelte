@@ -65,7 +65,7 @@ const svgX = [14, 256, 498, 740];
 		<!-- External supply bus -->
 		<a href={originHref}>
 			<rect x="14" y="8" width="634" height="40" rx="6" class="svg-bus-box" />
-			<text x="331" y="34" class="svg-bus-text">外部网络 · 查看补料明细 ↗</text>
+			<text x="331" y="34" class="svg-bus-text">外部网络 · 固体经主网补库 · 流体直供 ↗</text>
 		</a>
 
 		<!-- Local oxygen feed -->
@@ -77,14 +77,14 @@ const svgX = [14, 256, 498, 740];
 
 		<!-- Acid feed -->
 		<path class="svg-feed" d="M331 48V61" marker-end="url(#rxFeed)" />
-		<a href="#supply/硫粉" class="svg-feed-link"><text x="331" y="80">硫粉</text></a>
+		<a href="#supply/硫粉" class="svg-feed-link"><text x="331" y="80">主网取硫粉</text></a>
 		<a href="#supply/普通水" class="svg-feed-link"><text x="331" y="101">普通水 · 首充</text></a>
 		<a href="#supply/氧气" class="svg-feed-link"><text x="331" y="122">氧气 · 补充</text></a>
 		<path class="svg-feed" d="M331 128V150" marker-end="url(#rxFeed)" />
 
 		<!-- Neutralize feed -->
 		<path class="svg-feed" d="M573 48V72" marker-end="url(#rxFeed)" />
-		<a href="#supply/氢氧化钠粉" class="svg-feed-link"><text x="573" y="97">氢氧化钠粉</text></a>
+		<a href="#supply/氢氧化钠粉" class="svg-feed-link"><text x="573" y="97">主网取氢氧化钠粉</text></a>
 		<path class="svg-feed" d="M573 108V150" marker-end="url(#rxFeed)" />
 
 		<!-- 4 Step nodes -->
@@ -148,7 +148,7 @@ const svgX = [14, 256, 498, 740];
 				{#if stepEdges.length > 0}
 					<div class="flex flex-wrap justify-center gap-1.5">
 						{#each stepEdges as edge}
-							<a href={`#supply/${edge.name}`} class="px-2 py-0.5 text-xs font-mono supply-chip"> {edge.name} · {edge.mode} </a>
+							<a href={`#supply/${edge.name}`} class="px-2 py-0.5 text-xs font-mono supply-chip"> {edge.name} · {edge.form === "固体" ? "主网取料" : edge.mode} </a>
 						{/each}
 					</div>
 				{/if}
@@ -217,7 +217,7 @@ const svgX = [14, 256, 498, 740];
 					{#if incoming.length > 0}
 						<div class="flex flex-wrap gap-1.5">
 							{#each incoming as edge}
-								<a href={`#supply/${edge.name}`} class="px-2 py-0.5 font-mono supply-chip"> 外网 · {edge.mode} {edge.name} </a>
+								<a href={`#supply/${edge.name}`} class="px-2 py-0.5 font-mono supply-chip"> {edge.form === "固体" ? "主网取料" : "外网"} · {edge.mode} {edge.name} </a>
 							{/each}
 						</div>
 					{/if}

@@ -40,7 +40,7 @@ function phaseGroups() {
 			const steps = g.lines.map(l => stepByLine.get(l)).filter((s): s is RareEarthStep => Boolean(s));
 			const upstream = Array.from(
 				new Set(
-					(steps[0]?.inputs ?? [])
+					steps.flatMap(step => step.inputs)
 						.flatMap(io => io.sources ?? [])
 						.map(l => stepByLine.get(l))
 						.filter((s): s is RareEarthStep => Boolean(s) && s.group !== g.name)
@@ -58,9 +58,6 @@ function phaseGroups() {
 					if (!targets.length) {
 						if (o.fluid) recovered.add(o.name);
 						else stock.add(o.name);
-					}
-					if (u.line === 23129 && o.name === "铕粉") {
-						stock.add("铕粉（扣除回用量）");
 					}
 					for (const tLine of targets) {
 						const target = stepByLine.get(tLine);
@@ -136,7 +133,7 @@ $effect(() => {
 	{#if stepFeeds.length > 0}
 		<div class="flex flex-wrap gap-1.5 pt-1">
 			{#each stepFeeds as edge}
-				<a href={`#supply/${edge.name}`} class="px-2 py-0.5 font-mono supply-chip"> 外网 · {edge.mode} {edge.name} </a>
+				<a href={`#supply/${edge.name}`} class="px-2 py-0.5 font-mono supply-chip"> {edge.form === "固体" ? "主网取料" : "外网"} · {edge.mode} {edge.name} </a>
 			{/each}
 		</div>
 	{/if}
@@ -209,7 +206,7 @@ $effect(() => {
 										{#each feeds as edge}
 											<a href={`#supply/${edge.name}`} title={edge.note || supply.modes[edge.mode]} class="px-2 py-1 text-center text-xs supply-box hover:opacity-90 transition-opacity">
 												<strong class="block font-semibold truncate">{edge.name}</strong>
-												<span class="block text-[0.7rem] font-mono text-secondary">{edge.mode} · {formatDose(edge)}</span>
+												<span class="block text-[0.7rem] font-mono text-secondary">{edge.form === "固体" ? "主网取料" : edge.mode} · {formatDose(edge)}</span>
 											</a>
 										{/each}
 										<div class="feed-drop" aria-hidden="true"></div>

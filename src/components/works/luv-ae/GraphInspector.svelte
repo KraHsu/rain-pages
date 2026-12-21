@@ -31,9 +31,9 @@ const kindLabel = (kind: string) => WIRE_KINDS.find(k => k.key === kind)?.label 
 const titleOf = (id: string) => model.nodes.find(n => n.id === id)?.title ?? id;
 const KIND_NOTES: Record<string, string> = {
 	pipe: "两端通过流体仓与独立管道连接，各种流体分仓。",
-	item: "跨环节物品由主网仅写存储总线送到对应子网的 ME 接口，去向由矿典卡决定。同环节中间品由本地子网转送。",
-	direct: "用定向物品导管连接，限定来源与品种，不进主网。",
-	feed: "外部网络定量补入对应工序，不占用主网成品。"
+	item: "跨环节物品由主网仅写存储总线送到对应子网的 ME 接口，去向由矿典卡决定。环节内可用子网或物品导管。",
+	draw: "库存通过单独的只读存储总线向主网开放。机器用存储输入总线（ME，GT 2718）精确选料，按配方取用。",
+	feed: "固体原料只补库存缺口，经主网分拣写入成品子网。各工序按需取用。"
 };
 
 let node = $derived("node" in pick ? pick.node : undefined);
@@ -52,6 +52,8 @@ let dutyKey = $derived.by(() => {
 });
 let record = $derived(tr.nodes[dutyKey]);
 let step = $derived(steps.get(dutyKey));
+let busInputs = $derived(record ? allEdges.filter(e => e.bus === 2718 && tr.nodes[e.dst]?.device === record.device) : []);
+let members = $derived(node?.general ? db.stages[node.id.split("-")[0]]?.network.parallel : undefined);
 let hostStage = $derived(node && dutyKey === GENERAL ? node.id.split("-")[0] : "");
 let related = $derived(node ? model.edges.map((e, index) => ({ e, index })).filter(({ e }) => e.src === node.id || e.dst === node.id) : []);
 
@@ -94,7 +96,7 @@ function outputsOf(ref: string): TransportEdge[][] {
 		{#if edge}
 			<span class="bp-key" data-kind={edge.kind}><span class="bp-key-line" aria-hidden="true"></span>{kindLabel(edge.kind)}</span>
 		{:else if node && duties.length}
-			<span class="px-2 py-0.5 border border-accent/40 bg-accent/15 text-accent">物理设备 · {duties.length} 道工序</span>
+			<span class="px-2 py-0.5 border border-accent/40 bg-accent/15 text-accent">{members?.length ? "并行设备" : "物理设备"} · {duties.length} 道工序</span>
 		{:else}
 			<span class="px-2 py-0.5 border border-shadow bg-background text-secondary">连接端点</span>
 		{/if}
@@ -114,6 +116,9 @@ function outputsOf(ref: string): TransportEdge[][] {
 		{/if}
 	{:else if node}
 		<h3 class="text-lg font-bold leading-snug wrap-anywhere">{node.title}</h3>
+		{#if members && members.length}
+			<p class="text-xs text-secondary leading-relaxed">同配置并行 {members.length} 台 · {members.join("、")} 号。每批用量按单台计算。</p>
+		{/if}
 		{#if duties.length > 1}
 			<div class="flex flex-col gap-1.5">
 				<h4 class="text-xs font-mono font-bold text-secondary">本机承载的工序</h4>
@@ -134,6 +139,12 @@ function outputsOf(ref: string): TransportEdge[][] {
 			<p class="text-xs font-mono text-accent">{record.stage === record.host ? "本环节工序" : `${record.stage} 专线 · 借用本机`} · {step.task}</p>
 			<SetupBadge setup={step.setup} detailed={true} />
 			<p class="text-xs font-mono text-secondary">{record.device}</p>
+			{#if busInputs.length}
+				<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs leading-relaxed">本机接一只主网存储输入总线（ME，GT 2718），精确选择 {busInputs.map(e => e.name).join("、")}。用量按下方配方。</p>
+			{/if}
+			{#if record.host === "电解" && record.deviceNo === 2}
+				<p class="text-xs text-warning leading-relaxed">固体只用一个 ME 输出总线回主网。无需输出过滤，流体分仓接管。</p>
+			{/if}
 
 			<h4 class="text-xs font-mono font-bold text-secondary">每批入料</h4>
 			<ul class="flex flex-col gap-1.5 text-xs">
@@ -195,7 +206,7 @@ function outputsOf(ref: string): TransportEdge[][] {
 		{/if}
 
 		{#if node.loops?.length}
-			<h4 class="text-xs font-mono font-bold text-secondary">机内自循环 · {node.loops.length}</h4>
+			<h4 class="text-xs font-mono font-bold text-secondary">同机回送 · 需接回输入 · {node.loops.length}</h4>
 			<ul class="flex flex-col gap-1.5 text-xs">
 				{#each node.loops as loop}
 					<li class="p-2 border border-dashed border-shadow bg-background flex flex-col gap-0.5" data-kind={loop.kind} style="border-left: 3px solid var(--wire);">

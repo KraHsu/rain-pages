@@ -42,6 +42,7 @@ function modeIndex(mode: string): number {
 	<!-- Top Bar -->
 	<div class="p-4 border-b border-shadow flex flex-wrap items-center gap-2.5 bg-block/40">
 		<h3 class="text-base font-bold">外部网络</h3>
+		<span class="text-xs text-secondary">固体经主网补入成品库存，流体走独立管道。表中用量按消耗工序统计。</span>
 		<select aria-label="按环节查看补料" value={activeStage ? `supply/环节/${activeStage}` : "supply"} onchange={e => (window.location.hash = (e.currentTarget as HTMLSelectElement).value)} class="border border-shadow bg-background px-2.5 py-1.5 text-xs font-mono text-primary focus:border-primary outline-none">
 			<option value="supply">全部环节</option>
 			{#each sp.stages as g}
@@ -97,7 +98,7 @@ function modeIndex(mode: string): number {
 										{#each supplies as edge}
 											<div class="px-2.5 py-1.5 border border-shadow bg-background flex items-center gap-2 text-xs">
 												<span class={`px-1.5 py-0.5 font-mono text-[0.7rem] shrink-0 mode-badge-${modeIndex(edge.mode)}`}>
-													{edge.mode}
+													{edge.form === "固体" ? `主网补库 · ${edge.mode}` : edge.mode}
 												</span>
 												<a href={`#supply/${edge.name}`} class="font-medium supply-text link truncate">
 													{edge.name}

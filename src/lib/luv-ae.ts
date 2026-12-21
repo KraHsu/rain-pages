@@ -21,6 +21,9 @@ export interface StageInfo {
 }
 
 export interface StageNetwork {
+	parallel?: string[];
+	gases?: string[];
+	readItems?: string[];
 	subnet: string;
 	machine: string;
 	port: string;
@@ -167,11 +170,14 @@ export interface TransportNode {
 	url: string;
 	seq: number;
 	device: string;
-	deviceNo: number;
+	deviceNo: number | string;
 }
 
 /** One material hop between two machines, stages or stores. `source` / `target` are the stages that physically host both ends. */
 export interface TransportEdge {
+	consumer?: string;
+	consumerRef?: string;
+	bus?: number;
 	src: string;
 	dst: string;
 	source: string;
@@ -337,6 +343,7 @@ export const RARE_LINES: Record<string, RareLineMeta> = {
 
 export const DOWNLOAD_FILES: { file: string; label: string; ext: string; openNewTab?: boolean }[] = [
 	{ file: "/works/luv-ae/overview.html", label: "简明网络总览", ext: "HTML", openNewTab: true },
+	{ file: "/works/luv-ae/retrofit.md", label: "AE 主网改造清单", ext: "MD" },
 	{ file: "/works/luv-ae/filters.txt", label: "矿典规则", ext: "TXT" },
 	{ file: "/works/luv-ae/transport.csv", label: "物品与流体连线", ext: "CSV" },
 	{ file: "/works/luv-ae/routes.csv", label: "粗矿路线", ext: "CSV" },

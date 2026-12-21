@@ -94,12 +94,11 @@ function applyHash(data: TopologyData, rawHash: string) {
 	} else if (parsed.view === "ore") {
 		const target = parsed.param1;
 		const items = data.routes.items;
-		const allIds = Array.from(new Set([...data.routes.raw.map(r => r.item), ...data.routes.lookup]));
 		let found = target ? data.routes.raw.find(o => o.tag === target)?.item : undefined;
 		if (target && found == null) {
-			found = allIds.find(id => items[id]?.tag === target || items[id]?.id === target);
+			found = items.findIndex(item => item.id === target || item.tag === target);
 		}
-		if (found != null) activeOre = found;
+		if (found != null && found >= 0) activeOre = found;
 	}
 }
 
@@ -137,7 +136,14 @@ function stageSupplyEdges(stageName: string): SupplyEdge[] {
 
 let currentUnit = $derived(db?.stages[activeStation] ? activeStation : MONO_STAGE);
 let currentStageInfo = $derived(db?.stages[inspectorStage]);
-let currentStageOutEdges = $derived(db ? db.routes.edges.filter(e => e.from === inspectorStage) : []);
+let currentDestinations = $derived.by(() => {
+	if (!db) return [];
+	const { bulk, edges, pipes } = db.transport;
+	const names = [...bulk, ...edges, ...pipes]
+		.filter(e => e.source === inspectorStage && e.target !== inspectorStage)
+		.map(e => e.target === "流体储罐" || e.target === "副产流体回收" ? "流体回收" : e.target);
+	return Array.from(new Set(names));
+});
 let currentStageSupply = $derived(stageSupplyEdges(inspectorStage));
 let currentStageSupplyNames = $derived(Array.from(new Set(currentStageSupply.map(e => e.name))));
 let currentStageSupplyTargets = $derived(Array.from(new Set(currentStageSupply.map(e => e.target))));
@@ -265,7 +271,8 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 					<div class="p-4 border-b border-shadow flex flex-wrap items-center gap-2 bg-block/50">
 						<h2 class="text-base font-bold">统一投料与互斥分拣</h2>
 						<span class="grow"></span>
-						<span class="text-xs font-mono text-accent">每个环节对应一个 ME 接口</span>
+						<span class="text-xs font-mono text-accent">跨环节物品统一走主网</span>
+						<a href="/works/luv-ae/retrofit.md" download class="btn-outline text-xs">改造清单 ↓</a>
 						<a href="#cards" class="btn-outline text-xs">查看矿典卡</a>
 					</div>
 
@@ -277,7 +284,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							pickedEdge={pick && "edge" in pick ? pick.index : -1}
 							onpick={pickOnHome}
 							onhover={hoverOnHome}
-							hint="所有连线只走水平与垂直通道：绿色为分拣主网总线，紫色自上方外部网络母线落下，蓝色管道汇入下方流体回收母线。悬停或点选环节会点亮它的全部连线，再点一次进入环节子图；点连线查看所运物料。"
+							hint="点环节查看连线，再点进入子图。绿色表示物品分拣，橙色表示主网只读取料，紫色表示固体补库，蓝色表示独立流体管道。点连线查看明细。"
 						/>
 					{/if}
 
@@ -327,7 +334,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							pickedNode={pick && "node" in pick ? pick.node.id : ""}
 							pickedEdge={pick && "edge" in pick ? pick.index : -1}
 							onpick={next => (pick = next)}
-							hint="子图只画本环节子网内的机器。经主网分拣进出的物品统一收敛到「分拣主网」，由矿典卡自动分流；只有不经主网的直连（流体管道、定向导管、外部补料、流体回收）才标出对端环节。点节点或连线查看物料明细，跨环节追溯见「物料连线」与「矿物追踪」。"
+							hint="同功能并机共用一个节点，点开可查各台编号。跨环节物品经主网分拣或按需取用。物品导管只在环节内部使用，流体专管标出对端。"
 						/>
 
 						{#if unitRelatedOres.length > 0}
@@ -364,7 +371,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 					</div>
 
 					<div class="p-4 sm:p-5 flex flex-col gap-3">
-						<p class="p-3 border-l-2 border-accent bg-block/50 text-xs text-secondary leading-relaxed">仅写存储总线都用默认优先级 0，靠互斥的矿典表达式分流。将各环节的表达式整行写入矿典卡；中间粉只匹配指定工序，目标满仓时在源端等待。</p>
+						<p class="p-3 border-l-2 border-accent bg-block/50 text-xs text-secondary leading-relaxed">仅写口保持优先级 0。更新电解、成品归仓两张矿典卡，独居石粉和方钍石粉统一去电解。成品归仓、洗净矿专存另设只读口，按下方清单选实物。</p>
 						<nav aria-label="矿典卡索引" class="flex flex-wrap gap-1.5 pb-3 border-b border-dashed border-shadow">
 							{#each cardOrder as stageName (stageName)}
 								<a href={`#cards/${stageName}`} class="btn-tag text-xs font-mono" class:btn-tag-active={route.param1 === stageName}>{stageName}</a>
@@ -386,6 +393,9 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									<p class="text-xs text-secondary">表达式已明确排除需跨环节加工的复用中间品。</p>
 								{/if}
 
+								{#if info.network.readItems}
+									<p class="text-xs leading-relaxed text-accent">独立只读口 · {info.network.readItems.join("、")}</p>
+								{/if}
 								{#if info.rule}
 									<div class="p-3 border border-shadow bg-code-bg flex flex-col gap-2">
 										<div class="flex items-center justify-between gap-2 text-xs font-mono">
@@ -450,7 +460,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 					<h4 class="text-xs font-mono font-bold text-secondary">流体管道</h4>
 					<p class="text-xs text-secondary leading-relaxed">输出仓 → 对应流体的缓冲罐 → 目标输入仓。每种流体单独输送，回流管设单向。氯甲烷每批产 400 L，攒满 1,000 L 再电解。</p>
 					<h4 class="text-xs font-mono font-bold text-secondary">物品分拣</h4>
-					<p class="text-xs text-secondary leading-relaxed">物品通过 ME 接口送入各子网。需区分来源的粉末和洗净铅锌矿用定向导管。中间粉进入唯一的加工环节；成品规则排除这些物品，满仓时留在源端。</p>
+					<p class="text-xs text-secondary leading-relaxed">跨环节物品都经主网，同种粉去向固定。成品与洗净矿用单独的只读口供料。物品导管限环节内部使用，满仓在源端等待。</p>
 					<div class="flex flex-wrap gap-1.5">
 						<a href="#cards" class="btn-tag text-xs font-mono">复用矿典规则</a>
 						<a href="#supply" class="btn-tag text-xs font-mono">所有外供</a>
@@ -500,6 +510,14 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								<dd>{net.subnet}</dd>
 								<dt class="font-mono text-secondary">机器</dt>
 								<dd>{net.machine}</dd>
+								{#if net.parallel}
+									<dt class="font-mono text-secondary">并行</dt>
+									<dd>{net.parallel.join("、")} 号</dd>
+								{/if}
+								{#if net.readItems}
+									<dt class="font-mono text-secondary">只读口</dt>
+									<dd>{net.readItems.join("、")}</dd>
+								{/if}
 							</dl>
 							{#if net.note}
 								<p class="text-xs text-warning leading-relaxed">{net.note}</p>
@@ -509,17 +527,17 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						{/if}
 					</div>
 
-					{#if currentStageOutEdges.length > 0}
+					{#if currentDestinations.length > 0}
 						<div class="flex flex-col gap-1.5">
 							<h4 class="text-xs font-mono font-bold text-secondary">产物去向</h4>
 							<div class="flex flex-wrap gap-1.5">
-								{#each currentStageOutEdges as edge}
-									{#if db.stages[edge.to]}
-										<a href={`#unit/${edge.to}`} class="btn-tag text-xs font-mono">{edge.to}</a>
-									{:else if edge.to === HUB_NAME}
-										<a href="#home" class="btn-tag text-xs font-mono">{edge.to}</a>
+								{#each currentDestinations as destination}
+									{#if db.stages[destination]}
+										<a href={`#unit/${destination}`} class="btn-tag text-xs font-mono">{destination}</a>
+									{:else if destination === HUB_NAME}
+										<a href="#home" class="btn-tag text-xs font-mono">{destination}</a>
 									{:else}
-										<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{edge.to}</span>
+										<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{destination}</span>
 									{/if}
 								{/each}
 							</div>
@@ -632,7 +650,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							{#if mi > 0}
 								、
 							{/if}
-							<a href={`#supply/${m.name}`} class="supply-text link">{m.name}</a>
+							<a href={`#supply/${m.name}`} class="supply-text link">{m.name}{m.form === "固体" ? "（经主网）" : ""}</a>
 						{/each}
 					</span>
 					<span class="text-secondary shrink-0" aria-hidden="true">→</span>
@@ -650,7 +668,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 			<h3 id="luv-files-title" class="text-base font-bold">图纸与配置</h3>
 			<button type="button" class="btn-outline text-xs" onclick={() => filesDialog?.close()}>关闭</button>
 		</div>
-		<p class="text-xs text-secondary my-3">可下载单表配置（CSV / TXT）或新窗口查看简明网络总览图。</p>
+		<p class="text-xs text-secondary my-3">可下载改造清单、矿典卡和配置表，或在新窗口查看简明总览。</p>
 		<div class="flex flex-col divide-y divide-shadow/70 text-sm">
 			{#each DOWNLOAD_FILES as item}
 				<a href={item.file} target={item.openNewTab ? "_blank" : undefined} rel={item.openNewTab ? "noopener noreferrer" : undefined} download={item.openNewTab ? undefined : true} class="py-2.5 px-1 flex items-center justify-between hover:text-link transition-colors">

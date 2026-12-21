@@ -5,15 +5,15 @@
  * edge relations are kept, then every graph is re-laid on a strict row / column grid and wired
  * with horizontal and vertical segments that run in the channels between cards.
  */
-import { EXTERNAL_NAME, HUB_NAME, RECOVERY_NAME, STOCK_STAGE, type RawGraph, type RawGraphNode, type TopologyData } from "./luv-ae";
+import { EXTERNAL_NAME, HUB_NAME, RECOVERY_NAME, STOCK_STAGE, type RawGraph, type RawGraphNode, type TopologyData } from "./luv-ae.ts";
 
-export type WireKind = "item" | "pipe" | "direct" | "feed" | "hold";
+export type WireKind = "item" | "pipe" | "draw" | "feed" | "hold";
 
 export const WIRE_KINDS: { key: WireKind; label: string }[] = [
-	{ key: "item", label: "主网物品" },
+	{ key: "item", label: "物品分拣" },
 	{ key: "pipe", label: "流体管道" },
-	{ key: "direct", label: "定向导管" },
-	{ key: "feed", label: "外供物品" },
+	{ key: "draw", label: "主网取料" },
+	{ key: "feed", label: "主网补库" },
 	{ key: "hold", label: "源端留存" }
 ];
 
@@ -131,12 +131,15 @@ const IN = "in:";
 const OUT = "out:";
 
 /**
- * Physical machines of a processing stage, named 「环节-机器-X号」.
- * `network.machine` reads like "工业洗矿厂 1–3 号" or "七路流体提取机".
+ * Device groups of a processing stage, named 「环节-机器-X号」.
+ * `network.machine` reads like "工业筛选机 1–2 号" or "七路流体提取机".
  */
 export function stageDevices(db: TopologyData, stage: string): string[] {
 	const info = db.stages[stage];
 	if (!info?.setup) return [];
+	// Identical parallel units share one card and one set of edges, including shared recipes.
+	const { parallel } = info.network;
+	if (parallel?.length) return [`${stage}-${info.setup.machine}-${parallel[0]}–${parallel.at(-1)}号`];
 	const text = info.network.machine;
 	const numbered = /^(.+?)\s*(\d+)(?:\s*[–-]\s*(\d+))?\s*号$/.exec(text);
 	if (numbered) {
@@ -150,13 +153,13 @@ export function stageDevices(db: TopologyData, stage: string): string[] {
 }
 
 /**
- * Stage sub-graph with a hard boundary and one card per physical machine.
+ * Stage sub-graph with a hard boundary and one card per functional group.
  *
  * - Recipes sharing a machine collapse into that machine's card, named 「环节-机器-X号」.
  *   Transfers between recipes of one machine become `loops` instead of self-loop wires.
- * - Items that leave through main-net sorting converge on one 分拣主网 card (finished products
- *   on 成品归仓); items arriving through sorting converge on 分拣主网 → ME 接口.
- * - Links that bypass sorting (fluid pipes, directed conduits) name the peer machine port and
+ * - Solids cross the stage boundary via 分拣主网. Writes use the stage ME interface, while
+ *   stock withdrawals go to the consuming machine's main-net input bus.
+ * - Fluid pipes name the peer machine port and
  *   stay one wire per material, so several routes between two cards remain distinguishable.
  */
 export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): GraphModel {
@@ -198,11 +201,19 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		return [n.id];
 	};
 	const hasInterface = byId.has("interface");
+	const { gases, parallel, readItems } = db.stages[stage].network;
+	const gasByDevice = new Map(stageDevices(db, stage).map((id, i) => [id, gases?.[i]]));
 
 	const merged = new Map<string, { src: string; dst: string; kind: WireKind; labels: string[]; details: string[] }>();
 	const loops = new Map<string, NodeLoop[]>();
 	const peers = new Map<string, { name: string; host?: string }>();
 	const add = (src: string, dst: string, kind: WireKind, label: string, detail: string, bundle: boolean) => {
+		const gas = gasByDevice.get(src) ?? gasByDevice.get(dst);
+		if (gas) {
+			label = kind === "pipe" ? `${gas}入罐` : `${gas}气冰`;
+			detail = label;
+		}
+		if (kind === "draw" && readItems && dst === OUT + HUB_NAME) label = `${readItems.length} 种库存只读`;
 		if (src === dst) {
 			const list = loops.get(src) ?? [];
 			if (!list.some(l => l.label === label && l.kind === kind)) list.push({ kind, label, detail });
@@ -229,9 +240,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		} else if (!aOut) {
 			const macro = macroOf(b);
 			if (kind === "item") {
-				const viaSort = macro !== STOCK_STAGE;
-				for (const x of localIds(a))
-					add(x, OUT + (viaSort ? HUB_NAME : macro), kind, e.label, viaSort ? `${e.detail}\n经主网分拣 → ${macro}` : e.detail, true);
+				for (const x of localIds(a)) add(x, OUT + HUB_NAME, kind, e.label, `${e.detail}\n经主网分拣 → ${macro}`, true);
 			} else {
 				const peer = peerOf(b);
 				peers.set(OUT + peer.name, peer);
@@ -252,7 +261,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		src: m.src,
 		dst: m.dst,
 		kind: m.kind,
-		label: m.labels.length > 2 ? `${m.labels[0]} 等 ${m.labels.length} 项` : m.labels.join("、"),
+		label: m.labels.length > 2 ? `${m.labels[0].split(/等| · /)[0]}等 ${m.labels.length} 组` : m.labels.join("、"),
 		detail: m.details.join("\n")
 	}));
 
@@ -291,7 +300,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 				duty.extras.push(n.extra ?? "");
 			} else {
 				node.general = true;
-				duty.tasks.unshift(`常规 · ${db.stages[stage]?.hint ?? stage}`);
+				duty.tasks.unshift(gasByDevice.get(id) ?? `常规 · ${db.stages[stage]?.hint ?? stage}`);
 				duty.extras.unshift(n.extra ?? "");
 			}
 		}
@@ -301,6 +310,10 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		if (!node) continue;
 		node.sub = duty.tasks.length <= 2 ? duty.tasks.join(" ＋ ") : `${duty.tasks[0]} 等 ${duty.tasks.length} 道工序`;
 		node.extra = duty.tasks.length === 1 ? duty.extras[0] || undefined : `${duty.tasks.length} 道工序 · 点选查看`;
+		if (node.general && parallel) {
+			node.sub = `${parallel.length} 台并行 · ${duty.tasks.length} 道工序`;
+			node.extra = duty.tasks.length > 1 ? "常规与复用 · 点选查看" : node.extra;
+		}
 		node.loops = loops.get(id);
 	}
 	const local = Array.from(localMap.values()).sort((x, y) => Number(y.id === "interface") - Number(x.id === "interface"));
@@ -314,7 +327,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 			return {
 				...base,
 				role: "hub",
-				sub: incoming ? "按矿典卡分入本环节" : "回主网 · 矿典卡自动分流",
+				sub: incoming ? "主网分拣与供料" : readItems ? "只读口 · 按需供料" : "回主网 · 互斥分流",
 				url: incoming ? "home" : `cards/${stage}`
 			};
 		if (name === EXTERNAL_NAME) return { ...base, role: "source", sub: "独立供料", url: `supply/环节/${stage}` };
@@ -324,7 +337,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 			return {
 				...base,
 				role: "port",
-				sub: incoming ? "直连来源 · 不经主网" : "直连去向 · 不经主网",
+				sub: incoming ? "流体专管 · 来源" : "流体专管 · 去向",
 				url: `unit/${peer.host}`,
 				stage: peer.host
 			};
@@ -354,7 +367,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		}
 		row += Math.ceil(group.length / cols);
 	}
-	return { nodes, edges, cols, card: { w: 192, h: 70 } };
+	return { nodes, edges, cols, card: { w: parallel ? 228 : 192, h: 70 } };
 }
 
 /* ------------------------------------------------------------------ */

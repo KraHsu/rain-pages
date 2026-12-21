@@ -1,7 +1,7 @@
 矿物分拣规则
 
 所有入口优先级保持默认 0。每个环节只写入下方整条矿典表达式，直接覆盖旧卡。
-特殊处理的 ME 入口单独用精确白名单，洗净矿由专仓定向输送。异常检查留在源端缓冲箱，不设无过滤的存储总线。禁止为满仓物品设置第二条去向。
+特殊处理的 ME 入口单独用精确白名单，另设两个只读口经主网按需取料，精确选物见文末。异常检查留在源端缓冲箱，不设无过滤的存储总线。禁止为满仓物品设置第二条去向。
 
 初段粉碎  ·  矿典正则匹配
 ^(?:ore(?!Any|.*Oilsands$|Runite$|Debris$|HeeInstabilityOrb$)|rawOre(?!Any|(?:Ammonia|CarbonDioxide|Hydrogen|Methane|Nitrogen|Oilsands|Oxygen|Runite|SulfurDioxide)$))[A-Z][A-Za-z0-9_-]*$
@@ -43,7 +43,7 @@
 ^crushedPurified(?:Galena|Sphalerite|Lepidolite)$
 
 成品归仓  ·  矿典正则匹配
-^(?!(?:dustAcidicMonazitePowder|dustCerium\(III\)Oxide|dustCeriumDioxide|dustEuropiumOxide|dustHafnia-ZirconiaBlend|dustMonaziteRareEarthFiltrate|dustMonaziteRareEarthHydroxideConcentrate|dustMonaziteSulfate|dustNeutralizedMonaziteRareEarthFiltrate|dustNeutralizedUraniumFiltrate|dustSamaricResidue|dustSaturatedMonaziteRareEarth|dustThorium-PhosphateCake|dustThorium-PhosphateConcentrate|dustUraniumFiltrate)$)(?:dust(?!Pure|Impure)[A-Z].*|dustImpureLanthanumChloride|gem[A-Z].*|nugget[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
+^(?!(?:dustAcidicMonazitePowder|dustCerium\(III\)Oxide|dustCeriumDioxide|dustEuropiumOxide|dustHafnia-ZirconiaBlend|dustMonaziteRareEarthFiltrate|dustMonaziteRareEarthHydroxideConcentrate|dustMonaziteSulfate|dustNeutralizedMonaziteRareEarthFiltrate|dustNeutralizedUraniumFiltrate|dustSamaricResidue|dustSaturatedMonaziteRareEarth|dustThorium-PhosphateCake|dustThorium-PhosphateConcentrate|dustUraniumFiltrate|dustMonazite|dustThorianite)$)(?:dust(?!Pure|Impure)[A-Z].*|dustImpureLanthanumChloride|gem[A-Z].*|nugget[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
 
 异常检查  ·  源端缓冲，不挂兜底总线
 
@@ -53,4 +53,10 @@
 星尘（HardcoreEnderExpansion:stardust:0）
 
 电解  ·  矿典正则匹配
-^(?:dustCerium\(III\)Oxide|dustEuropiumOxide)$
+^(?:dustCerium\(III\)Oxide|dustEuropiumOxide|dustMonazite|dustThorianite)$
+
+成品归仓 · 另设主网只读口，精确选物
+硫粉、氢氧化钠粉、硝石粉、盐、碳粉、铕粉、钙粉、铜粉、生硅粉、铝粉、三氧化二铕粉
+
+洗净矿专存 · 另设主网只读口，精确选物
+洗净方铅矿、洗净闪锌矿

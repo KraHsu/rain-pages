@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "LuV 矿物处理 · 互斥分拣与共用电解",
+    "title": "LuV 矿物处理 · AE 主网分拣与按需供料",
     "locale": "zh-CN",
     "quality_profile": "showcase",
     "animation": "none",
@@ -48,8 +48,8 @@
     {
       "id": "d",
       "type": "messagebus",
-      "label": "分拣主网",
-      "sublabel": "仅写存储总线",
+      "label": "AE 分拣主网",
+      "sublabel": "仅写分拣，另设只读取料口",
       "pos": [
         333,
         240
@@ -104,8 +104,8 @@
     {
       "id": "y",
       "type": "database",
-      "label": "成品归仓",
-      "sublabel": "成品过滤排除中间粉",
+      "label": "成品库存",
+      "sublabel": "碳粉、铕粉等按需取用",
       "pos": [
         333,
         467
@@ -133,7 +133,7 @@
       "id": "dissolve",
       "type": "backend",
       "label": "定比溶解",
-      "sublabel": "流体走管道，不进 AE",
+      "sublabel": "09 号电路，直接产整粉",
       "pos": [
         1008,
         467
@@ -147,7 +147,7 @@
       "id": "washstore",
       "type": "database",
       "label": "洗净矿专存",
-      "sublabel": "锂云母留在专仓",
+      "sublabel": "只读取料，锂云母留存",
       "pos": [
         30,
         50
@@ -174,8 +174,8 @@
     {
       "id": "electrolysis",
       "type": "backend",
-      "label": "电解",
-      "sublabel": "共用 · 含独居石线 5 道电解",
+      "label": "共用电解",
+      "sublabel": "主网送入独居石粉、方钍石粉",
       "pos": [
         671,
         50
@@ -228,7 +228,7 @@
       "to": "d",
       "fromSide": "top",
       "toSide": "top",
-      "label": "固体产物回主网分拣"
+      "label": "跨环节物品全部回主网"
     },
     {
       "id": "inspect",
@@ -245,9 +245,9 @@
       "id": "final",
       "from": "d",
       "to": "y",
-      "label": "成品",
+      "label": "成品入库",
       "labelAt": [
-        450,
+        485,
         400
       ]
     },
@@ -255,7 +255,7 @@
       "id": "slurry",
       "from": "gt",
       "to": "dissolve",
-      "label": "独居石泥浆",
+      "label": "泥浆专管",
       "variant": "emphasis",
       "labelAt": [
         1111,
@@ -266,7 +266,7 @@
       "id": "diluted",
       "from": "dissolve",
       "to": "sift",
-      "label": "稀释泥浆",
+      "label": "稀释泥浆专管",
       "variant": "emphasis"
     },
     {
@@ -278,11 +278,11 @@
       "label": "三种洗净矿"
     },
     {
-      "id": "ore-pipe",
+      "id": "ore-draw",
       "from": "washstore",
       "to": "special",
       "variant": "emphasis",
-      "label": "物品导管"
+      "label": "主网按需取用"
     },
     {
       "id": "solution-pipe",
@@ -297,6 +297,16 @@
       "to": "electrolysis",
       "variant": "emphasis",
       "label": "氯甲烷专管"
+    },
+    {
+      "id": "draw",
+      "from": "y",
+      "to": "d",
+      "label": "按需供料",
+      "labelAt": [
+        401,
+        400
+      ]
     }
   ]
 }

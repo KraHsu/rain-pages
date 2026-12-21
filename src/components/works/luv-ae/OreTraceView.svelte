@@ -1,6 +1,6 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { HUB_NAME, PS_REAGENT_PATH, RARE_LINES, SAMPLE_ORE_SUFFIXES, formatCount, type RawOreEntry, type RouteItem, type TopologyData, type TransportBulk } from "$lib/luv-ae";
+import { ELECTRO_STAGE, HUB_NAME, MONO_STAGE, PS_REAGENT_PATH, RARE_LINES, SAMPLE_ORE_SUFFIXES, STOCK_STAGE, endpointUrl, formatChance, formatCount, formatQty, transportRef, type RawOreEntry, type RecipeSetup, type RouteItem, type TopologyData, type TransportBulk, type TransportNode } from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -14,7 +14,8 @@ let searchQuery = $state("");
 
 let itemsMap = $derived(db.routes.items);
 let rawByItem = $derived(new Map(db.routes.raw.map(r => [r.item, r])));
-let allIds = $derived(Array.from(new Set([...db.routes.raw.map(r => r.item), ...db.routes.lookup])));
+// Keep raw ores first, then include terminal products and the stock-only recipes.
+let allIds = $derived(Array.from(new Set([...db.routes.raw.map(r => r.item), ...db.routes.lookup, ...itemsMap.keys()])));
 let searchIndex = $derived(
 	allIds
 		.map(id => {
@@ -28,7 +29,10 @@ let searchIndex = $derived(
 let searchMatches = $derived.by(() => {
 	const q = searchQuery.trim().toLowerCase();
 	if (!q) return [];
-	return searchIndex.filter(entry => entry.text.includes(q)).slice(0, 60);
+	const matches = searchIndex.filter(entry => entry.text.includes(q));
+	const exact = matches.findIndex(({ item }) => [item.name, item.tag, item.id].some(s => s?.toLowerCase() === q));
+	if (exact > 0) matches.unshift(...matches.splice(exact, 1));
+	return matches.slice(0, 60);
 });
 
 function pickFirstMatch(event: KeyboardEvent) {
@@ -49,9 +53,11 @@ interface RecipeBlock {
 	type: "recipe";
 	stage: string;
 	item: RouteItem;
+	electro?: { receiver: TransportNode; setup?: RecipeSetup };
 	reagents: { label: string; href?: string; kind: "ps" | "supply" | "tag" }[];
 	outputs: {
 		name: string;
+		traceHref?: string;
 		amount: string;
 		chance: number;
 		targetLabel: string;
@@ -73,7 +79,7 @@ interface RareActionBlock {
 	stage: string;
 }
 
-/** Washed galena and sphalerite leave the sorted flow for indium extraction through a directed conduit. */
+/** Washed galena and sphalerite are allocated together for indium extraction. */
 interface IndiumBlock {
 	type: "indium";
 }
@@ -81,6 +87,24 @@ interface IndiumBlock {
 type TraceBlock = RecipeBlock | ContinuationBlock | RareActionBlock | IndiumBlock;
 
 const INDIUM_FEED_TAGS = ["crushedPurifiedGalena", "crushedPurifiedSphalerite"];
+
+// Use registry IDs: special lines can spell the same powder differently.
+// A withdrawal is a separate demand, not a guaranteed continuation of a batch.
+let transfers = $derived([...db.transport.edges, ...db.transport.pipes, ...db.transport.feeds].filter(e => e.id === itemsMap[selectedOre]?.id));
+let receipts = $derived(transfers.filter(e => e.via !== "主网补库" && (e.target === STOCK_STAGE || (e.target === ELECTRO_STAGE && itemsMap[selectedOre]?.to === ELECTRO_STAGE))));
+let replenishments = $derived(transfers.filter(e => e.via === "主网补库"));
+let draws = $derived(transfers.filter(e => e.via.endsWith("按需取用")));
+
+// The stage's default setup is for lead-zinc solution. Match the powder to its
+// own single-input electrolysis recipe regardless of where the powder came from.
+function electroFor(item: RouteItem): RecipeBlock["electro"] {
+	if (item.to !== ELECTRO_STAGE) return;
+	for (const step of db.mono.steps) {
+		if (step.inputs.length !== 1 || step.inputs[0].id !== item.id) continue;
+		const receiver = db.transport.nodes[transportRef(MONO_STAGE, step.line)];
+		if (receiver?.host === ELECTRO_STAGE) return { receiver, setup: step.setup };
+	}
+}
 
 let trace = $derived.by(() => {
 	const current = itemsMap[selectedOre];
@@ -170,17 +194,19 @@ let trace = $derived.by(() => {
 					isFluid
 				};
 			}
+			const electro = electroFor(outItem);
 			return {
 				name: outItem.name,
+				traceHref: outItem.to === STOCK_STAGE || outItem.to === "洗净矿专存" || electro ? `#ore/${outItem.id}` : undefined,
 				amount,
 				chance: o.chance,
-				targetLabel: outItem.to,
-				targetHref: db.stages[outItem.to] ? `#unit/${outItem.to}` : outItem.to === HUB_NAME ? "#home" : undefined,
+				targetLabel: electro ? `${outItem.to} · ${electro.receiver.task}` : outItem.to,
+				targetHref: electro ? `#${electro.receiver.url}` : db.stages[outItem.to] ? `#unit/${outItem.to}` : outItem.to === HUB_NAME ? "#home" : undefined,
 				isFluid
 			};
 		});
 
-		blocks.push({ type: "recipe", stage, item, reagents, outputs });
+		blocks.push({ type: "recipe", stage, item, electro: electroFor(item), reagents, outputs });
 
 		if (RARE_LINES[stage]) {
 			finishRare(stage, chain);
@@ -192,10 +218,15 @@ let trace = $derived.by(() => {
 	walk(selectedOre);
 
 	const mainPath = (rawEntry ? rawEntry.path : (paths.sort((a, b) => b.length - a.length)[0] ?? [])).filter(x => x !== HUB_NAME);
-	const desc = rareStage ? RARE_LINES[rareStage].desc.主线 : rawEntry?.tag === "rawOreRedstone" ? "洗净红石跳过热力离心。粉碎和副粉离心均可获得稀土。" : mainPath.at(-1) === "洗净矿专存" ? "保留洗净矿形态，单独存放。" : "同一环节的副产物可各自流向不同出口。";
+	let desc = "同一环节的副产物可各自流向不同出口。";
+	if (current.to === STOCK_STAGE) desc = draws.length ? "成品先归仓。接收工序按配方从库存取用，余量保留在仓内。" : "成品经 AE 主网送入成品库存。";
+	else if (current.to === ELECTRO_STAGE) desc = "普通矿处和独居石线的同种矿粉经 AE 主网送到同一台电解机。";
+	else if (rareStage) desc = RARE_LINES[rareStage].desc.主线;
+	else if (rawEntry?.tag === "rawOreRedstone") desc = "洗净红石跳过热力离心。粉碎和副粉离心均可获得稀土。";
+	else if (mainPath.at(-1) === "洗净矿专存") desc = "保留洗净矿形态，单独存放。";
 
-	// A terminal material lists where it comes from and which store takes it.
-	const origins = !current.outputs.length && !current.continuation ? db.transport.bulk.filter(e => e.items.includes(selectedOre)) : [];
+	// Preserve ordinary sources alongside the special-line sources of the same powder.
+	const origins = current.to === ELECTRO_STAGE || (!current.outputs.length && !current.continuation) ? db.transport.bulk.filter(e => e.items.includes(selectedOre)) : [];
 
 	return {
 		current,
@@ -296,27 +327,81 @@ $effect(() => {
 				{trace.desc}
 			</div>
 
-			{#if trace.blocks.length === 0}
+			{#if !trace.blocks.length && trace.current.to !== STOCK_STAGE}
 				<p class="text-sm text-secondary">{trace.current.to === "异常检查" ? "该物料没有加工入口，留在投料缓冲箱。" : trace.current.to === "流体储罐" ? "进入独立流体储罐。" : "该物料直接送往对应库存。"}</p>
-				{#if trace.origins.length > 0}
-					<div class="flex flex-col gap-2">
-						<h3 class="text-sm font-bold">来源及接收端</h3>
-						{#each trace.origins as origin}
-							<div class="flex flex-wrap items-center gap-2 p-3 border border-shadow bg-block/40 text-xs font-mono">
-								<a href={`#unit/${origin.source}`} class="btn-tag text-xs">{origin.source}</a>
-								<span class="text-info">→</span>
-								<span class="px-2 py-0.5 border border-shadow bg-background">{origin.via}</span>
-								<span class="text-info">→</span>
-								{#if db.stages[origin.target]}
-									<a href={`#unit/${origin.target}`} class="btn-tag text-xs">{origin.target}</a>
-								{:else}
-									<span class="px-2 py-0.5 border border-shadow bg-background">{origin.target}</span>
-								{/if}
-							</div>
-						{/each}
-					</div>
-				{/if}
-			{:else}
+			{/if}
+			{#if trace.origins.length || receipts.length}
+				<div class="flex flex-col gap-2">
+					<h3 class="text-sm font-bold">来源及接收端</h3>
+					{#each trace.origins as origin}
+						{@const held = origin.target === "异常检查"}
+						<div class="flex flex-wrap items-center gap-2 p-3 border border-shadow bg-block/40 text-xs font-mono">
+							<a href={`#${endpointUrl(db, origin.source)}`} class="btn-tag text-xs">{held ? "统一投料" : origin.source}</a>
+							<span class="text-info">→</span>
+							<span class="px-2 py-0.5 border border-shadow bg-background">{held ? "不入网" : origin.via}</span>
+							<span class="text-info">→</span>
+							{#if db.stages[origin.target]}
+								<a href={`#unit/${origin.target}`} class="btn-tag text-xs">{origin.target}</a>
+							{:else}
+								<span class="px-2 py-0.5 border border-shadow bg-background">{origin.target}</span>
+							{/if}
+						</div>
+					{/each}
+					{#each receipts as receipt}
+						{@const sender = db.transport.nodes[receipt.src]}
+						<div class="flex flex-wrap items-center gap-2 p-3 border border-shadow bg-block/40 text-xs font-mono">
+							<a href={`#${endpointUrl(db, receipt.src)}`} class="btn-tag text-xs">{receipt.source}{sender ? ` · ${sender.task}` : ""}</a>
+							<span>每批产 {formatQty(receipt.fluid, receipt.qty)}{formatChance(receipt.chance)}</span>
+							<span class="text-info">→</span>
+							<a href={`#${endpointUrl(db, receipt.dst)}`} class="btn-tag text-xs">{receipt.recover ? "余量归仓" : (db.transport.nodes[receipt.dst]?.task ?? receipt.target)}</a>
+							{#if receipt.note}
+								<p class="w-full text-secondary">{receipt.note}</p>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			{/if}
+			{#if replenishments.length}
+				<div class="flex flex-col gap-2">
+					<h3 class="text-sm font-bold">主网补库</h3>
+					{#each replenishments as feed}
+						{@const consumer = feed.consumerRef ? db.transport.nodes[feed.consumerRef] : undefined}
+						<div class="flex flex-wrap items-center gap-2 p-3 border border-shadow bg-block/40 text-xs font-mono">
+							<a href={`#supply/${feed.name}`} class="btn-tag text-xs">{feed.source} · {feed.mode}</a>
+							<span class="text-info">→</span>
+							<a href="#home" class="btn-tag text-xs">{HUB_NAME}</a>
+							<span class="text-info">→</span>
+							<a href={`#unit/${STOCK_STAGE}`} class="btn-tag text-xs">{STOCK_STAGE}</a>
+							{#if consumer}
+								<span>供 <a href={`#${consumer.url}`} class="link text-link">{consumer.host} · {consumer.task}</a></span>
+							{/if}
+							{#if feed.note}
+								<p class="w-full text-secondary">{feed.note}</p>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			{/if}
+			{#if draws.length}
+				<div class="flex flex-col gap-2">
+					<h3 class="text-sm font-bold">{draws[0].via}</h3>
+					{#each draws as draw}
+						{@const receiver = db.transport.nodes[draw.dst]}
+						<div class="flex flex-wrap items-center gap-2 p-3 border border-shadow bg-block/40 text-xs font-mono">
+							<a href={`#unit/${draw.source}`} class="btn-tag text-xs">{draw.source}</a>
+							<span class="text-info">→</span>
+							<a href="#home" class="btn-tag text-xs">{HUB_NAME}</a>
+							<span class="text-info">→</span>
+							<a href={`#${endpointUrl(db, draw.dst)}`} class="btn-tag text-xs">{draw.target}{receiver ? ` · ${receiver.task}` : ""}</a>
+							<span>每批取 {formatQty(draw.fluid, draw.demand ?? draw.qty)}</span>
+							{#if draw.note}
+								<p class="w-full text-secondary">{draw.note}</p>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			{/if}
+			{#if trace.blocks.length}
 				<div class="trace-chain flex flex-col gap-3">
 					{#each trace.blocks as block}
 						{#if block.type === "continuation"}
@@ -333,7 +418,7 @@ $effect(() => {
 								<div class="flex flex-wrap items-center gap-2 font-mono">
 									<a href="#unit/洗净矿专存" class="btn-tag text-xs">洗净矿专存</a>
 									<span class="text-info">→</span>
-									<span class="px-2 py-0.5 border border-shadow bg-background">定向物品导管</span>
+									<a href="#home" class="btn-tag text-xs">{HUB_NAME}</a>
 									<span class="text-info">→</span>
 									<a href="#unit/特殊处理" class="btn-tag text-xs">特殊处理</a>
 									<span class="text-info">→</span>
@@ -356,7 +441,11 @@ $effect(() => {
 										{/if}
 										<strong>{block.item.name} ×{formatCount(block.item.batch)}</strong>
 									</div>
-									<SetupBadge setup={db.stages[block.stage]?.setup} />
+									{#if block.electro}
+										{@const node = block.electro.receiver}
+										<a href={`#${node.url}`} class="link text-link text-xs font-mono self-start">{node.machine} {node.deviceNo} 号 · {node.task} ↗</a>
+									{/if}
+									<SetupBadge setup={block.electro?.setup ?? db.stages[block.stage]?.setup} />
 								</header>
 
 								<div class="divide-y divide-shadow/60 text-xs sm:text-sm">
@@ -373,7 +462,11 @@ $effect(() => {
 
 									{#each block.outputs as o}
 										<div class="px-3.5 py-2 flex flex-wrap items-center gap-2">
-											<strong class="font-semibold">{o.name} {o.amount}</strong>
+											{#if o.traceHref}
+												<a href={o.traceHref} class="font-semibold link" title="追踪这项物料">{o.name} {o.amount}</a>
+											{:else}
+												<strong class="font-semibold">{o.name} {o.amount}</strong>
+											{/if}
 											{#if o.chance < 10000}
 												<span class="px-1.5 py-0.5 text-[0.7rem] font-mono border border-warning/50 text-warning"> {o.chance / 100}% </span>
 											{/if}
