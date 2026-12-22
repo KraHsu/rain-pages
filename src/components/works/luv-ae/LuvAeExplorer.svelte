@@ -71,6 +71,11 @@ async function copyRule(stageName: string) {
 
 function applyHash(data: TopologyData, rawHash: string) {
 	const parsed = parseHash(rawHash);
+	// Resolve bookmarked reagent names from before the client translation update.
+	if (parsed.view === "supply" && parsed.param1 && !parsed.param2) {
+		const material = data.supply.materials.find(m => m.id.startsWith("fluid:") && data.routes.aliases?.[m.id]?.includes(parsed.param1));
+		if (material) parsed.param1 = material.name;
+	}
 	const prev = route;
 	route = parsed;
 	clearTimeout(hoverTimer);
@@ -374,7 +379,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 					</div>
 
 					<div class="p-4 sm:p-5 flex flex-col gap-3">
-						<p class="p-3 border-l-2 border-accent bg-block/50 text-xs text-secondary leading-relaxed">仅写口保持优先级 0。更新电解、成品归仓两张矿典卡，独居石粉和方钍石粉统一去电解。成品归仓、洗净矿专存另设只读口，按下方清单选实物。</p>
+						<p class="p-3 border-l-2 border-accent bg-block/50 text-xs text-secondary leading-relaxed">本次更换四张仅写卡，优先级保持 0。锑、钍从<a class="link" href="#cards/蒸馏水洗">蒸馏水洗</a>改送<a class="link" href="#cards/过硫酸钠浸洗">过硫酸钠浸洗</a>。洗净的沥青铀、晶质铀、深渊铁从<a class="link" href="#cards/热力离心">热力离心</a>改送<a class="link" href="#cards/末段粉碎">末段粉碎</a>。洁净粉沿用副粉离心卡，粗铀-238 保持原流程。</p>
 						<nav aria-label="矿典卡索引" class="flex flex-wrap gap-1.5 pb-3 border-b border-dashed border-shadow">
 							{#each cardOrder as stageName (stageName)}
 								<a href={`#cards/${stageName}`} class="btn-tag text-xs font-mono" class:btn-tag-active={route.param1 === stageName}>{stageName}</a>

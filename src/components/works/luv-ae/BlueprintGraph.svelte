@@ -25,7 +25,8 @@ let { model, label, pickedNode = "", pickedEdge = -1, onpick, onhover, hint = ""
 let layout = $derived(layoutGraph(model));
 let kinds = $derived(WIRE_KINDS.filter(k => layout.edges.some(e => e.kind === k.key)));
 
-let hidden = $state<WireKind[]>([]);
+let filter = $state.raw<{ model: GraphModel; hidden: WireKind[] }>();
+let hidden = $derived(filter?.model === model ? filter.hidden : []);
 let hoverNode = $state("");
 let hoverEdge = $state(-1);
 /**
@@ -63,8 +64,15 @@ let litNodes = $derived(new Set(litEdges.flatMap(e => [e.src, e.dst]).concat(foc
 let labelled = $derived(focusEdge >= 0 ? litEdges.filter(e => e.label) : []);
 
 function toggleKind(kind: WireKind) {
-	hidden = hidden.includes(kind) ? hidden.filter(k => k !== kind) : [...hidden, kind];
+	if (model.edges[pickedEdge]?.kind === kind) onpick(null);
+	filter = { model, hidden: hidden.includes(kind) ? hidden.filter(k => k !== kind) : [...hidden, kind] };
 }
+
+// An inspector selection can come from the list of connections even if its kind was hidden.
+$effect(() => {
+	const kind = model.edges[pickedEdge]?.kind;
+	if (kind && hidden.includes(kind)) filter = { model, hidden: hidden.filter(k => k !== kind) };
+});
 
 function pickNode(node: GraphNode) {
 	if (node.id === pickedNode && node.url) window.location.hash = node.url;
@@ -124,6 +132,9 @@ function endDrag() {
 				<svg class="bp-wires" width={layout.w} height={layout.h} viewBox={`0 0 ${layout.w} ${layout.h}`}>
 					<title>{label}连线</title>
 					{#each visibleEdges as e (e.index)}
+						{#if e.kind === "pipe"}
+							<path class="bp-crossing" d={e.d} />
+						{/if}
 						<g class="bp-wire" data-kind={e.kind}>
 							<path d={e.d} />
 							{#each e.heads as head}
@@ -132,6 +143,9 @@ function endDrag() {
 						</g>
 					{/each}
 					{#each litEdges as e (e.index)}
+						{#if e.kind === "pipe"}
+							<path class="bp-crossing" d={e.d} />
+						{/if}
 						<g class="bp-wire bp-lit" data-kind={e.kind}>
 							<path d={e.d} />
 							{#each e.heads as head}
@@ -141,7 +155,9 @@ function endDrag() {
 					{/each}
 					{#each visibleEdges as e (e.index)}
 						<path class="bp-hit" d={e.d} onpointerenter={() => (hoverEdge = e.index)} onpointerleave={() => (hoverEdge = -1)} onpointerup={() => pickEdge(e)}>
-							{#if e.label}<title>{e.label}</title>{/if}
+							{#if e.label}
+								<title>{e.label}</title>
+							{/if}
 						</path>
 					{/each}
 				</svg>
@@ -176,7 +192,7 @@ function endDrag() {
 				{/each}
 
 				{#each labelled as e (e.index)}
-					<span class="bp-label" data-kind={e.kind} style:left={`${e.lx}px`} style:top={`${e.ly}px`}>{e.label}</span>
+					<span class="bp-label" data-kind={e.kind} style:left={`${e.lx}px`} style:top={`${e.ly}px`} style:--label-x={e.lx < 120 ? "0%" : layout.w - e.lx < 120 ? "-100%" : "-50%"}>{e.label}</span>
 				{/each}
 			</figure>
 		</div>

@@ -53,6 +53,15 @@ let dutyKey = $derived.by(() => {
 });
 let record = $derived(tr.nodes[dutyKey]);
 let step = $derived(steps.get(dutyKey));
+// The drawing shows a machine's permanent pipes. Each recipe consumes only its own inlet set.
+let fluidDuties = $derived.by(() => duties.flatMap(({ key, label }) => {
+	const recipe = steps.get(key);
+	if (!recipe) return [];
+	const flows = (materials: RareEarthIO[]) => materials.filter(m => m.fluid).map(m => `${m.name} ${formatQty(true, m.qty)}`).join("、");
+	const inlet = flows(recipe.inputs);
+	const outlet = flows(recipe.outputs);
+	return inlet || outlet ? [{ key, label, inlet, outlet }] : [];
+}));
 let busInputs = $derived(record ? allEdges.filter(e => e.bus === 2718 && tr.nodes[e.dst]?.device === record.device) : []);
 let subnet = $derived(db.stages[model.nodes.find(n => n.id === "subnet")?.stage ?? ""]?.network.itemSubnet);
 let localInput = $derived(model.edges.find(e => e.kind === "subnet" && e.dst === node?.id));
@@ -73,12 +82,10 @@ function sendersOf(ref: string, m: RareEarthIO): { text: string; href: string; v
 			const url = endpointUrl(db, e.src);
 			return { text: peerLabel(e.src, e.target), href: url ? `#${url}` : "", via: subnetPath(db, e) ?? e.via };
 		});
-	if (!list.length) {
-		for (const e of tr.bulk) {
-			if (e.target !== tr.nodes[ref]?.host || !e.items.some(i => db.routes.items[i].id === m.id)) continue;
-			const url = endpointUrl(db, e.source);
-			list.push({ text: e.source, href: url ? `#${url}` : "", via: subnetPath(db, e) ?? e.via });
-		}
+	for (const e of tr.bulk) {
+		if (e.target !== tr.nodes[ref]?.host || !e.items.some(i => db.routes.items[i].id === m.id)) continue;
+		const url = endpointUrl(db, e.source);
+		list.push({ text: e.source, href: url ? `#${url}` : "", via: subnetPath(db, e) ?? e.via });
 	}
 	return list;
 }
@@ -156,6 +163,22 @@ function outputsOf(ref: string): TransportEdge[][] {
 				</div>
 			</div>
 		{/if}
+		{#if fluidDuties.length > 1}
+			<div class="p-2.5 border border-shadow bg-background/70 text-xs leading-relaxed flex flex-col gap-2" data-kind="pipe">
+				<h4 class="font-bold">整机接管 · 按工序分批</h4>
+				<p class="text-secondary">同种进料可共用输入仓，不同流体分仓。点选工序查看这一批的完整配方。</p>
+				{#each fluidDuties as d (d.key)}
+					<button type="button" class="text-left border-l-2 pl-2 hover:text-accent" style:border-color={d.key === dutyKey ? "var(--wire)" : "transparent"} aria-pressed={d.key === dutyKey} onclick={() => (chosen = { node: node.id, key: d.key })}>
+						<strong class="block" class:text-accent={d.key === dutyKey}>{d.label}</strong>
+						{#if d.inlet}<span class="block">进　{d.inlet}</span>{/if}
+						{#if d.outlet}<span class="block">出　{d.outlet}</span>{/if}
+					</button>
+				{/each}
+				{#if duties.some(d => d.key === "mono:39885")}
+					<p>水、浓缩氮化独居石稀土溶液、丙酮各接一个输入仓。两个出液仓分别锁定产物。丙酮只供饱和工序，关闭物品输入分离，电路留空。</p>
+				{/if}
+			</div>
+		{/if}
 		{#if hostStage && db.stages[hostStage]}
 			{@const info = db.stages[hostStage]}
 			<p class="text-xs font-mono text-accent">常规工序 · {info.hint}</p>
@@ -186,7 +209,7 @@ function outputsOf(ref: string): TransportEdge[][] {
 				<p class="text-xs text-warning leading-relaxed">固体只用一个 ME 输出总线回主网。无需输出过滤，流体分仓接管。</p>
 			{/if}
 
-			<h4 class="text-xs font-mono font-bold text-secondary">每批入料</h4>
+			<h4 class="text-xs font-mono font-bold text-secondary">{duties.length > 1 ? step.task + " · " : ""}每批入料</h4>
 			<ul class="flex flex-col gap-1.5 text-xs">
 				{#each step.inputs as m}
 					{@const senders = sendersOf(dutyKey, m)}
@@ -285,7 +308,7 @@ function outputsOf(ref: string): TransportEdge[][] {
 		{/if}
 
 		{#if related.length}
-			<h4 class="text-xs font-mono font-bold text-secondary">图中连线 · {related.length}</h4>
+			<h4 class="text-xs font-mono font-bold text-secondary">{duties.length > 1 ? "整机连线" : "图中连线"} · {related.length}</h4>
 			<div class="flex flex-col gap-1">
 				{#each related as { e, index }}
 					<button type="button" class="bp-key justify-start text-xs text-left" data-kind={e.kind} onclick={() => onpick({ edge: e, index })}>

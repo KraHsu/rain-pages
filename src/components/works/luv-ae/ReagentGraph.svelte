@@ -32,8 +32,8 @@ function formatQty(m: RareEarthIO): string {
 }
 
 const originHref = `#supply/环节/${PS_STAGE}`;
-const stepMobileFlowLabels = ["", "氧气", "硫酸", "硫酸氢钠粉"];
-const stepMobileNotes = ["副产氢气 → 氢气回收", "", "↩ 每批 9,000 L 水送回合成硫酸", "副产氢气 → 氢气回收"];
+const stepMobileFlowLabels = ["", "氧", "硫酸", "硫酸氢钠粉"];
+const stepMobileNotes = ["副产氢 → 氢回收", "", "↩ 每批 9,000 L 水送回合成硫酸", "副产氢 → 氢回收"];
 const svgX = [14, 256, 498, 740];
 </script>
 
@@ -46,7 +46,7 @@ const svgX = [14, 256, 498, 740];
 	</div>
 
 	<!-- Desktop SVG Flow Graph -->
-	<svg class="rx-svg w-full max-w-[1040px] mx-auto hidden @3xl:block" viewBox="0 0 936 350" role="img" aria-label="外网供料至制氧、制酸和中和，工艺水回流，药剂进入浸洗，两路氢气单独回收">
+	<svg class="rx-svg w-full max-w-[1040px] mx-auto hidden @3xl:block" viewBox="0 0 936 350" role="img" aria-label="外网供料至制氧、制酸和中和，工艺水回流，药剂进入浸洗，两路氢单独回收">
 		<defs>
 			<marker id="rxMain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
 				<path d="M0 0L10 5L0 10Z" fill="var(--luv-ink-accent)" />
@@ -71,15 +71,15 @@ const svgX = [14, 256, 498, 740];
 		<!-- Local oxygen feed -->
 		<g class:svg-idle={oxygenShare === 100}>
 			<path class="svg-feed" d="M89 48V72" marker-end="url(#rxFeed)" />
-			<a href="#supply/普通水" class="svg-feed-link"><text x="89" y="97">普通水 · 制氧</text></a>
+			<a href="#supply/水" class="svg-feed-link"><text x="89" y="97">水 · 制氧</text></a>
 			<path class="svg-feed" d="M89 108V150" marker-end="url(#rxFeed)" />
 		</g>
 
 		<!-- Acid feed -->
 		<path class="svg-feed" d="M331 48V61" marker-end="url(#rxFeed)" />
 		<a href="#supply/硫粉" class="svg-feed-link"><text x="331" y="80">主网取硫粉</text></a>
-		<a href="#supply/普通水" class="svg-feed-link"><text x="331" y="101">普通水 · 首充</text></a>
-		<a href="#supply/氧气" class="svg-feed-link"><text x="331" y="122">氧气 · 补充</text></a>
+		<a href="#supply/水" class="svg-feed-link"><text x="331" y="101">水 · 首充</text></a>
+		<a href="#supply/氧" class="svg-feed-link"><text x="331" y="122">氧 · 补充</text></a>
 		<path class="svg-feed" d="M331 128V150" marker-end="url(#rxFeed)" />
 
 		<!-- Neutralize feed -->
@@ -99,7 +99,7 @@ const svgX = [14, 256, 498, 740];
 				</a>
 				{#if idx === 0}
 					<path class="svg-main" d="M164 187H255" marker-end="url(#rxMain)" />
-					<text x="210" y="175" class="svg-token">氧气</text>
+					<text x="210" y="175" class="svg-token">氧</text>
 				{:else if idx === 1}
 					<path class="svg-main" d="M406 187H497" marker-end="url(#rxMain)" />
 					<text x="452" y="175" class="svg-token">硫酸</text>
@@ -126,13 +126,13 @@ const svgX = [14, 256, 498, 740];
 		<!-- Hydrogen recovery -->
 		<g class:svg-idle={oxygenShare === 100}>
 			<path class="svg-gas" d="M89 223V319H358" marker-end="url(#rxGas)" />
-			<text x="218" y="306" class="svg-hydrogen">氢气 {formatCount(balance.gasA)} L</text>
+			<text x="218" y="306" class="svg-hydrogen">氢 {formatCount(balance.gasA)} L</text>
 		</g>
 		<path class="svg-gas" d="M815 223V319H546" marker-end="url(#rxGas)" />
-		<text x="675" y="306" class="svg-hydrogen">氢气 2,000 L</text>
-		<a href="#supply/氢气">
+		<text x="675" y="306" class="svg-hydrogen">氢 2,000 L</text>
+		<a href="#supply/氢">
 			<rect x="360" y="296" width="184" height="46" rx="6" class="svg-gas-box" />
-			<text x="452" y="325" class="svg-hydrogen">合并回收氢气</text>
+			<text x="452" y="325" class="svg-hydrogen">合并回收氢</text>
 		</a>
 	</svg>
 
@@ -192,11 +192,11 @@ const svgX = [14, 256, 498, 740];
 				<strong class="font-mono text-base text-accent tabular-nums">{formatCount(balance.water)} L</strong>
 			</div>
 			<div class="p-2.5 border border-shadow bg-background">
-				<span class="block text-xs text-secondary">外供氧气</span>
+				<span class="block text-xs text-secondary">外供氧</span>
 				<strong class="font-mono text-base text-accent tabular-nums">{formatCount(balance.oxygen)} L</strong>
 			</div>
 			<div class="p-2.5 border border-shadow bg-background col-span-2 @2xl:col-span-1">
-				<span class="block text-xs text-secondary">回收氢气</span>
+				<span class="block text-xs text-secondary">回收氢</span>
 				<strong class="font-mono text-base text-accent tabular-nums">{formatCount(balance.gas)} L</strong>
 			</div>
 		</div>

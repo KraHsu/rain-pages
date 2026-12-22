@@ -9,10 +9,10 @@
 ^(?:ore(?!Any|.*Oilsands$|Runite$|Debris$|HeeInstabilityOrb$)|rawOre(?!Any|(?:Ammonia|CarbonDioxide|Hydrogen|Methane|Nitrogen|Oilsands|Oxygen|Runite|SulfurDioxide)$))[A-Z][A-Za-z0-9_-]*$
 
 蒸馏水洗  ·  矿典正则匹配
-^crushed(?!Any|Purified|Centrifuged|(?:Bastnasite|FluoriteF|Monazite|PineMaterial|Quartzite|Runite|Stibnite)$)[A-Z][A-Za-z0-9_-]*$
+^crushed(?!Any|Purified|Centrifuged|(?:Antimony|Bastnasite|FluoriteF|Monazite|PineMaterial|Quartzite|Runite|Stibnite|Thorium)$)[A-Z][A-Za-z0-9_-]*$
 
 过硫酸钠浸洗  ·  矿典正则匹配
-^crushed(?:Quartzite|Stibnite)$|^(?:dustMonaziteRareEarthFiltrate)$
+^crushed(?:Antimony|Quartzite|Stibnite|Thorium)$|^(?:dustMonaziteRareEarthFiltrate)$
 
 氟石氢洗  ·  矿典正则匹配
 ^crushed(?:FluoriteF)$|^(?:dustUraniumFiltrate)$
@@ -30,13 +30,13 @@
 ^rawOre(?:Ammonia|CarbonDioxide|Hydrogen|Methane|Nitrogen|Oxygen|SulfurDioxide)$
 
 热力离心  ·  矿典正则匹配
-^crushedPurified(?!Any|(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|Galena|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|Lepidolite|NetherStar|Olenite|Olivine|Opal|Orundum|Prasiolite|Quartzite|RedZircon|Redstone|Ruby|Runite|Sapphire|Sodalite|Sphalerite|Tanzanite|Tiberium|Topaz|Vanadio-Oxy-Dravite|Vinteum)$)[A-Z][A-Za-z0-9_-]*$|^(?:dustThorium-PhosphateConcentrate)$
+^crushedPurified(?!Any|(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|DeepIron|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|Galena|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|Lepidolite|NetherStar|Olenite|Olivine|Opal|Orundum|Pitchblende|Prasiolite|Quartzite|RedZircon|Redstone|Ruby|Runite|Sapphire|Sodalite|Sphalerite|Tanzanite|Tiberium|Topaz|Uraninite|Vanadio-Oxy-Dravite|Vinteum)$)[A-Z][A-Za-z0-9_-]*$|^(?:dustThorium-PhosphateConcentrate)$
 
 筛矿  ·  矿典正则匹配
 ^crushedPurified(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|NetherStar|Olenite|Olivine|Opal|Orundum|Prasiolite|Quartzite|RedZircon|Ruby|Sapphire|Sodalite|Tanzanite|Tiberium|Topaz|Vanadio-Oxy-Dravite|Vinteum)$|^(?:dustAcidicMonazitePowder|dustNeutralizedMonaziteRareEarthFiltrate|dustSamaricResidue|dustNeutralizedUraniumFiltrate)$
 
 末段粉碎  ·  矿典正则匹配
-^crushedCentrifuged(?!Any|(?:Runite)$)[A-Z][A-Za-z0-9_-]*$|^crushedPurifiedRedstone$
+^crushedCentrifuged(?!Any|(?:Runite)$)[A-Z][A-Za-z0-9_-]*$|^crushedPurified(?:DeepIron|Pitchblende|Redstone|Uraninite)$
 
 副粉离心  ·  矿典正则匹配
 ^dustPure(?!Any|(?:Runite)$)[A-Z][A-Za-z0-9_-]*$|^dustImpure(?!Any|(?:LanthanumChloride|Runite)$)[A-Z][A-Za-z0-9_-]*$|^(?:dustSaturatedMonaziteRareEarth|dustHafnia-ZirconiaBlend)$

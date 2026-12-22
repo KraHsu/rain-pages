@@ -53,6 +53,7 @@ export interface RawOreEntry {
 	item: number;
 	path: string[];
 	paths: string[][];
+	note?: string;
 }
 
 export interface RouteItemInput {
@@ -74,6 +75,7 @@ export interface RouteItem {
 	id: string;
 	to: string;
 	batch: number;
+	note?: string;
 	continuation?: string;
 	inputs: RouteItemInput[];
 	outputs: RouteItemOutput[];
@@ -346,9 +348,9 @@ export const RARE_LINES: Record<string, RareLineMeta> = {
 		raw: "rawOreMonazite",
 		end: "钐粉、钆粉",
 		desc: {
-			主线: "溶解罐使用 09 号电路。每批用 9,000 L 原泥浆、90,000 L 普通水和 9 份硝石粉，直接产出整粉和 99,000 L 稀释泥浆。",
+			主线: "溶解罐使用 09 号电路。每批用 9,000 L 独居石稀土浊溶液、90,000 L 水和 9 份硝石粉，直接产出整粉和 99,000 L 稀释独居石稀土泥浆。",
 			副产回收: "主线的副产分别回收。铕精炼可选，未启用时保留氧化铕（III）粉。",
-			药剂与回用: "氯化铵在铈回收支路内循环。硝酸铵溶液单独补给，氯气优先用回收产物。"
+			药剂与回用: "氯化铵在铈回收支路内循环。硝酸铵溶液单独补给，氯优先用回收产物。"
 		},
 		elements: [
 			["钐沉淀粉", "钐、钆", "主线/提取钐和钆"],
@@ -360,9 +362,9 @@ export const RARE_LINES: Record<string, RareLineMeta> = {
 		raw: "rawOreBastnasite",
 		end: "钕粉、镧粉、钬粉、铽粉、钐粉、钆粉、铈粉",
 		desc: {
-			主线: "氟碳镧铈矿稀土泥浆先裂解、调理，再溶解。每 1,000 L 调理泥浆配 10,000 L 普通水和 1 份硝石粉。",
+			主线: "氟碳镧铈稀土浊溶液先裂化、调制，再溶解。每 1,000 L 调制氟碳镧铈泥浆配 10,000 L 水和 1 份硝石粉。",
 			元素分离: "钕稀土精粉分出钕和镧。钐稀土精粉先取钬，再分出铽、钐和钆。铈从主线分出的二氧化铈粉单独回收。",
-			药剂与回用: "每批悬液补 550 L 丙酮。钙首批投 4 份，随后全量回用。氟气与盐酸优先回用，不足外补。"
+			药剂与回用: "每批悬液补 550 L 丙酮。钙首批投 4 份，随后全量回用。氟与氢氯酸优先回用，不足外补。"
 		},
 		elements: [
 			["钕稀土精粉", "钕、镧", "元素分离/钕镧分流"],
@@ -378,6 +380,7 @@ export const DOWNLOAD_FILES: { file: string; label: string; ext: string; openNew
 	{ file: "/works/luv-ae/retrofit.md", label: "AE 主网改造清单", ext: "MD" },
 	{ file: "/works/luv-ae/filters.txt", label: "矿典规则", ext: "TXT" },
 	{ file: "/works/luv-ae/item-names.csv", label: "支线物品名对照（简体中文）", ext: "CSV" },
+	{ file: "/works/luv-ae/fluid-pipes.csv", label: "流体接线与单批用量", ext: "CSV" },
 	{ file: "/works/luv-ae/transport.csv", label: "物品与流体连线", ext: "CSV" },
 	{ file: "/works/luv-ae/routes.csv", label: "粗矿路线", ext: "CSV" },
 	{ file: "/works/luv-ae/process-settings.csv", label: "工序、机器与编程电路", ext: "CSV" },

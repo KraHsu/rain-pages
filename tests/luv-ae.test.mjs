@@ -275,11 +275,11 @@ test("四种粉只匹配电解，普通线和独居石线的同种粉使用同�
 	assert.ok(routes.raw.find(o => o.tag === "rawOreThorianite").path.includes("电解"));
 });
 
-test("流体专管和常规回收流体数量不变", () => {
+test("流体专管包含常规回收和独立氦-3 输出", () => {
 	const pipes = all.filter(e => e.fluid);
 	assert.equal(pipes.length, 116);
 	for (const e of pipes) assert.equal(e.via, "独立管道", e.id);
-	assert.equal(tr.bulk.filter(e => e.via === "独立管道").flatMap(e => e.items).length, 8);
+	assert.equal(tr.bulk.filter(e => e.via === "独立管道").flatMap(e => e.items).length, 9);
 	assert.ok(pipes.some(e => e.id === "fluid:chloromethane" && e.source === "副粉离心" && e.target === "电解"));
 	assert.ok(pipes.some(e => e.id === "fluid:leadzincsolution" && e.source === "特殊处理" && e.target === "电解"));
 });
@@ -413,7 +413,7 @@ test("独居石子网汇集 5 种来料和 6 种中间品，按设备分流并�
 		nodes.filter(n => n.id === "subnet").map(n => n.role),
 		["hub"]
 	);
-	assert.deepEqual([tr.edges.length, tr.pipes.length, tr.feeds.length, tr.bulk.length], [181, 1, 50, 33]);
+	assert.deepEqual([tr.edges.length, tr.pipes.length, tr.feeds.length, tr.bulk.length], [181, 1, 50, 34]);
 	const { incoming, internal, outgoing } = monaziteTransfers();
 	assert.deepEqual([incoming.length, internal.length, outgoing.length], [5, 6, 10]);
 	const items = edges.filter(e => e.kind === "item");
@@ -454,9 +454,9 @@ test("氯化铈粉经独居石子网回送同机，独立流体回路及主网�
 	assert.match(produced.detail, /氯化铈粉[^\n]*×4/);
 	assert.match(consumed.detail, /氯化铈粉[^\n]*×8/);
 	const loops = graph.nodes.flatMap(n => n.loops ?? []);
-	assert.deepEqual(loops.map(e => e.label).sort(), ["氨", "氯化铵溶液", "盐酸", "硝酸铵溶液"].sort());
+	assert.deepEqual(loops.map(e => e.label).sort(), ["氨", "氯化铵", "氢氯酸", "硝酸铵溶液"].sort());
 	assert.ok(loops.every(e => e.kind === "pipe"));
-	assert.equal(graph.edges.filter(e => e.kind === "pipe").length, 17);
+	assert.equal(graph.edges.filter(e => e.kind === "pipe").length, 21);
 	assert.equal(graph.edges.filter(e => e.kind === "draw" && e.src === `in:${hub}`).length, 4);
 });
 
@@ -465,7 +465,7 @@ test("ME 接口合线不影响主网取料、流体专管与回主网分拣", ()
 	const pipes = edges.filter(e => e.kind === "pipe");
 	const pulls = edges.filter(e => e.kind === "draw" && e.src === `in:${hub}`);
 	const returns = edges.filter(e => e.kind === "item" && e.dst === `out:${hub}`);
-	assert.deepEqual([pipes.length, pulls.length, returns.length], [114, 14, 24]);
+	assert.deepEqual([pipes.length, pulls.length, returns.length], [126, 14, 24]);
 	for (const e of [...pipes, ...pulls, ...returns]) assert.ok(e.label.trim() && e.detail.trim(), `${e.src} → ${e.dst}`);
 	for (const e of draws) {
 		const wire = pulls.find(w => w.dst === tr.nodes[e.dst].device);
@@ -524,5 +524,168 @@ test("施工清单、下载配置与网页图纸一致", () => {
 			rows.some(row => row.includes(device) && row.includes(`${e.name} ×${e.demand}`)),
 			device
 		);
+	}
+});
+
+test("锑和钍只换洗剂，铀-238 仍水洗并热力离心，三种洗净矿经洁净粉进普通离心机", () => {
+	const path = suffix => routes.raw.find(r => r.tag === `rawOre${suffix}`).path.filter(p => p !== hub);
+	const recipe = tag => routes.items.find(m => m.tag === tag);
+	const product = o => [routes.items[o.item].tag, o.n, o.chance];
+	for (const [ore, powder, chance] of [
+		["Antimony", "dustZinc", 7000],
+		["Thorium", "dustUranium", 3000]
+	]) {
+		const wash = recipe(`crushed${ore}`);
+		assert.deepEqual(matches(wash.tag), ["过硫酸钠浸洗"]);
+		assert.deepEqual(path(ore), ["初段粉碎", "过硫酸钠浸洗", "热力离心", "末段粉碎", stock]);
+		assert.deepEqual(
+			wash.inputs.map(o => [routes.items[o.item].id, o.n]),
+			[["fluid:sodiumpersulfate", 100]]
+		);
+		assert.deepEqual(product(wash.outputs[1]), [powder, 1, chance]);
+	}
+	assert.deepEqual(path("Uranium"), ["初段粉碎", "蒸馏水洗", "热力离心", "末段粉碎", stock]);
+	assert.deepEqual(matches("crushedUranium"), ["蒸馏水洗"]);
+	assert.deepEqual(matches("crushedPurifiedUranium"), ["热力离心"]);
+	for (const [ore, byproduct] of [
+		["Pitchblende", "dustUranium"],
+		["Uraninite", "dustThorium"],
+		["DeepIron", "dustIron"]
+	]) {
+		assert.deepEqual(path(ore), ["初段粉碎", "蒸馏水洗", "末段粉碎", "副粉离心", stock]);
+		const washed = recipe(`crushedPurified${ore}`);
+		assert.deepEqual(matches(washed.tag), ["末段粉碎"]);
+		assert.deepEqual(washed.outputs.map(product), [
+			[`dustPure${ore}`, 1, 10000],
+			[byproduct, 1, 1000]
+		]);
+		assert.deepEqual(matches(`dustPure${ore}`), ["副粉离心"]);
+		assert.deepEqual(recipe(`dustPure${ore}`).outputs.map(product), [
+			[`dust${ore}`, 1, 10000],
+			[byproduct, 1, 1111]
+		]);
+		assert.deepEqual(matches(`dust${ore}`), [stock]);
+	}
+});
+
+test("全部配方流体的 ID、客户端译名和对应管道的单批用量一致", () => {
+	const fluids = new Map();
+	const pipes = all.filter(e => e.fluid);
+	const verify = ({ id, name }) => {
+		if (!id.startsWith("fluid:")) return;
+		if (fluids.has(id)) assert.equal(name, fluids.get(id), id);
+		fluids.set(id, name);
+	};
+	for (const item of [...routes.items, ...pipes, ...db.supply.materials, ...db.supply.edges]) verify(item);
+	for (const [ref, step] of steps) {
+		for (const [side, key, amount] of [
+			["inputs", "dst", "demand"],
+			["outputs", "src", "qty"]
+		]) {
+			for (const m of step[side].filter(x => x.fluid)) {
+				verify(m);
+				const endpoints = pipes.filter(e => e[key] === ref && e.id === m.id);
+				assert.ok(endpoints.length > 0, `${ref} ${m.name}`);
+				for (const e of endpoints) assert.equal(e[amount], m.qty, `${ref} ${m.name}`);
+			}
+		}
+	}
+	for (const e of pipes) {
+		assert.equal(e.via, "独立管道");
+		if (steps.has(e.src))
+			assert.ok(
+				steps.get(e.src).outputs.some(m => m.id === e.id),
+				e.src
+			);
+		if (steps.has(e.dst))
+			assert.ok(
+				steps.get(e.dst).inputs.some(m => m.id === e.id),
+				e.dst
+			);
+	}
+	// GTNH 2.9.0 zh_CN, FluidStack.getLocalizedName() sorted by registry ID.
+	assert.equal(fluids.size, 45);
+	const digest = createHash("sha256");
+	for (const id of [...fluids.keys()].sort()) digest.update(`${id}\t${fluids.get(id)}\n`);
+	assert.equal(digest.digest("hex"), "5107c9775583168ac45c8cf396b0c7eced51a811f6ff4ffbbb74e3b0094e0f58");
+	const helium = items.get("fluid:helium-3");
+	assert.ok(routes.items[items.get(gt(3808))].outputs.some(o => o.item === helium && o.n === 100 && o.tank === "氦-3"));
+	assert.ok(tr.bulk.some(e => e.source === "副粉离心" && e.via === "独立管道" && e.items.includes(helium)));
+});
+
+test("独居石搅拌机分三批，水共管，浓缩液和丙酮分管，两个出液口分流", () => {
+	const stage = "独居石处理";
+	const machine = "独居石处理-工业搅拌机-1号";
+	const model = buildUnitGraph(db, graphs[stage], stage);
+	const flow = model.edges.filter(e => e.kind === "pipe");
+	const incoming = flow.filter(e => e.dst === machine);
+	const outgoing = flow.filter(e => e.src === machine);
+	assert.deepEqual(incoming.map(e => e.label).sort(), ["水", "浓缩氮化独居石稀土溶液", "丙酮"].sort());
+	assert.deepEqual(outgoing.map(e => e.label).sort(), ["稀释硫酸独居石溶液", "硝酸独居石浸出混合物"].sort());
+	assert.match(incoming.find(e => e.label === "水").detail, /水溶稀释.*6,000 L[\s\S]*加水混合.*1,000 L/);
+	for (const [line, inputs] of [
+		[
+			39885,
+			[
+				[bw(11019), 1],
+				["fluid:water", 6000]
+			]
+		],
+		[
+			39975,
+			[
+				["fluid:water", 1000],
+				["fluid:nitrogenated monazite rare earth concentrate", 1000]
+			]
+		],
+		[
+			39688,
+			[
+				[gt(2817), 1],
+				[bw(11032), 1],
+				["fluid:acetone", 1000]
+			]
+		]
+	]) {
+		const key = `mono:${line}`;
+		const step = steps.get(key);
+		assert.equal(tr.nodes[key].device, machine);
+		assert.deepEqual(
+			step.inputs.map(x => [x.id, x.qty]),
+			inputs
+		);
+		assert.equal(step.setup.circuit, null);
+	}
+	const home = buildHomeGraph(db, graphs.home);
+	const pipe = home.edges.find(e => e.src === stage && e.dst === "筛矿" && e.kind === "pipe");
+	assert.ok(pipe.label.includes("独居石"));
+	assert.ok(!pipe.label.includes("氟碳"));
+	assert.ok(home.edges.some(e => e.src === "副粉离心" && e.dst === "流体回收" && e.label.includes("氦-3")));
+});
+
+test("独立管道按设备、工序和流体逐端核验，跨环节两端都能查到同一用量", () => {
+	const models = new Map(Object.keys(stages).map(k => [k, buildUnitGraph(db, graphs[k], k)]));
+	for (const flow of all.filter(e => e.fluid)) {
+		const src = tr.nodes[flow.src];
+		const dst = tr.nodes[flow.dst];
+		for (const stage of new Set([flow.source, flow.target])) {
+			const graph = models.get(stage);
+			if (!graph) continue;
+			const from = (stage === flow.source || flow.src === "制药储氢罐" ? "" : "in:") + (src?.device ?? flow.src);
+			const to = (stage === flow.target ? "" : "out:") + (dst?.device ?? flow.dst);
+			const candidates =
+				from === to
+					? graph.nodes.find(n => n.id === from).loops
+					: graph.edges.filter(e => e.src === from && (e.dst === to || e.dst.startsWith(`${to}-`)));
+			const pipes = candidates.filter(e => e.kind === "pipe" && e.label === flow.name);
+			const key = `${stage} · ${from} → ${to} · ${flow.name}`;
+			assert.equal(pipes.length, 1, key);
+			const quantities = [flow.qty, flow.demand].filter(Boolean).map(n => `${n.toLocaleString("en-US")} L`);
+			const required = [src?.task, dst?.task, ...quantities].filter(Boolean);
+			assert.ok(
+				pipes[0].detail.split("\n").some(row => required.every(token => row.includes(token))),
+				key
+			);
+		}
 	}
 });

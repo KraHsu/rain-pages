@@ -5,7 +5,17 @@
  * edge relations are kept, then every graph is re-laid on a strict row / column grid and wired
  * with horizontal and vertical segments that run in the channels between cards.
  */
-import { EXTERNAL_NAME, HUB_NAME, RECOVERY_NAME, STOCK_STAGE, type RawGraph, type RawGraphNode, type TopologyData } from "./luv-ae.ts";
+import {
+	EXTERNAL_NAME,
+	HUB_NAME,
+	RECOVERY_NAME,
+	STOCK_STAGE,
+	formatCount,
+	type RawGraph,
+	type RawGraphNode,
+	type TopologyData,
+	type TransportEdge
+} from "./luv-ae.ts";
 
 export type WireKind = "item" | "subnet" | "pipe" | "draw" | "feed" | "hold";
 
@@ -210,23 +220,25 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 	const interfaceTargets = new Set<string>();
 	const loops = new Map<string, NodeLoop[]>();
 	const peers = new Map<string, { name: string; host?: string }>();
-	const add = (src: string, dst: string, kind: WireKind, label: string, detail: string, bundle: boolean) => {
+	const add = (src: string, dst: string, kind: WireKind, label: string, detail: string, bundle: boolean, material = label) => {
 		const gas = gasByDevice.get(src) ?? gasByDevice.get(dst);
-		if (gas) {
-			label = kind === "pipe" ? `${gas}入罐` : `${gas}气冰`;
+		if (gas && kind === "item") {
+			label = `粗${gas.replace(/气$/, "")}冰`;
 			detail = label;
 		}
 		if (kind === "draw" && readItems && dst === OUT + HUB_NAME) label = `${readItems.length} 种库存只读`;
 		if (src === dst) {
 			const list = loops.get(src) ?? [];
-			if (!list.some(l => l.label === label && l.kind === kind)) list.push({ kind, label, detail });
+			const existing = list.find(l => l.label === label && l.kind === kind);
+			if (!existing) list.push({ kind, label, detail });
+			else if (!existing.detail.split("\n").includes(detail)) existing.detail += `\n${detail}`;
 			loops.set(src, list);
 			return;
 		}
 		const fromInterface = src === "interface" && kind === "item";
 		if (fromInterface) interfaceTargets.add(dst);
 		// Every device uses one subnet connection per direction, including same-machine recipe returns.
-		const key = bundle || fromInterface || kind === "subnet" ? `${src}|${dst}|${kind}` : `${src}|${dst}|${kind}|${label}`;
+		const key = bundle || fromInterface || kind === "subnet" ? `${src}|${dst}|${kind}` : `${src}|${dst}|${kind}|${material}`;
 		const hit = merged.get(key) ?? { src, dst, kind, labels: [], details: [] };
 		if (!hit.labels.includes(label)) hit.labels.push(label);
 		if (!hit.details.includes(detail)) hit.details.push(detail);
@@ -234,6 +246,8 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 	};
 
 	for (const e of raw.edges) {
+		// The overview data bundles multiple fluids into some labels. Rebuild pipes from recipes below.
+		if (e.kind === "pipe") continue;
 		const a = byId.get(e.src);
 		const b = byId.get(e.dst);
 		if (!a || !b) continue;
@@ -261,6 +275,47 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 			const peer = peerOf(a);
 			peers.set(IN + peer.name, peer);
 			for (const y of localIds(b)) add(IN + peer.name, y, kind, e.label, e.detail, isBus(macroOf(a)));
+		}
+	}
+
+	// A recipe's host is the physical stage, even when it is a step of another processing line.
+	const pipeEnd = (ref: string, host: string, prefix: string) => {
+		const local = byId.get(ref);
+		if (local && !isExternal(local)) return localIds(local)[0];
+		const device = tr.nodes[ref]?.device;
+		if (host === stage) return device ?? ref;
+		const name = device ?? (db.stages[ref] ? stageDevices(db, ref)[0] : ref);
+		const id = prefix + name;
+		peers.set(id, { name, host });
+		return id;
+	};
+	const pipeDetail = (e: TransportEdge) => {
+		const from = tr.nodes[e.src];
+		const to = tr.nodes[e.dst];
+		const source = from ? `${from.task}（每批产 ${formatCount(e.qty)} L）` : e.src;
+		const target = to?.task ?? e.dst;
+		const dose = e.demand == null ? "" : `（每批用 ${formatCount(e.demand)} L）`;
+		const mode = e.recover ? "余量回收" : e.mode;
+		return `${e.name}${mode ? ` · ${mode}` : ""}　${source} → ${target}${dose}${e.note ? `。${e.note}` : ""}`;
+	};
+	for (const e of [...tr.edges, ...tr.feeds, ...tr.pipes]) {
+		if (!e.fluid || (e.source !== stage && e.target !== stage)) continue;
+		add(pipeEnd(e.src, e.source, IN), pipeEnd(e.dst, e.target, OUT), "pipe", e.name, pipeDetail(e), false, e.id);
+	}
+	// Ordinary recipes use route item indices rather than transport recipe IDs.
+	for (const group of tr.bulk) {
+		if (group.source !== stage || group.via !== "独立管道") continue;
+		const devices = Array.from(gasByDevice);
+		for (const recipe of db.routes.items) {
+			if (recipe.to !== stage) continue;
+			for (const output of recipe.outputs) {
+				if (!group.items.includes(output.item)) continue;
+				const fluid = db.routes.items[output.item];
+				const device = devices.find(([, gas]) => !gas || gas.replace(/气$/, "") === fluid.name.replace(/气$/, ""))?.[0];
+				if (!device) continue;
+				const detail = `${recipe.name} ×${formatCount(recipe.batch)} → ${fluid.name} ${formatCount(output.n)} L · 独立储罐`;
+				add(device, OUT + RECOVERY_NAME, "pipe", fluid.name, detail, false, fluid.id);
+			}
 		}
 	}
 
@@ -320,7 +375,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		const node = localMap.get(id);
 		if (!node) continue;
 		node.sub = duty.tasks.length <= 2 ? duty.tasks.join(" ＋ ") : `${duty.tasks[0]} 等 ${duty.tasks.length} 道工序`;
-		node.extra = duty.tasks.length === 1 ? duty.extras[0] || undefined : `${duty.tasks.length} 道工序 · 点选查看`;
+		node.extra = duty.tasks.length === 1 ? duty.extras[0] || undefined : `${duty.tasks.length} 道工序 · 点选看分批用料`;
 		if (node.general && parallel) {
 			node.sub = `${parallel.length} 台并行 · ${duty.tasks.length} 道工序`;
 			node.extra = duty.tasks.length > 1 ? "常规与复用 · 点选查看" : node.extra;
@@ -487,7 +542,9 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 		const pair = `${edge.src}|${edge.dst}|${edge.kind}`;
 		const twin = twins.get(pair) ?? 0;
 		twins.set(pair, twin + 1);
-		const port = twin ? `${edge.kind}#${twin}` : edge.kind;
+		// Do not let different pipes share even a short terminal stub. The top SVG hit target
+		// would otherwise steal clicks from all other materials on the same track.
+		const port = edge.kind === "pipe" ? `pipe#${index}` : twin ? `${edge.kind}#${twin}` : edge.kind;
 		const net = fanIn ? `${port}|d|${edge.dst}` : `${port}|s|${edge.src}`;
 		if (!isBar(s) && !isBar(t) && s.row === t.row && Math.abs(s.col - t.col) === 1) {
 			const key = [s.id, t.id].sort().join("|");
@@ -581,6 +638,7 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 	const headLeft = (px: number, py: number) => `${px + HEAD_LEN},${py - HEAD_HALF} ${px + HEAD_LEN},${py + HEAD_HALF} ${px},${py}`;
 
 	const edges: LaidEdge[] = [];
+	const segments: { edge: LaidEdge; horizontal: boolean; fixed: number; lo: number; hi: number }[] = [];
 	for (const r of routes) {
 		const s = laid.get(r.edge.src) as LaidNode;
 		const t = laid.get(r.edge.dst) as LaidNode;
@@ -620,7 +678,7 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 			}
 		}
 
-		// Drop zero-length hops, then pick the longest segment as the label anchor.
+		// Drop zero-length hops before measuring the runs available for labels.
 		const path = points.filter((p, i) => i === 0 || p[0] !== points[i - 1][0] || p[1] !== points[i - 1][1]);
 		// Stop the stroke inside each arrowhead so its square end never pokes past the tip.
 		const tuck = (end: [number, number], toward: [number, number]) => {
@@ -636,19 +694,35 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 			path[0] = tail;
 			tuck(tail, path[1]);
 		}
-		let best = 0;
-		let lx = path[0][0];
-		let ly = path[0][1];
-		for (let i = 1; i < path.length; i++) {
-			const len = Math.abs(path[i][0] - path[i - 1][0]) + Math.abs(path[i][1] - path[i - 1][1]);
-			if (len > best) {
-				best = len;
-				lx = (path[i][0] + path[i - 1][0]) / 2;
-				ly = (path[i][1] + path[i - 1][1]) / 2;
-			}
-		}
 		const d = path.map((p, i) => `${i ? "L" : "M"}${p[0]} ${p[1]}`).join(" ");
-		edges.push({ ...r.edge, index: r.index, d, heads, lx, ly });
+		const edge = { ...r.edge, index: r.index, d, heads, lx: path[0][0], ly: path[0][1] };
+		edges.push(edge);
+		for (let i = 1; i < path.length; i++) {
+			const a = path[i - 1];
+			const b = path[i];
+			const horizontal = a[1] === b[1];
+			const axis = horizontal ? 0 : 1;
+			segments.push({ edge, horizontal, fixed: a[1 - axis], lo: Math.min(a[axis], b[axis]), hi: Math.max(a[axis], b[axis]) });
+		}
+	}
+
+	// Keep label centres on clickable strokes, clear of perpendicular hit targets.
+	const best = new Map<LaidEdge, number>();
+	for (const { edge, horizontal, fixed, lo, hi } of segments) {
+		const cuts = segments
+			.filter(s => s.edge !== edge && s.horizontal !== horizontal && s.lo <= fixed && fixed <= s.hi && s.fixed > lo && s.fixed < hi)
+			.map(s => s.fixed)
+			.sort((a, b) => a - b);
+		let start = lo;
+		for (const end of [...cuts, hi]) {
+			if (end - start > (best.get(edge) ?? 0)) {
+				best.set(edge, end - start);
+				const mid = (start + end) / 2;
+				edge.lx = horizontal ? mid : fixed;
+				edge.ly = horizontal ? fixed : mid;
+			}
+			start = end;
+		}
 	}
 	edges.sort((a, b) => a.index - b.index);
 	return { w: width, h: height, nodes, edges };

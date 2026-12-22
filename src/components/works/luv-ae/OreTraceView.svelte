@@ -73,7 +73,17 @@ function pickFirstMatch(event: KeyboardEvent) {
 	searchQuery = "";
 }
 
-let sampleOres = $derived(SAMPLE_ORE_SUFFIXES.map(s => db.routes.raw.find(o => o.tag === `rawOre${s}`)).filter((v): v is RawOreEntry => Boolean(v)));
+const RECOVERY_ORES = ["Antimony", "Thorium", "Pitchblende", "Uraninite", "DeepIron"];
+const SAMPLE_GROUPS = [
+	{ label: "常用示例", suffixes: SAMPLE_ORE_SUFFIXES.filter(s => !RECOVERY_ORES.includes(s)) },
+	{ label: "浸洗与离心", suffixes: RECOVERY_ORES }
+];
+let sampleGroups = $derived(
+	SAMPLE_GROUPS.map(({ label, suffixes }) => ({
+		label,
+		ores: suffixes.map(s => db.routes.raw.find(o => o.tag === `rawOre${s}`)).filter((v): v is RawOreEntry => Boolean(v))
+	}))
+);
 
 interface RecipeBlock {
 	type: "recipe";
@@ -300,13 +310,16 @@ $effect(() => {
 			</select>
 		</div>
 
-		<div class="flex flex-wrap gap-1.5">
-			{#each sampleOres as ore (ore.tag)}
-				<a href={`#ore/${ore.tag}`} class="btn-tag text-xs font-mono" class:btn-tag-active={trace.rawEntry?.tag === ore.tag}>
-					{ore.name}
-				</a>
-			{/each}
-		</div>
+		{#each sampleGroups as group (group.label)}
+			<div class="flex flex-wrap items-center gap-1.5">
+				<span class="text-xs text-secondary min-w-16">{group.label}</span>
+				{#each group.ores as ore (ore.tag)}
+					<a href={`#ore/${ore.tag}`} class="btn-tag text-xs font-mono" class:btn-tag-active={trace.rawEntry?.tag === ore.tag}>
+						{ore.name}
+					</a>
+				{/each}
+			</div>
+		{/each}
 
 		{#if searchQuery.trim()}
 			<div id="ore-search-results" class="max-h-44 overflow-y-auto pt-2 border-t border-dashed border-shadow flex flex-wrap items-center gap-1.5">
@@ -350,7 +363,7 @@ $effect(() => {
 			{/if}
 
 			<div class="p-3 border-l-2 border-accent bg-block/60 text-xs sm:text-sm text-secondary leading-relaxed">
-				{trace.desc}
+				{trace.rawEntry?.note || trace.desc}
 			</div>
 
 			{#if !trace.blocks.length && trace.current.to !== STOCK_STAGE}
@@ -472,6 +485,9 @@ $effect(() => {
 										<a href={`#${node.url}`} class="link text-link text-xs font-mono self-start">{node.machine} {node.deviceNo} 号 · {node.task} ↗</a>
 									{/if}
 									<SetupBadge setup={block.electro?.setup ?? db.stages[block.stage]?.setup} />
+									{#if block.item.note}
+										<p class="text-xs text-secondary leading-relaxed">{block.item.note}</p>
+									{/if}
 								</header>
 
 								<div class="divide-y divide-shadow/60 text-xs sm:text-sm">

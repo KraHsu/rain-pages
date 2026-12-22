@@ -282,6 +282,14 @@
 	overflow: visible;
 }
 
+/* A small gap at crossings distinguishes separate pipes from a junction. */
+.bp-crossing {
+	fill: none;
+	stroke: var(--background-color);
+	stroke-width: 4.5;
+	pointer-events: none;
+}
+
 .bp-wire path {
 	fill: none;
 	stroke: color-mix(in srgb, var(--wire) 58%, var(--background-color));
@@ -326,9 +334,15 @@
 .bp-hit {
 	fill: none;
 	stroke: transparent;
-	stroke-width: 10;
+	stroke-width: 7;
 	pointer-events: stroke;
 	cursor: pointer;
+}
+
+@media (pointer: coarse) {
+	.bp-hit {
+		stroke-width: 10;
+	}
 }
 
 .bp-node {
@@ -465,6 +479,10 @@
 	text-wrap: balance;
 	overflow-wrap: anywhere;
 	pointer-events: none;
+}
+
+.bp-label[data-kind="pipe"] {
+	transform: translate(var(--label-x), calc(-100% - 5px));
 }
 
 /* ---------- Material links: sender | carrier | receiver ---------- */
