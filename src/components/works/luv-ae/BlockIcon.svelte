@@ -1,8 +1,14 @@
 <script lang="ts">
-import { textureUrl } from "$lib/luv-ae-3d";
+import { textureLayers, textureUrl } from "$lib/luv-ae-3d";
 
 let { tex, size = 24, tint }: { tex: string; size?: number; tint?: string } = $props();
-let url = $derived(`url("${textureUrl(tex)}")`);
+/** CSS paints the first background on top. */
+let url = $derived(
+	textureLayers(tex)
+		.map(layer => `url("${textureUrl(layer.name)}")`)
+		.reverse()
+		.join(", ")
+);
 </script>
 
 <span class="block-icon" class:block-icon-tinted={tint} style:--icon={url} style:--icon-size={`${size}px`} style:--icon-tint={tint} aria-hidden="true"></span>

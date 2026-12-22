@@ -16,6 +16,7 @@ import {
 	type HatchSpec,
 	type Scene,
 	type ScenePart,
+	type Skin,
 	type StructureId,
 	type Vec3,
 	type Voxel
@@ -174,95 +175,315 @@ export function stageRigs(db: TopologyData, graphs: GraphsData, stage: string): 
 
 const PX = 1 / 16;
 type PartInfo = Omit<ScenePart, "key" | "count">;
+type Rect = NonNullable<Skin["px"]>;
 
-const LINES = {
-	main: { tex: "cable_main", width: 5 * PX, name: "主网线缆", icon: "cable_main" },
-	dense: { tex: "cable_main", width: 9 * PX, name: "主网 ME致密智能线缆", icon: "cable_main" },
-	sub: { tex: "cable_sub", width: 5 * PX, name: "子网线缆", icon: "cable_sub" },
-	fiber: { tex: "i_fiber", width: 2 * PX, name: "石英纤维", icon: "i_fiber" },
-	redstone: { tex: "metal", width: 3 * PX, name: "绝缘红石导管", icon: "i_card_redstone" },
-	ender: { tex: "p_ender", width: 6 * PX, name: "末影流体导管", icon: "p_ender" },
-	crystal: { tex: "p_crystal", width: 6 * PX, name: "晶化合金末影流体导管", icon: "p_crystal" },
-	pink: { tex: "p_pink", width: 6 * PX, name: "晶化粉红史莱姆末影流体导管", icon: "p_pink" },
-	item: { tex: "p_item", width: 5 * PX, name: "物品导管", icon: "p_item" }
+/** AE textures have holes in game too; the fluix block behind them keeps boxes closed. */
+const fluix = (tex: string) => `me_fluix+${tex}`;
+
+/** Terminal screen; the three light layers take the tints AE uses for uncoloured cable. */
+const TERMINAL_FRONT = "me_drive_side+ae_term_colored*#895ca8+ae_term_dark*#1b2344+ae_term_bright*#dabdef";
+
+/** Cable widths from the collision boxes of Applied Energistics rv3-beta-1095. */
+const CABLES = {
+	main: { tex: fluix("ae_covered_main"), width: 6 * PX, name: "主网线缆", icon: "ae_covered_main" },
+	dense: { tex: fluix("ae_dense_main"), width: 10 * PX, name: "主网 ME致密智能线缆", icon: "ae_dense_main" },
+	sub: { tex: fluix("ae_covered_sub"), width: 6 * PX, name: "子网线缆", icon: "ae_covered_sub" }
 } as const;
-type LineKind = keyof typeof LINES;
-const LINE_TINT: Partial<Record<LineKind, string>> = { redstone: "#e0473c" };
+
+/** Conduits as set up by EnderIO 2.10.51 with the pack's `conduitScale=0.6`. */
+const CONDUITS = {
+	redstone: { tex: "p_redstone_tx+p_redstone", core: "p_redstone_core_on", name: "绝缘红石导管" },
+	ender: { tex: "p_ender", core: "p_ender_core", name: "末影流体导管" },
+	crystal: { tex: "p_crystal", core: "p_crystal_core", name: "晶化合金末影流体导管" },
+	pink: { tex: "p_pink", core: "p_pink_core", name: "晶化粉红史莱姆末影流体导管" },
+	item: { tex: "p_item", core: "p_item_core", name: "物品导管" }
+} as const;
+const CONDUIT = { width: 0.18, core: 0.21, repeat: 0.5, plate: 9 * PX, neck: 6 * PX, thick: 0.03 };
+
+type CableKind = keyof typeof CABLES;
+type ConduitKind = keyof typeof CONDUITS;
+const isCable = (kind: CableKind | ConduitKind): kind is CableKind => kind in CABLES;
+
+const FACES = Object.keys(FACE_NORMALS) as Face[];
+const AE_BLOCKS = new Set<BlockId>(["meController", "meInterface", "meDrive"]);
+const AE_HATCHES = new Set(["o_me_in", "o_me_out"]);
+
+const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const cellKey = (p: Vec3) => p.join();
+const flip = (face: Face) => FACES.find(f => FACE_NORMALS[f].every((c, i) => c === 0 - FACE_NORMALS[face][i])) ?? face;
+/** Direction from one point to another on the same axis. */
+const heading = (a: Vec3, b: Vec3): Face => FACES.find(f => FACE_NORMALS[f].every((c, i) => c === Math.sign(b[i] - a[i]))) ?? "front";
+
+/** Square bar inside a cell, from `from` to `to` blocks away from the cell centre towards `face`. */
+function bar(cell: Vec3, face: Face, width: number, from: number, to: number): Pick<Voxel, "at" | "size"> {
+	const n = FACE_NORMALS[face];
+	const at = cell.map((v, axis) => v + 0.5 + (n[axis] === 0 ? -width / 2 : n[axis] > 0 ? from : -to)) as Vec3;
+	return { at, size: n.map(c => (c === 0 ? width : to - from)) as Vec3 };
+}
+
+interface Run {
+	kind: CableKind | ConduitKind;
+	points: Vec3[];
+	part: string;
+}
 
 class Kit {
-	voxels: Voxel[] = [];
-	parts = new Map<string, ScenePart>();
+	private voxels: Voxel[] = [];
+	private parts = new Map<string, ScenePart>();
+	private runs: Run[] = [];
+	/** Cell faces taken by an AE part or a cover, with the cover's thickness. */
+	private taken = new Map<string, number>();
 
-	private push(voxel: Voxel, info: PartInfo) {
-		this.voxels.push(voxel);
-		const part = this.parts.get(voxel.part);
-		if (part) part.count++;
-		else this.parts.set(voxel.part, { key: voxel.part, ...info, count: 1 });
+	/** List a part. Lines and assemblies are listed once, blocks are counted. */
+	private list(part: string, info: PartInfo, count = false) {
+		const seen = this.parts.get(part);
+		if (!seen) this.parts.set(part, { key: part, ...info, count: 1 });
+		else if (count) seen.count++;
+	}
+
+	private add(part: string, shape: Pick<Voxel, "at" | "size">, look: Omit<Voxel, "at" | "size" | "part">) {
+		this.voxels.push({ ...shape, ...look, part });
 	}
 
 	block(at: Vec3, block: BlockId, part: string, info: Partial<PartInfo> = {}, extra: Partial<Voxel> = {}) {
 		const look: BlockLook = BLOCKS[block];
-		this.push({ at, block, part, ...extra }, { name: look.name, icon: look.front ?? look.tex, ...info });
+		this.voxels.push({ at, block, part, ...extra });
+		this.list(part, { name: look.name, icon: look.front ?? look.tex, ...info }, true);
 	}
 
 	/** A machine-hull block with a decal, used for super chests and fluid tanks. */
 	box(at: Vec3, decal: string, part: string, info: Partial<PartInfo> & { name: string }, hull: BlockId = "hullHv", face: Face = "front") {
-		this.push({ at, block: hull, decal: { face, tex: [decal] }, part }, { icon: decal, ...info });
+		this.block(at, hull, part, { icon: decal, ...info }, { decal: { face, tex: [decal] } });
 	}
 
-	/** Straight runs between cell centres. Consecutive points must differ on one axis only. */
-	line(kind: LineKind, points: Vec3[], part: string, info: Partial<PartInfo> = {}) {
-		const { tex, width, name, icon } = LINES[kind];
-		const half = width / 2;
-		for (let i = 1; i < points.length; i++) {
-			const [a, b] = [points[i - 1], points[i]];
-			const at = a.map((v, axis) => Math.min(v, b[axis]) + 0.5 - half) as Vec3;
-			const size = a.map((v, axis) => Math.abs(v - b[axis]) + width) as Vec3;
-			this.push({ at, size, tex, tint: LINE_TINT[kind], part }, { name, icon, ...info });
+	/** Cable or conduit between cell centres. Consecutive points must differ on one axis only. */
+	line(kind: CableKind | ConduitKind, points: Vec3[], part: string, info: Partial<PartInfo> = {}) {
+		this.runs.push({ kind, points, part });
+		const { name } = isCable(kind) ? CABLES[kind] : CONDUITS[kind];
+		this.list(part, { name, icon: isCable(kind) ? CABLES[kind].icon : CONDUITS[kind].core, ...info });
+	}
+
+	/**
+	 * An AE part on `face` of a cable cell. Boxes are `[width, from, to]` in pixels, measured from the cell centre;
+	 * the block face is at 8 and the surface of a normal cable at 3.
+	 */
+	part(kind: "storage" | "import" | "emitter" | "terminal", at: Vec3, face: Face, part: string, info: PartInfo) {
+		this.list(part, info);
+		this.taken.set(`${cellKey(at)}|${face}`, 0);
+		const put = (width: number, from: number, to: number, side: Rect, end: Skin, tail: Skin, sides: string, upright = false) =>
+			this.add(part, bar(at, face, width * PX, from * PX, to * PX), {
+				skin: { toward: face, side: { tex: sides, px: side, upright }, end, tail }
+			});
+		const back = fluix("ae_storage_back");
+		if (kind === "storage") {
+			const sides = fluix("ae_storage_sides");
+			put(6, 3, 6, [12, 5, 15, 11], { tex: back, px: [5, 5, 11, 11] }, { tex: back, px: [5, 5, 11, 11] }, sides);
+			put(12, 6, 7, [14, 2, 15, 14], { tex: back, px: [2, 2, 14, 14] }, { tex: back, px: [2, 2, 14, 14] }, sides);
+			put(10, 7, 8, [15, 3, 16, 13], { tex: fluix("i_storage_bus"), px: [3, 3, 13, 13] }, { tex: back, px: [3, 3, 13, 13] }, sides);
+		} else if (kind === "import") {
+			const sides = fluix("ae_import_sides");
+			const plate: Skin = { tex: fluix("ae_monitor_back"), px: [3, 3, 13, 13] };
+			put(6, 3, 6, [12, 5, 15, 11], plate, plate, sides);
+			put(10, 6, 8, [14, 3, 16, 13], { tex: fluix("i_import_bus"), px: [3, 3, 13, 13] }, plate, sides);
+		} else if (kind === "terminal") {
+			const plate: Skin = { tex: fluix("ae_monitor_back"), px: [2, 2, 14, 14] };
+			const sides = fluix("ae_monitor_sides");
+			put(6, 3, 6, [14, 5, 16, 11], plate, plate, sides);
+			put(12, 6, 8, [14, 2, 16, 14], { tex: TERMINAL_FRONT, px: [2, 2, 14, 14] }, plate, sides);
+		} else {
+			const base: Skin = { tex: fluix("ae_monitor_back"), px: [3, 3, 7, 5] };
+			put(4, 3, 5, [14, 6, 16, 10], base, base, fluix("ae_monitor_sides"));
+			this.torch(part, at, face, 3, 8);
 		}
-		const part_ = this.parts.get(part);
-		if (part_) part_.count = 1;
 	}
 
-	/** An AE part: a plate on `face` of the cell, joined to the cable in its centre. */
-	plate(at: Vec3, face: Face, tex: string, part: string, info: PartInfo, cable: "main" | "sub" = "main") {
-		const n = FACE_NORMALS[face];
-		const thick = 3 * PX;
-		const wide = 12 * PX;
-		const pos = at.map((v, axis) => v + (n[axis] === 0 ? 2 * PX : n[axis] > 0 ? 1 - thick : 0)) as Vec3;
-		const size = n.map(v => (v === 0 ? wide : thick)) as Vec3;
-		this.push({ at: pos, size, tex: "me_drive_side", decal: { face, tex: [tex] }, part }, info);
-		const { width, tex: cableTex } = LINES[cable];
-		const stemAt = at.map((v, axis) => v + (n[axis] === 0 ? 0.5 - width / 2 : n[axis] > 0 ? 0.5 : thick)) as Vec3;
-		const stem = n.map(v => (v === 0 ? width : 0.5 - thick)) as Vec3;
-		this.push({ at: stemAt, size: stem, tex: cableTex, part }, info);
-		const entry = this.parts.get(part);
-		if (entry) entry.count = 1;
+	/** Lit redstone torch: a two-pixel stick and its glowing head, `from` to `to` pixels from the cell centre. */
+	private torch(part: string, cell: Vec3, face: Face, from: number, to: number) {
+		const tex = "mc_redstone_torch_on";
+		const tip: Skin = { tex, px: [7, 6, 9, 8] };
+		this.add(part, bar(cell, face, 2 * PX, from * PX, to * PX), {
+			skin: { toward: face, side: { tex, px: [7, 6, 9, 6 + to - from], upright: true }, end: tip }
+		});
+		// The head's red halo, which the game draws as two crossed planes.
+		this.add(part, bar(cell, face, 2.8 * PX, (to - 1.9) * PX, (to - 0.1) * PX), {
+			skin: { toward: face, side: { tex, px: [6, 6, 10, 8], upright: true }, end: tip }
+		});
 	}
 
-	/** Storage cells in a drive: one coloured strip per cell, individually selectable. */
+	/** GregTech cover: a full-face plate one pixel thick on `face` of a block. It never touches a cable. */
+	cover(block: Vec3, face: Face, tex: string, part: string, info: PartInfo) {
+		this.list(part, info);
+		this.taken.set(`${cellKey(plus(block, FACE_NORMALS[face]))}|${flip(face)}`, PX);
+		const hull = BLOCKS.hullHv.tex;
+		this.add(part, bar(block, face, 1, 0.5, 0.5 + PX), {
+			skin: { toward: face, side: { tex: hull, px: [15, 0, 16, 16] }, end: { tex: `${hull}+${tex}` }, tail: { tex: hull } }
+		});
+	}
+
+	/** Redstone comparator: a two-pixel slab with two torches at the back and a short one in front. */
+	comparator(at: Vec3, part: string, info: PartInfo) {
+		this.list(part, info);
+		const stone: Skin = { tex: "mc_stone_slab" };
+		this.add(
+			part,
+			{ at, size: [1, 2 * PX, 1] },
+			{
+				skin: {
+					toward: "top",
+					side: { tex: "mc_stone_slab", px: [0, 14, 16, 16], upright: true },
+					end: { tex: "mc_comparator_on" },
+					tail: stone
+				}
+			}
+		);
+		for (const [x, z, top] of [
+			[-3, 4, -1],
+			[3, 4, -1],
+			[0, -5, -2]
+		])
+			this.torch(part, [at[0] + x * PX, at[1], at[2] + z * PX], "top", -6, top);
+	}
+
+	/**
+	 * Quartz fibre on the side of a main cable. It carries power to the subnet cable in the next cell,
+	 * which reaches out to meet it; the two networks stay separate.
+	 */
+	fiber(cell: Vec3, face: Face, main: "main" | "dense", part: string, info: PartInfo) {
+		this.list(part, info);
+		const from = CABLES[main].width / 2;
+		const to = from + 6 * PX;
+		const glass: Skin = { tex: "me_drive_side*#d5efff+ae_quartz_frame+ae_quartz_glass" };
+		this.add(part, bar(cell, face, 4 * PX, from, to), { skin: { toward: face, side: glass } });
+		const { width, tex } = CABLES.sub;
+		this.add(part, bar(cell, face, width, to, 1 - width / 2), {
+			skin: { toward: face, side: { tex, px: [0, 5, 16, 11], tile: "cell" }, end: { tex, px: [5, 5, 11, 11] } }
+		});
+	}
+
+	/** Storage cells in a drive: one coloured strip per cell, sitting in the slots of the drive's front texture. */
 	cells(at: Vec3, cells: Pick<SubnetCellSpec, "label" | "items" | "equalDistribution">[]) {
 		const tints = ["#f9e2af", "#a6e3a1", "#89dceb", "#f5c2e7"];
 		for (const [i, cell] of cells.entries()) {
-			const size: Vec3 = [5 * PX, 2 * PX, PX];
-			const pos: Vec3 = [at[0] + (i % 2 ? 9 : 2) * PX, at[1] + (12 - 3 * Math.floor(i / 2)) * PX, at[2] + 1];
-			this.push(
-				{ at: pos, size, tex: "metal", tint: tints[i % tints.length], part: `cell${i + 1}` },
-				{
-					name: `${displayName(cell.label)}`,
-					detail: `${list(cell.items)}${cell.equalDistribution ? " · 配均等分配卡" : ""}`,
-					icon: "i_cell16k"
-				}
-			);
+			const part = `cell${i + 1}`;
+			const pos: Vec3 = [at[0] + (i % 2 ? 9 : 2) * PX, at[1] + (13 - 3 * Math.floor(i / 2)) * PX, at[2] + 1];
+			this.add(part, { at: pos, size: [5 * PX, 2 * PX, PX / 2] }, { tex: "metal", tint: tints[i % tints.length] });
+			this.list(part, {
+				name: displayName(cell.label),
+				detail: `${list(cell.items)}${cell.equalDistribution ? " · 配均等分配卡" : ""}`,
+				icon: "i_cell16k"
+			});
 		}
 	}
 
-	scene(): Scene {
-		return { voxels: this.voxels, parts: [...this.parts.values()] };
+	private cableSkin(kind: CableKind, toward: Face): Pick<Voxel, "skin"> {
+		const { tex } = CABLES[kind];
+		if (kind === "dense") return { skin: { toward, side: { tex, px: [3, 3, 13, 13], tile: 10 * PX } } };
+		return { skin: { toward, side: { tex, px: [0, 5, 16, 11], tile: "cell" }, end: { tex, px: [5, 5, 11, 11] } } };
+	}
+
+	/** Cables, thickest first: a thinner one stops at the surface of the line it branches from. */
+	private drawCables(blocks: Map<string, Voxel>) {
+		const cables = this.runs
+			.filter((run): run is Run & { kind: CableKind } => isCable(run.kind))
+			.sort((a, b) => CABLES[b.kind].width - CABLES[a.kind].width);
+		const drawn: { a: Vec3; b: Vec3; half: number }[] = [];
+		const nodes = new Set<string>();
+		const tapped = new Set<string>();
+		for (const { kind, points, part } of cables) {
+			const half = CABLES[kind].width / 2;
+			const joint = (p: Vec3) => drawn.find(({ a, b }) => p.every((v, i) => v >= Math.min(a[i], b[i]) && v <= Math.max(a[i], b[i])))?.half;
+			const inset = points.map(p => joint(p) ?? half);
+			for (const [i, p] of points.entries()) {
+				if (nodes.has(cellKey(p)) || joint(p) !== undefined) continue;
+				nodes.add(cellKey(p));
+				const { tex } = CABLES[kind];
+				const px: Rect = kind === "dense" ? [3, 3, 13, 13] : [5, 5, 11, 11];
+				this.add(part, bar(p, i ? heading(points[i - 1], p) : "front", half * 2, -half, half), {
+					skin: { toward: "front", side: { tex, px } }
+				});
+			}
+			const own: typeof drawn = [];
+			for (let i = 1; i < points.length; i++) {
+				const [a, b] = [points[i - 1], points[i]];
+				const face = heading(a, b);
+				const length = a.reduce((sum, v, axis) => sum + Math.abs(b[axis] - v), 0);
+				this.add(part, bar(a, face, half * 2, inset[i - 1], length - inset[i]), this.cableSkin(kind, face));
+				own.push({ a, b, half });
+				// Cables reach out to every AE block they pass, unless a bus already sits on that side.
+				for (let step = 0; step <= length; step++) {
+					const cell = a.map((v, axis) => v + FACE_NORMALS[face][axis] * step) as Vec3;
+					for (const side of FACES) {
+						const key = `${cellKey(cell)}|${side}`;
+						const next = blocks.get(cellKey(plus(cell, FACE_NORMALS[side])));
+						const accepts =
+							next?.block &&
+							(AE_BLOCKS.has(next.block) || (next.decal?.face === flip(side) && next.decal.tex.some(t => AE_HATCHES.has(t))));
+						if (!accepts || tapped.has(key) || this.taken.has(key)) continue;
+						tapped.add(key);
+						this.add(part, bar(cell, side, half * 2, half, 0.5), this.cableSkin(kind, side));
+					}
+				}
+			}
+			drawn.push(...own);
+		}
+	}
+
+	private drawConduits(blocks: Map<string, Voxel>) {
+		const conduits = this.runs.filter((run): run is Run & { kind: ConduitKind } => !isCable(run.kind));
+		for (const [index, { kind, points, part }] of conduits.entries()) {
+			const { tex, core } = CONDUITS[kind];
+			// Conduits that share a cell differ by a hair so that their faces do not flicker.
+			const grow = (index % 6) * 0.0015;
+			const width = CONDUIT.width + grow;
+			const half = (CONDUIT.core + grow) / 2;
+			const tube = (cell: Vec3, face: Face, from: number, to: number) =>
+				this.add(part, bar(cell, face, width, from, to), { skin: { toward: face, side: { tex, tile: CONDUIT.repeat }, end: { tex: core } } });
+			for (const p of points) this.add(part, bar(p, "front", half * 2, -half, half), { skin: { toward: "front", side: { tex: core } } });
+			for (let i = 1; i < points.length; i++) {
+				const [a, b] = [points[i - 1], points[i]];
+				const length = a.reduce((sum, v, axis) => sum + Math.abs(b[axis] - v), 0);
+				tube(a, heading(a, b), half, length - half);
+			}
+			const last = points.length - 1;
+			for (const [cell, outward] of [
+				[points[0], heading(points[1], points[0])],
+				[points[last], heading(points[last - 1], points[last])]
+			] as const) {
+				const face = this.socket(blocks, cell, outward);
+				if (!face) continue;
+				const cover = this.taken.get(`${cellKey(cell)}|${face}`) ?? 0;
+				const end = 0.5 - cover;
+				const { plate, neck, thick } = CONDUIT;
+				tube(cell, face, half, end - 2 * thick);
+				const metal = { skin: { toward: face, side: { tex: "p_connector" } } };
+				this.add(part, bar(cell, face, neck + grow, end - 2 * thick, end - thick), metal);
+				// On a cover the wide plate would hide the very thing the cover is recognised by.
+				this.add(part, bar(cell, face, (cover ? neck : plate) + grow, end - thick, end), metal);
+			}
+		}
+	}
+
+	/** Side on which a conduit end plugs in: a cover, then a hatch or tank facing it, then whatever lies ahead, below or beside. */
+	private socket(blocks: Map<string, Voxel>, cell: Vec3, outward: Face): Face | undefined {
+		const near = (face: Face) => blocks.get(cellKey(plus(cell, FACE_NORMALS[face])));
+		const covered = FACES.find(face => this.taken.get(`${cellKey(cell)}|${face}`));
+		if (covered) return covered;
+		const facing = FACES.find(face => {
+			const decal = near(face)?.decal;
+			return decal?.face === flip(face) && !decal.tex.some(t => AE_HATCHES.has(t)) && decal.tex.some(t => t.startsWith("o_"));
+		});
+		return facing ?? [outward, "bottom" as const, ...FACES].find(face => near(face));
+	}
+
+	/** Finish the drawing. Lines may plug into blocks of `others`, which are listed after the kit's own parts. */
+	scene(...others: Scene[]): Scene {
+		const blocks = new Map<string, Voxel>();
+		for (const voxel of [...this.voxels, ...others.flatMap(s => s.voxels)]) if (voxel.block && !voxel.size) blocks.set(cellKey(voxel.at), voxel);
+		this.drawCables(blocks);
+		this.drawConduits(blocks);
+		return mergeScenes({ voxels: this.voxels, parts: [...this.parts.values()] }, ...others);
 	}
 }
-
-const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
 /** The free cell in front of a hatch, in scene coordinates. */
 function portOf(rig: Pick<DeviceRig, "structure" | "hatches">, origin: Vec3, match: (h: HatchSpec) => boolean): Vec3 {
@@ -279,6 +500,7 @@ function lane(from: Vec3, to: Vec3, z: number, y: number): Vec3[] {
 }
 
 const WRITE_BUS = (detail: string): PartInfo => ({ name: "ME存储总线 · 只写", detail, icon: "i_storage_bus" });
+const FIBER: PartInfo = { name: "石英纤维", detail: "夹在两网线缆之间，只传电，不传频道", icon: "i_fiber" };
 const BLANK_PORT = (detail: string): PartInfo => ({ name: "空白 ME接口", detail, icon: "me_interface" });
 
 /** Step 1: controller faces, feed box and the write-only bridge pattern reused by every stage. */
@@ -322,7 +544,7 @@ export function hubScene(): Scene {
 	);
 	// Feed box with its redstone interlock.
 	kit.box([-3, 0, 3], "o_schest", "feed", { name: "投料缓冲箱", detail: "未匹配物留在箱里，不设兜底总线" });
-	kit.plate([-2, 0, 3], "left", "i_import_bus", "import", {
+	kit.part("import", [-2, 0, 3], "left", "import", {
 		name: "ME输入总线",
 		detail: "装红石卡，箱体格满率 ≥ 50% 时停止投料",
 		icon: "i_import_bus"
@@ -338,14 +560,20 @@ export function hubScene(): Scene {
 		"feedline",
 		{ detail: "投料支线，1 频道" }
 	);
-	kit.block(
-		[-3, 0, 4],
-		"blockCopper",
-		"alarm",
-		{ name: "红石比较器与报警灯", detail: "贴投料缓冲箱，≥ 50% 点亮并停矿机", icon: "i_card_redstone" },
-		{ size: [1, 0.25, 1], tint: "#e0473c" }
+	kit.comparator([-3, 0, 4], "comparator", { name: "红石比较器", detail: "贴投料缓冲箱，读取箱体格满率", icon: "mc_comparator_on" });
+	kit.block([-4, 0, 4], "redstoneLamp", "alarm", { name: "报警灯 · 红石灯", detail: "格满率 ≥ 50% 点亮，同时停矿机" });
+	kit.line(
+		"redstone",
+		[
+			[-4, 0, 5],
+			[-2, 0, 5],
+			[-2, 0, 4],
+			[-2, 0, 3.3]
+		],
+		"interlock",
+		{ detail: "把满箱信号送到 ME输入总线的红石卡" }
 	);
-	kit.plate([5, 1, 1], "front", "i_terminal", "terminal", { name: "ME终端", detail: "维护用，1 频道", icon: "i_terminal" });
+	kit.part("terminal", [5, 1, 1], "front", "terminal", { name: "ME终端", detail: "维护用，1 频道", icon: "i_terminal" });
 	kit.line(
 		"main",
 		[
@@ -369,27 +597,20 @@ export function hubScene(): Scene {
 			`branch${i}`,
 			{ detail: `${stage}分拣支线` }
 		);
-		kit.plate([cell, 0, 3], "front", "i_storage_bus", `bus${i}`, WRITE_BUS(`${stage} · 装矿典过滤卡，优先级 0`));
+		kit.part("storage", [cell, 0, 3], "front", `bus${i}`, WRITE_BUS(`${stage} · 装矿典过滤卡，优先级 0`));
 		kit.block([cell, 0, 4], "meInterface", `port${i}`, BLANK_PORT(`${stage}子网入口，配置槽留空`));
 		kit.line(
 			"sub",
 			[
+				[cell + 1, 0, 2],
+				[cell + 1, 0, 5],
 				[cell, 0, 5],
 				[cell, 0, 7]
 			],
 			`sub${i}`,
 			{ name: `${stage}子网线缆`, detail: "与主网线缆互不相连" }
 		);
-		kit.line(
-			"fiber",
-			[
-				[cell, 1, 0],
-				[cell, 1, 5],
-				[cell, 0, 5]
-			],
-			`fiber${i}`,
-			{ detail: "只传电，不传频道" }
-		);
+		kit.fiber([cell, 0, 2], "right", "main", `fiber${i}`, FIBER);
 	}
 	return kit.scene();
 }
@@ -419,22 +640,22 @@ export function stageModuleScene(rig: DeviceRig, stage: string): Scene {
 		"in",
 		{ detail: "分拣支线" }
 	);
-	kit.plate([-4, 0, z + 2], "back", "i_storage_bus", "bus", WRITE_BUS(`${stage} · 装矿典过滤卡，优先级 0`));
+	kit.part("storage", [-4, 0, z + 2], "back", "bus", WRITE_BUS(`${stage} · 装矿典过滤卡，优先级 0`));
 	kit.block([-4, 0, z + 1], "meInterface", "port", BLANK_PORT("子网入口，配置槽留空"));
 	kit.line("sub", [[-4, 0, z], ...lane([-4, 0, z], inbound, z, 0).slice(1)], "sub", { detail: "免控制器，用石英纤维取电" });
+	kit.fiber([-5, 0, z + 3], "back", "dense", "fiber", FIBER);
 	kit.line(
-		"fiber",
+		"sub",
 		[
-			[-5, 0, z + 3],
+			[-4, 0, z],
 			[-5, 0, z],
-			[-4, 0, z]
+			[-5, 0, z + 2]
 		],
-		"fiber",
-		{ detail: "只传电，不传频道" }
+		"sub"
 	);
 	kit.block([-4, 1, z], "meDrive", "drive", { detail: "插 16k-ME存储元件作本地缓存" });
 	kit.cells([-4, 1, z], [{ label: "16k-ME存储元件", items: ["本环节待加工物料"] }]);
-	kit.plate([-3, 1, z], "front", "i_emitter", "emitter", { name: "ME标准发信器", detail: "库存高位时停上游或报警", icon: "i_emitter" }, "sub");
+	kit.part("emitter", [-3, 1, z], "front", "emitter", { name: "ME标准发信器", detail: "库存高位时停上游或报警", icon: "i_emitter" });
 	kit.line(
 		"sub",
 		[
@@ -447,14 +668,15 @@ export function stageModuleScene(rig: DeviceRig, stage: string): Scene {
 		name: "回送主网支线",
 		detail: "GT 2710 正面接主网，关闭缓存模式、开启检查模式"
 	});
-	return mergeScenes(kit.scene(), machine);
+	return kit.scene(machine);
 }
 
 interface PipeSpec {
 	from: string;
 	to: string;
 	fluid: string;
-	tier: LineKind;
+	/** Conduits carry fluids unless the tier is `item`. */
+	tier: ConduitKind;
 	detail: string;
 }
 
@@ -481,7 +703,7 @@ function rowScene(
 		boxes.set(tank.id, pos);
 		kit.box(pos, "o_stank", `tank:${tank.id}`, { name: tank.name, detail: tank.detail });
 	}
-	const end = (id: string, kind: "fluidIn" | "fluidOut", fluid: string): Vec3 => {
+	const end = (id: string, kind: HatchSpec["kind"], fluid: string): Vec3 => {
 		const box = boxes.get(id);
 		if (box) return kind === "fluidIn" ? [box[0], 1, box[2]] : [box[0], 0, box[2] + 1];
 		const machine = at.get(id);
@@ -490,12 +712,18 @@ function rowScene(
 	};
 	const lanes = Math.max(3, ...tanks.map(t => (t.z ?? 3) + 1));
 	for (const [i, pipe] of pipes.entries()) {
-		kit.line(pipe.tier, lane(end(pipe.from, "fluidOut", pipe.fluid), end(pipe.to, "fluidIn", pipe.fluid), lanes + i, i % 2), `pipe:${i}`, {
-			name: `${pipe.fluid} · ${LINES[pipe.tier].name}`,
-			detail: pipe.detail
-		});
+		const item = pipe.tier === "item";
+		kit.line(
+			pipe.tier,
+			lane(end(pipe.from, item ? "itemOut" : "fluidOut", pipe.fluid), end(pipe.to, item ? "itemIn" : "fluidIn", pipe.fluid), lanes + i, i % 2),
+			`pipe:${i}`,
+			{
+				name: `${pipe.fluid} · ${CONDUITS[pipe.tier].name}`,
+				detail: pipe.detail
+			}
+		);
 	}
-	return mergeScenes(kit.scene(), ...scenes);
+	return kit.scene(...scenes);
 }
 
 function pick(rigs: DeviceRig[], suffix: string): DeviceRig {
@@ -520,7 +748,8 @@ export function reagentScene(rigs: DeviceRig[]): Scene {
 			{ from: r2.device, to: r1.device, fluid: "水", tier: "ender", detail: "中和回水闭环，首充 36,000 L" },
 			{ from: e2.device, to: bath.device, fluid: "过硫酸钠", tier: "ender", detail: "每份粉碎矿 100 L" },
 			{ from: e1.device, to: tank, fluid: "氢", tier: "crystal", detail: "2,000 L/批，汇入制药储氢罐" },
-			{ from: e2.device, to: tank, fluid: "氢", tier: "crystal", detail: "2,000 L/批，汇入制药储氢罐" }
+			{ from: e2.device, to: tank, fluid: "氢", tier: "crystal", detail: "2,000 L/批，汇入制药储氢罐" },
+			{ from: r2.device, to: e2.device, fluid: "硫酸氢钠粉", tier: "item", detail: "直送电解机，不占频道" }
 		],
 		[{ id: tank, name: tank, detail: "优先供氟石氢洗，≥ 80% 溢流", x: 16, z: 4 }]
 	);
@@ -544,7 +773,7 @@ export function reagentScene(rigs: DeviceRig[]): Scene {
 		{ name: "氢 · 溢流回收管", detail: "≥ 80% 液位自动排往流体回收（氢），必装" }
 	);
 	kit.box([21, 0, 4], "o_stank", "recovery", { name: "流体回收（氢）", detail: "满罐溢流的终点" });
-	return mergeScenes(kit.scene(), scene);
+	return kit.scene(scene);
 }
 
 /** Steps 4 and 5: two isolated networks that only touch through interfaces. */
@@ -572,7 +801,7 @@ export function subnetScene(db: TopologyData, stage: string): Scene {
 		"inline",
 		{ detail: "进料支线" }
 	);
-	kit.plate([0, 0, 2], "back", "i_storage_bus", "inbus", WRITE_BUS(`进料 · 复用${stage}矿典过滤卡，优先级 0`));
+	kit.part("storage", [0, 0, 2], "back", "inbus", WRITE_BUS(`进料 · 复用${stage}矿典过滤卡，优先级 0`));
 	kit.block([0, 0, 1], "meInterface", "inport", BLANK_PORT("子网进料口，配置槽留空"));
 	kit.line(
 		"sub",
@@ -584,7 +813,7 @@ export function subnetScene(db: TopologyData, stage: string): Scene {
 		{ name: `${stage}子网线缆`, detail: `子网 ${subnet.channels} 频道，含终端 ${subnet.terminalChannels ?? subnet.channels}` }
 	);
 	// Return: the subnet writes back into the main network's blank interface.
-	kit.plate([8, 0, 0], "front", "i_storage_bus", "outbus", WRITE_BUS(`回送 · 优先级 +10，精确选满 ${subnet.outgoing.length} 种`), "sub");
+	kit.part("storage", [8, 0, 0], "front", "outbus", WRITE_BUS(`回送 · 优先级 +10，精确选满 ${subnet.outgoing.length} 种`));
 	kit.block([8, 0, 1], "meInterface", "outport", BLANK_PORT("主网回送口，配置槽留空"));
 	kit.line(
 		"main",
@@ -605,18 +834,11 @@ export function subnetScene(db: TopologyData, stage: string): Scene {
 	kit.block([4, 1, 0], "meDrive", "drive", { detail: `只插 ${subnet.cells?.length ?? 3} 张分区存储元件，禁止未分区通用盘` });
 	kit.cells([4, 1, 0], subnet.cells ?? []);
 	if (subnet.gate) {
-		kit.plate(
-			[6, 1, 0],
-			"front",
-			"i_emitter",
-			"emitter",
-			{
-				name: "ME标准发信器",
-				detail: `${displayName(subnet.gate.item)} ≥ ${formatCount(subnet.gate.threshold)} 份时输出红石`,
-				icon: "i_emitter"
-			},
-			"sub"
-		);
+		kit.part("emitter", [6, 1, 0], "front", "emitter", {
+			name: "ME标准发信器",
+			detail: `${displayName(subnet.gate.item)} ≥ ${formatCount(subnet.gate.threshold)} 份时输出红石`,
+			icon: "i_emitter"
+		});
 		kit.line(
 			"sub",
 			[
@@ -632,7 +854,7 @@ export function subnetScene(db: TopologyData, stage: string): Scene {
 		kit.line(
 			"redstone",
 			[
-				[6, 1, 0],
+				[6, 1.32, 0],
 				[6, 2, 0],
 				[10, 2, 0],
 				[10, 1, 0]
@@ -641,15 +863,15 @@ export function subnetScene(db: TopologyData, stage: string): Scene {
 			{ detail: `去${displayName(subnet.gate.target ?? subnet.gate.device ?? "门控设备")}的机器控制覆盖板` }
 		);
 	}
+	kit.fiber([-1, 0, 3], "back", "dense", "fiber", FIBER);
 	kit.line(
-		"fiber",
+		"sub",
 		[
-			[-1, 0, 3],
+			[0, 0, 0],
 			[-1, 0, 0],
-			[0, 0, 0]
+			[-1, 0, 2]
 		],
-		"fiber",
-		{ detail: "从主网取电，不传频道" }
+		"sub"
 	);
 	kit.line(
 		"sub",
@@ -683,10 +905,10 @@ export function bufferScene(): Scene {
 	const tower = (x: number, height: number, part: string, name: string, detail: string) => {
 		for (let y = 0; y < height; y++) kit.box([x, y, 0], "o_stank", part, { name, detail });
 	};
-	const cover = (at: Vec3, part: string, detail: string) =>
-		kit.plate(at, "back", "o_fluiddetector", part, { name: "流体探测覆盖板", detail, icon: "o_fluiddetector" });
+	const cover = (block: Vec3, part: string, detail: string) =>
+		kit.cover(block, "front", "o_fluiddetector", part, { name: "流体探测覆盖板", detail, icon: "o_fluiddetector" });
 	tower(0, 3, "hf", "HF 缓冲罐", "≥ 64,000 L，只收大化反 1 号的氢氟酸");
-	cover([0, 2, 1], "hfcover", "正向，阈值 32,000 L，控制工业电解机 6 号进液");
+	cover([0, 2, 0], "hfcover", "正向，阈值 32,000 L，控制工业电解机 6 号进液");
 	kit.line(
 		"ender",
 		[
@@ -710,14 +932,28 @@ export function bufferScene(): Scene {
 		[
 			[1, 1, 0],
 			[3, 1, 0],
-			[3, 1, 4]
+			[3, 0, 0],
+			[3, 0, 4]
 		],
 		"hf2",
 		{ name: "氢氟酸 · 优先级 2", detail: "工业电解机 6 号，余量 ≥ 32,000 L 才放行" }
 	);
+	kit.box([3, 0, 5], "o_controller", "e6", { name: "工业电解机 6 号", detail: "只画 1 格示意，上面装机器控制覆盖板" });
+	kit.line(
+		"redstone",
+		[
+			[0, 2, 1],
+			[0, 2, 3],
+			[3, 2, 3],
+			[3, 2, 5],
+			[3, 1, 5]
+		],
+		"hfgate",
+		{ detail: "氢氟酸余量 ≥ 32,000 L 时放行工业电解机 6 号" }
+	);
 	tower(8, 4, "water", "氟碳镧铈供水总罐", "≥ 128,000 L，溶解罐与搅拌机 2 号只从这里抽水");
-	cover([8, 1, 1], "wcover1", "反向，阈值 64,000 L，低于一半才补外水");
-	cover([8, 3, 1], "wcover2", "正向，阈值 112,000 L，触发溢流");
+	cover([8, 1, 0], "wcover1", "反向，阈值 64,000 L，低于一半才补外水");
+	cover([8, 3, 0], "wcover2", "正向，阈值 112,000 L，触发溢流");
 	kit.line(
 		"ender",
 		[
@@ -756,6 +992,26 @@ export function bufferScene(): Scene {
 		"wover",
 		{ name: "水 · 溢流", detail: "≥ 112,000 L 排往流体回收（水）" }
 	);
+	kit.line(
+		"redstone",
+		[
+			[8, 1, 1],
+			[8, 1, 2],
+			[6, 1, 2],
+			[6, 1, 3]
+		],
+		"refillgate",
+		{ detail: "去外部补水泵" }
+	);
+	kit.line(
+		"redstone",
+		[
+			[8, 3, 1],
+			[11, 3, 1]
+		],
+		"spillgate",
+		{ detail: "去溢流泵" }
+	);
 	return kit.scene();
 }
 
@@ -783,14 +1039,7 @@ export function crateScene(): Scene {
 			],
 			"sub"
 		);
-		kit.plate(
-			[x, 0, 1],
-			"back",
-			"i_storage_bus",
-			`bus${i}`,
-			{ name: "ME存储总线 · 双向", detail: `单物品白名单：${item}`, icon: "i_storage_bus" },
-			"sub"
-		);
+		kit.part("storage", [x, 0, 1], "back", `bus${i}`, { name: "ME存储总线 · 双向", detail: `单物品白名单：${item}`, icon: "i_storage_bus" });
 		kit.line(
 			"sub",
 			[
@@ -799,17 +1048,10 @@ export function crateScene(): Scene {
 			],
 			"sub"
 		);
-		kit.plate(
-			[x + 1, 1, 2],
-			"front",
-			"i_emitter",
-			`emitter${i}`,
-			{ name: "ME标准发信器", detail: `${item}达到 80% 时报警`, icon: "i_emitter" },
-			"sub"
-		);
+		kit.part("emitter", [x + 1, 1, 2], "front", `emitter${i}`, { name: "ME标准发信器", detail: `${item}达到 80% 时报警`, icon: "i_emitter" });
 	}
 	kit.block([-3, 0, 2], "meInterface", "inport", BLANK_PORT("接主网只写 ME存储总线"));
-	kit.plate([-4, 0, 2], "right", "i_storage_bus", "inbus", WRITE_BUS("洗净矿专存矿典过滤卡，优先级 0"));
+	kit.part("storage", [-4, 0, 2], "right", "inbus", WRITE_BUS("洗净矿专存矿典过滤卡，优先级 0"));
 	kit.line(
 		"main",
 		[
@@ -821,7 +1063,7 @@ export function crateScene(): Scene {
 		{ detail: "主网线缆，与子网分开走线" }
 	);
 	kit.block([9, 0, 2], "meInterface", "outport", BLANK_PORT("供主网只读取料"));
-	kit.plate([10, 0, 2], "left", "i_storage_bus", "readbus", {
+	kit.part("storage", [10, 0, 2], "left", "readbus", {
 		name: "ME存储总线 · 只读",
 		detail: "只选洗净的方铅矿矿石与洗净的闪锌矿矿石",
 		icon: "i_storage_bus"
@@ -834,15 +1076,14 @@ export function crateScene(): Scene {
 		],
 		"main"
 	);
+	kit.fiber([-2, 0, 5], "back", "main", "fiber", FIBER);
 	kit.line(
-		"fiber",
+		"sub",
 		[
-			[-4, 0, 3],
-			[-2, 0, 3],
-			[-2, 0, 2]
+			[-2, 0, 2],
+			[-2, 0, 4]
 		],
-		"fiber",
-		{ detail: "只传电，不传频道" }
+		"sub"
 	);
 	return kit.scene();
 }

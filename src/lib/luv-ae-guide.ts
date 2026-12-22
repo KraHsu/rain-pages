@@ -144,8 +144,11 @@ export const GUIDE_STEPS: GuideStep[] = [
 		],
 		parts: [
 			part("ctrl", "1 组", "3 个致密面，96 频道"),
-			{ icon: "cable_main", name: "ME致密智能线缆", qty: "按距离", note: "主干。普通支线每条不超过 8 频道" },
+			{ icon: "ae_dense_main", name: "ME致密智能线缆", qty: "按距离", note: "主干。普通支线每条不超过 8 频道" },
 			{ icon: "i_import_bus", name: "ME输入总线", qty: "1", note: "装红石卡，接投料缓冲箱" },
+			{ icon: "mc_comparator_on", name: "红石比较器", qty: "1", note: "贴投料缓冲箱" },
+			{ icon: "mc_redstone_lamp_on", name: "红石灯", qty: "1", note: "满箱报警" },
+			{ icon: "p_redstone_core_on", name: "绝缘红石导管", qty: "按距离", note: "停料信号" },
 			part("term", "1", "维护用"),
 			part("iface", "3", "外部补库与复投 1 个，成品归仓写入口与只读口各 1 个"),
 			part("bus", "2", "成品归仓：只写 1 只，只读 1 只"),
@@ -300,7 +303,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 			part("cell", "3–4"),
 			part("emitter", "2"),
 			{ icon: "o_stank", name: "制药储氢罐", qty: "1", note: "带流体探测覆盖板" },
-			{ icon: "p_item", name: "物品导管", qty: "1 条", note: "硫酸氢钠粉直连" }
+			{ icon: "p_item_core", name: "物品导管", qty: "1 条", note: "硫酸氢钠粉直连" }
 		],
 		rules: [PS_STAGE, "氟石氢洗"],
 		links: [
@@ -543,7 +546,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 			part("out", "3", "大化反 2 号、电解 1/2 号"),
 			part("drive", "1", "电解"),
 			part("cell", "1", "电解"),
-			{ icon: "p_pink", name: "晶化粉红史莱姆末影流体导管", qty: "按距离", note: "铟富集溶液，也可用晶化合金" }
+			{ icon: "p_pink_core", name: "晶化粉红史莱姆末影流体导管", qty: "按距离", note: "铟富集溶液，也可用晶化合金" }
 		],
 		rules: ["洗净矿专存", ELECTRO_STAGE],
 		links: [

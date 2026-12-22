@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
-import { BLOCKS, HATCHES, STRUCTURES, placeHatches, serviceHatches, structureBom } from "../src/lib/luv-ae-3d.ts";
+import { BLOCKS, HATCHES, STRUCTURES, placeHatches, serviceHatches, structureBom, textureLayers } from "../src/lib/luv-ae-3d.ts";
 import { GUIDE_STEPS, parsePipes, pipesOf } from "../src/lib/luv-ae-guide.ts";
 import { buildQuads } from "../src/lib/luv-ae-mesh.ts";
 import { rigScene, stageRigs } from "../src/lib/luv-ae-scenes.ts";
@@ -68,9 +68,89 @@ test("场景与清单引用的贴图都存在，贴图目录保持轻量", () =>
 			for (const part of scene.parts) used.add(part.icon);
 		}
 	}
-	for (const tex of used) if (tex) assert.ok(existsSync(new URL(`textures/${tex}.png`, dir)), tex);
+	const files = new Set([...used].filter(Boolean).flatMap(tex => textureLayers(tex).map(layer => `${layer.name}.png`)));
+	for (const file of files) assert.ok(existsSync(new URL(`textures/${file}`, dir)), file);
+	assert.deepEqual(
+		readdirSync(new URL("textures/", dir)).filter(f => f.endsWith(".png") && !files.has(f)),
+		[],
+		"未使用的贴图"
+	);
+	console.log(
+		readdirSync(new URL("textures/", dir))
+			.filter(f => f.endsWith(".png") && !files.has(f))
+			.join("\n")
+	);
 	const bytes = readdirSync(new URL("textures/", dir)).reduce((sum, f) => sum + statSync(new URL(`textures/${f}`, dir)).size, 0);
 	assert.ok(bytes < 64 * 1024, `${bytes}`);
+});
+
+const PX = 1 / 16;
+const near = (a, b) => Math.abs(a - b) < 0.01;
+const sceneOf = id => {
+	const [stepId, sceneId] = id.split("/");
+	const step = GUIDE_STEPS.find(s => s.id === stepId);
+	return step.scenes.find(s => s.id === sceneId).build({ db, graphs, rigs: step.stages.flatMap(rigsOf) });
+};
+const boxesWith = (scene, tex) => scene.voxels.filter(v => v.skin && Object.values(v.skin).some(s => s?.tex?.includes(tex)));
+/** Box size as [cross section, length along its direction]. */
+const shapeOf = ({ size, skin }) => {
+	const axis = { left: 0, right: 0, top: 1, bottom: 1, front: 2, back: 2 }[skin.toward];
+	return [size[(axis + 1) % 3], size[axis]];
+};
+
+test("线缆与导管按游戏尺寸绘制", () => {
+	const hub = sceneOf("hub/hub");
+	assert.ok(boxesWith(hub, "ae_covered_main").every(v => near(shapeOf(v)[0], 6 * PX)));
+	assert.ok(boxesWith(hub, "ae_dense_main").every(v => near(shapeOf(v)[0], 10 * PX)));
+	for (const id of ["hub/hub", "reagent/loop", "bastnasite/buffers", "indium/chain"]) {
+		const tubes = sceneOf(id).voxels.filter(v => v.skin?.side.tile === 0.5);
+		assert.ok(tubes.length, id);
+		for (const tube of tubes) assert.ok(shapeOf(tube)[0] >= 0.18 && shapeOf(tube)[0] < 0.19, id);
+		assert.ok(boxesWith(sceneOf(id), "p_connector").length >= 2, id);
+	}
+});
+
+test("总线、终端、发信器、石英纤维、覆盖板与比较器按游戏尺寸绘制", () => {
+	const shapes = (scene, part) =>
+		scene.voxels
+			.filter(v => v.part === part && v.skin)
+			.map(shapeOf)
+			.map(([width, length]) => [Math.round((width / PX) * 10) / 10, Math.round((length / PX) * 10) / 10]);
+	const hub = sceneOf("hub/hub");
+	assert.deepEqual(shapes(hub, "bus0"), [
+		[6, 3],
+		[12, 1],
+		[10, 1]
+	]);
+	assert.deepEqual(shapes(hub, "import"), [
+		[6, 3],
+		[10, 2]
+	]);
+	assert.deepEqual(shapes(hub, "terminal"), [
+		[6, 3],
+		[12, 2]
+	]);
+	assert.deepEqual(shapes(hub, "fiber0")[0], [4, 6]);
+	assert.deepEqual(shapes(hub, "comparator")[0], [16, 2]);
+	assert.deepEqual(shapes(sceneOf("monazite/subnet"), "emitter").slice(0, 2), [
+		[4, 2],
+		[2, 5]
+	]);
+	const buffers = sceneOf("bastnasite/buffers");
+	assert.deepEqual(shapes(buffers, "hfcover"), [[16, 1]]);
+	assert.equal(boxesWith(buffers, "ae_covered").length, 0);
+});
+
+test("管身贴图沿管子走向，任何方向都一样", () => {
+	for (const toward of ["left", "right", "top", "bottom", "front", "back"]) {
+		const axis = { left: 0, right: 0, top: 1, bottom: 1, front: 2, back: 2 }[toward];
+		const size = [0.2, 0.2, 0.2];
+		size[axis] = 2;
+		const scene = { voxels: [{ at: [0, 0, 0], size, part: "tube", skin: { toward, side: { tex: "p_ender", tile: 0.5 } } }], parts: [] };
+		const sides = buildQuads(scene).filter(q => q.uv[0] === 0 && Math.abs(q.corners[1][axis] - q.corners[0][axis]) > 0.3);
+		assert.equal(sides.length, 16, toward);
+		for (const quad of sides) assert.deepEqual(quad.uv, [0, 0, 1, 1]);
+	}
 });
 
 test("教程覆盖全部环节，任务编号唯一，链接与规则有效", () => {

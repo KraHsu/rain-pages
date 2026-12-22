@@ -1,5 +1,16 @@
 /** Turns a scene into textured quads. Shared by the WebGL viewer and by the flat canvas drawing used without WebGL. */
-import { BLOCKS, FACE_NORMALS, textureUrl, type BlockLook, type Face, type Scene, type Vec3, type Voxel } from "./luv-ae-3d.ts";
+import {
+	BLOCKS,
+	FACE_NORMALS,
+	textureLayers,
+	textureUrl,
+	type BlockLook,
+	type Face,
+	type Scene,
+	type Skin,
+	type Vec3,
+	type Voxel
+} from "./luv-ae-3d.ts";
 
 export interface Quad {
 	/** Bottom-left, bottom-right, top-right, top-left as seen from outside. */
@@ -38,8 +49,69 @@ const AXES: Record<Face, { u: [number, 1 | -1]; v: [number, 1 | -1] }> = {
 
 const lookOf = (voxel: Voxel): BlockLook | undefined => (voxel.block ? BLOCKS[voxel.block] : undefined);
 
-/** Small boxes sample the middle of the texture; long runs repeat it. */
-const span = (length: number): [number, number] => (length < 1 ? [0.5 - length / 2, 0.5 + length / 2] : [0, length]);
+type Corners = Quad["corners"];
+
+function faceCorners(at: Vec3, size: Vec3, face: Face): Corners {
+	const n = FACE_NORMALS[face];
+	const { u, v } = AXES[face];
+	const normal = n.findIndex(c => c !== 0);
+	const corner = (su: 0 | 1, sv: 0 | 1): Vec3 => {
+		const p: Vec3 = [...at];
+		if (n[normal] > 0) p[normal] += size[normal];
+		if ((u[1] > 0 ? su : 1 - su) === 1) p[u[0]] += size[u[0]];
+		if ((v[1] > 0 ? sv : 1 - sv) === 1) p[v[0]] += size[v[0]];
+		return p;
+	};
+	return [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
+}
+
+const windowOf = ({ px: [x0, y0, x1, y1] = [0, 0, 16, 16] }: Skin): Quad["uv"] => [x0 / 16, 1 - y1 / 16, x1 / 16, 1 - y0 / 16];
+
+/** Turn a face so that the texture's right-hand side, or its top for upright skins, points along the box. */
+function alongAxis(corners: Corners, axis: number, sign: number, upright = false): Corners {
+	for (let turn = 0; turn < 4; turn++) {
+		const next = corners[(turn + (upright ? 3 : 1)) % 4];
+		if ((next[axis] - corners[turn][axis]) * sign > 0) return [0, 1, 2, 3].map(i => corners[(turn + i) % 4]) as Corners;
+	}
+	return corners;
+}
+
+/** Quads of one face of a directed box: plain windows on the ends, repeats along the sides. */
+function skinFace(voxel: Voxel, size: Vec3, face: Face): Pick<Quad, "corners" | "uv" | "tex">[] {
+	const skin = voxel.skin;
+	if (!skin) return [];
+	const direction = FACE_NORMALS[skin.toward];
+	const axis = direction.findIndex(c => c !== 0);
+	const sign = direction[axis];
+	const facing = FACE_NORMALS[face][axis];
+	if (facing) {
+		const end = skin.end ?? skin.side;
+		const look = facing === sign ? end : (skin.tail ?? end);
+		return [{ corners: faceCorners(voxel.at, size, face), uv: windowOf(look), tex: look.tex }];
+	}
+	const { tex, tile, upright } = skin.side;
+	const [u0, v0, u1, v1] = windowOf(skin.side);
+	const start = voxel.at[axis];
+	const length = size[axis];
+	const piece = (from: number, to: number, uv: Quad["uv"], direction: number) => {
+		const at: Vec3 = [...voxel.at];
+		const part: Vec3 = [...size];
+		at[axis] = from;
+		part[axis] = to - from;
+		return { corners: alongAxis(faceCorners(at, part, face), axis, direction, upright), uv, tex };
+	};
+	if (tile === "cell") {
+		const pieces = [];
+		for (let cell = Math.floor(start + 1e-6); cell < start + length - 1e-6; cell++) {
+			const from = Math.max(start, cell);
+			const to = Math.min(start + length, cell + 1);
+			pieces.push(piece(from, to, [from - cell, v0, to - cell, v1], 1));
+		}
+		return pieces;
+	}
+	const count = tile ? Math.max(1, Math.round(length / tile)) : 1;
+	return Array.from({ length: count }, (_, i) => piece(start + (length * i) / count, start + (length * (i + 1)) / count, [u0, v0, u1, v1], sign));
+}
 
 export function buildQuads(scene: Scene, { selected = "", maxY = Infinity }: QuadOptions = {}): Quad[] {
 	const visible = scene.voxels.filter(v => v.at[1] < maxY);
@@ -51,39 +123,27 @@ export function buildQuads(scene: Scene, { selected = "", maxY = Infinity }: Qua
 		const look = lookOf(voxel);
 		const size = voxel.size ?? [1, 1, 1];
 		const lit = isLit(voxel);
+		const tint = voxel.tint ?? look?.tint;
+		const open = Boolean(look?.open);
+		const fluid = Boolean(look?.fluid);
 		for (const face of FACES) {
 			const n = FACE_NORMALS[face];
 			if (!voxel.size) {
 				const next = grid.get(voxel.at.map((c, i) => c + n[i]).join());
 				if (next && isLit(next) === lit && (!lookOf(next)?.open || next.block === voxel.block)) continue;
 			}
-			const { u, v } = AXES[face];
-			const corner = (su: 0 | 1, sv: 0 | 1): Vec3 => {
-				const p: Vec3 = [...voxel.at];
-				const normal = n.findIndex(c => c !== 0);
-				if (n[normal] > 0) p[normal] += size[normal];
-				if ((u[1] > 0 ? su : 1 - su) === 1) p[u[0]] += size[u[0]];
-				if ((v[1] > 0 ? sv : 1 - sv) === 1) p[v[0]] += size[v[0]];
-				return p;
-			};
-			const corners: Quad["corners"] = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
-			const [u0, u1] = span(size[u[0]]);
-			const [v0, v1] = span(size[v[0]]);
+			const base = { face, part: voxel.part, lit };
+			if (voxel.skin) {
+				for (const quad of skinFace(voxel, size, face)) quads.push({ ...base, ...quad, tint, open, fluid, level: 0 });
+				continue;
+			}
+			const corners = faceCorners(voxel.at, size, face);
 			const vertical = face === "top" || face === "bottom";
 			const tex = look ? ((vertical ? look.top : face === "front" ? look.front : undefined) ?? look.tex) : (voxel.tex ?? "metal");
-			const base = { corners, face, part: voxel.part, lit };
-			quads.push({
-				...base,
-				uv: [u0, v0, u1, v1],
-				tex,
-				tint: voxel.tint ?? look?.tint,
-				open: Boolean(look?.open),
-				fluid: Boolean(look?.fluid),
-				level: 0
-			});
+			quads.push({ ...base, corners, uv: [0, 0, 1, 1], tex, tint, open, fluid, level: 0 });
 			if (voxel.decal?.face === face) {
 				for (const [i, decal] of voxel.decal.tex.entries())
-					quads.push({ ...base, uv: [0, 0, 1, 1], tex: decal, tint: voxel.decal.tint, open: true, fluid: false, level: i + 1 });
+					quads.push({ ...base, corners, uv: [0, 0, 1, 1], tex: decal, tint: voxel.decal.tint, open: true, fluid: false, level: i + 1 });
 			}
 		}
 	}
@@ -92,41 +152,66 @@ export function buildQuads(scene: Scene, { selected = "", maxY = Infinity }: Qua
 
 /* ---------- Textures ---------- */
 
-/** Cable textures are drawn on nothing; as solid boxes they need a jacket behind the pattern. */
-const JACKET = new Map([
-	["cable_main", "#3b2a5c"],
-	["cable_sub", "#5c2450"],
-	["i_fiber", "#8a8172"],
-	["me_controller", "#2b2340"]
-]);
+const images = new Map<string, Promise<HTMLImageElement>>();
 const cache = new Map<string, Promise<HTMLCanvasElement>>();
 
-export function loadTexture(name: string): Promise<HTMLCanvasElement> {
-	let hit = cache.get(name);
+function loadImage(name: string): Promise<HTMLImageElement> {
+	let hit = images.get(name);
 	if (!hit) {
 		hit = new Promise((resolve, reject) => {
 			const image = new Image();
-			image.onload = () => {
-				const canvas = document.createElement("canvas");
-				canvas.width = image.naturalWidth;
-				canvas.height = image.naturalHeight;
-				const ctx = canvas.getContext("2d");
-				if (!ctx) return reject(new Error("2D canvas unavailable"));
-				const jacket = JACKET.get(name);
-				if (jacket) {
-					ctx.fillStyle = jacket;
-					ctx.fillRect(0, 0, canvas.width, canvas.height);
-				}
-				ctx.drawImage(image, 0, 0);
-				resolve(canvas);
-			};
+			image.onload = () => resolve(image);
 			image.onerror = () => {
-				cache.delete(name);
+				images.delete(name);
 				reject(new Error(`贴图加载失败：${name}`));
 			};
 			image.src = textureUrl(name);
 		});
-		cache.set(name, hit);
+		images.set(name, hit);
+	}
+	return hit;
+}
+
+function sheet(size: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+	const canvas = document.createElement("canvas");
+	canvas.width = size;
+	canvas.height = size;
+	const ctx = canvas.getContext("2d");
+	if (!ctx) throw new Error("2D canvas unavailable");
+	ctx.imageSmoothingEnabled = false;
+	return [canvas, ctx];
+}
+
+/** Stack the layers of a texture name on one canvas. */
+async function compose(tex: string): Promise<HTMLCanvasElement> {
+	const layers = textureLayers(tex);
+	const loaded = await Promise.all(layers.map(layer => loadImage(layer.name)));
+	const size = Math.max(...loaded.map(image => image.naturalWidth));
+	const [canvas, ctx] = sheet(size);
+	for (const [i, image] of loaded.entries()) {
+		const { tint } = layers[i];
+		if (!tint) {
+			ctx.drawImage(image, 0, 0, size, size);
+			continue;
+		}
+		const [tinted, brush] = sheet(size);
+		brush.drawImage(image, 0, 0, size, size);
+		brush.globalCompositeOperation = "source-in";
+		brush.fillStyle = tint;
+		brush.fillRect(0, 0, size, size);
+		brush.globalCompositeOperation = "multiply";
+		brush.drawImage(image, 0, 0, size, size);
+		ctx.drawImage(tinted, 0, 0);
+	}
+	return canvas;
+}
+
+export function loadTexture(tex: string): Promise<HTMLCanvasElement> {
+	let hit = cache.get(tex);
+	if (!hit) {
+		hit = compose(tex);
+		hit.catch(() => cache.delete(tex));
+		cache.set(tex, hit);
 	}
 	return hit;
 }

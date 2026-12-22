@@ -57,6 +57,7 @@ export const BLOCKS = {
 	centrifuge: { name: "离心机机械方块", tex: "c_centrifuge" },
 	thermal: { name: "热处理机械方块", tex: "c_thermal" },
 	electrolyzer: { name: "电解机机械方块", tex: "c_electrolyzer" },
+	redstoneLamp: { name: "红石灯", tex: "mc_redstone_lamp_on" },
 	coil: { name: "白铜线圈方块", tex: "coil" },
 	coilTpv: { name: "钛铂钒合金线圈方块", tex: "coil_tpv" },
 	solenoid: { name: "EV螺线管超导线圈", tex: "solenoid", top: "solenoid_top" },
@@ -75,7 +76,7 @@ export const BLOCKS = {
 	water: { name: "水", tex: "water", open: true, fluid: true },
 	hullHv: { name: "HV 机器外壳", tex: "hull_hv" },
 	hullIv: { name: "IV 机器外壳", tex: "hull_iv" },
-	meController: { name: "ME控制器", tex: "me_controller", front: "me_controller" },
+	meController: { name: "ME控制器", tex: "me_fluix+me_controller", front: "me_fluix+me_controller" },
 	meDrive: { name: "ME驱动器", tex: "me_drive_side", front: "me_drive" },
 	meInterface: { name: "ME接口", tex: "me_interface" },
 	drawer: { name: "锁定抽屉", tex: "drawer_side", front: "drawer" },
@@ -534,6 +535,28 @@ export function structureOf(machine: string): StructureId | undefined {
 /* ---------- Voxels ---------- */
 
 /** One box in the scene. Coordinates are block units; +x is right, +y is up, +z is toward the viewer. */
+/** Texture of one side of a box. Pixel windows count from the top left on a 16-pixel grid, whatever the file's size. */
+export interface Skin {
+	/** Texture name. `a+b` stacks b on a; `a*#rrggbb` multiplies a layer. */
+	tex: string;
+	/** Window `[left, top, right, bottom]`; the whole texture by default. */
+	px?: [number, number, number, number];
+	/** Along the box: blocks per repeat, or `cell` to line up with the block grid like in game. Stretched once by default. */
+	tile?: number | "cell";
+	/** The texture's top points along the box instead of its right-hand side. */
+	upright?: boolean;
+}
+
+/** Skins of a box that has a direction, such as a pipe or a bus. Side textures always run along `toward`. */
+export interface BoxSkin {
+	toward: Face;
+	side: Skin;
+	/** Face at the `toward` end; defaults to the side skin. */
+	end?: Skin;
+	/** Face at the other end; defaults to `end`. */
+	tail?: Skin;
+}
+
 export interface Voxel {
 	at: Vec3;
 	/** Size in blocks. Omitted for a full block. */
@@ -541,6 +564,7 @@ export interface Voxel {
 	block?: BlockId;
 	/** Texture for boxes that are not catalogue blocks, such as cables and conduits. */
 	tex?: string;
+	skin?: BoxSkin;
 	tint?: string;
 	/** Decals drawn over one face. */
 	decal?: { face: Face; tex: string[]; tint?: string };
@@ -768,4 +792,11 @@ export function sceneBounds(scene: Scene): { min: Vec3; max: Vec3 } {
 }
 
 /** Fixed name used by every texture on the page. */
+/** Files behind a texture name, bottom layer first. */
+export const textureLayers = (tex: string) =>
+	tex.split("+").map(layer => {
+		const [name, tint] = layer.split("*");
+		return { name, tint };
+	});
+
 export const textureUrl = (name: string) => `/works/luv-ae/textures/${name}.png`;
