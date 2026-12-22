@@ -2,9 +2,12 @@
 import ReactorWiring from "./ReactorWiring.svelte";
 import SetupBadge from "./SetupBadge.svelte";
 import MonaziteStorage from "./MonaziteStorage.svelte";
+import Scene3D from "./Scene3D.svelte";
 import type { GraphPick } from "./BlueprintGraph.svelte";
 import { BAST_STAGE, EXTERNAL_NAME, MONO_STAGE, STOCK_STAGE, displayName, endpointUrl, formatChance, formatQty, matchLabel, subnetPath, type RareEarthIO, type RecipeSetup, type TopologyData, type TransportEdge } from "$lib/luv-ae";
 import { graphEdgesWithLoops, WIRE_KINDS, type GraphModel } from "$lib/luv-ae-graph";
+import { deviceRig, rigScene } from "$lib/luv-ae-scenes";
+import { stepOfStage } from "$lib/luv-ae-guide";
 
 interface Props {
 	db: TopologyData;
@@ -77,6 +80,10 @@ let subnet = $derived(db.stages[subnetStage]?.network.itemSubnet);
 let subnetCellCount = $derived(subnet?.cells?.length || (subnet?.incoming.length ? 1 : 0) + (subnet?.internal.length ? 1 : 0));
 let localInput = $derived(model.edges.find(e => e.kind === "subnet" && e.dst === node?.id));
 let members = $derived(node?.general ? db.stages[node.id.split("-")[0]]?.network.parallel : undefined);
+/** The machine as built in game, with the hatches this stage needs. */
+let rig = $derived(node?.role === "machine" ? deviceRig(db, model, node) : undefined);
+let rigView = $derived(rig && rigScene(rig));
+let rigStep = $derived(rig && stepOfStage(rig.device.split("-")[0]));
 let hostStage = $derived(node && dutyKey === GENERAL ? node.id.split("-")[0] : "");
 let reactorEntry = $derived.by(() => {
 	if (!node) return undefined;
@@ -192,6 +199,12 @@ function outputsOf(ref: string): TransportEdge[][] {
 		<h3 class="text-lg font-bold leading-snug wrap-anywhere">{displayName(node.title)}</h3>
 		{#if members?.length}
 			<p class="text-xs text-secondary leading-relaxed">同配置并行 {members.length} 台 · {members.join("、")} 号。每批用量按单台计算。</p>
+		{/if}
+		{#if rig && rigView}
+			<Scene3D scene={rigView} label={displayName(rig.device)} compact />
+			{#if rigStep}
+				<a href={`#guide/${rigStep.id}/${rig.device}`} class="btn-outline justify-center text-xs">在搭建教程中放大查看</a>
+			{/if}
 		{/if}
 		{#if duties.length > 1}
 			<div class="flex flex-col gap-1.5">

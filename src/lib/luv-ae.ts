@@ -321,7 +321,7 @@ export interface TopologyData {
 	transport: TransportData;
 }
 
-export type ViewTab = "home" | "unit" | "links" | "supply" | "ore" | "cards";
+export type ViewTab = "home" | "unit" | "links" | "supply" | "ore" | "cards" | "guide";
 
 export const MONO_STAGE = "独居石处理";
 export const BAST_STAGE = "氟碳镧铈矿处理";
@@ -373,7 +373,8 @@ export const TABS: { key: ViewTab; label: string; icon: `${string}--${string}` }
 	{ key: "links", label: "物料连线", icon: "lucide--cable" },
 	{ key: "supply", label: "外部网络", icon: "lucide--waypoints" },
 	{ key: "ore", label: "矿物追踪", icon: "lucide--search" },
-	{ key: "cards", label: "矿典过滤卡", icon: "lucide--filter" }
+	{ key: "cards", label: "矿典过滤卡", icon: "lucide--filter" },
+	{ key: "guide", label: "搭建教程", icon: "lucide--hammer" }
 ];
 
 export const SAMPLE_ORE_SUFFIXES = [
@@ -548,7 +549,7 @@ export function parseHash(rawHash: string): ParsedRoute {
 		p2 = "药剂自补";
 	}
 
-	const validTabs: ViewTab[] = ["home", "unit", "links", "supply", "ore", "cards"];
+	const validTabs: ViewTab[] = ["home", "unit", "links", "supply", "ore", "cards", "guide"];
 	const view: ViewTab = validTabs.includes(v as ViewTab) ? (v as ViewTab) : "home";
 	return { view, param1: p1, param2: p2, param3: p3, param4: p4 };
 }

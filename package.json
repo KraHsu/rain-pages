@@ -48,6 +48,7 @@
 		"astro": "^7.4.14",
 		"svelte": "^5.60.2",
 		"tailwindcss": "^4.3.5",
+		"three": "0.188.0",
 		"typescript": "^6.0.3"
 	},
 	"devDependencies": {
@@ -55,6 +56,7 @@
 		"@biomejs/biome": "2.6.10",
 		"@types/css-tree": "^3.2.0",
 		"@types/node": "^26.6.11",
+		"@types/three": "^0.188.0",
 		"css-tree": "^3.2.1",
 		"unifont": "^1.0.3"
 	}

@@ -70,7 +70,7 @@ export const catalog: PageItem[] = [
 		mode: "astro",
 		tags: ["GTNH", "AE2", "拓扑设计"],
 		icon: "lucide--network",
-		updatedAt: "2026-12-20",
+		updatedAt: "2026-12-22",
 		featured: true,
 		status: "stable"
 	}

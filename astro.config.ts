@@ -49,7 +49,9 @@ export default defineConfig({
 	site: siteConfig.site,
 	trailingSlash: "ignore",
 	vite: {
-		plugins: [tailwindcss(), publicPagesIndexPlugin()]
+		plugins: [tailwindcss(), publicPagesIndexPlugin()],
+		// three.js is one ~550 kB chunk that only /works/luv-ae loads, on demand.
+		build: { chunkSizeWarningLimit: 600 }
 	},
 	integrations: [svelte(), sitemap()],
 	fonts: [
