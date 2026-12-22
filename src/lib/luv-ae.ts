@@ -7,6 +7,11 @@ export interface RecipeSetup {
 	mode?: string;
 	note?: string;
 	heat?: number;
+	eut?: number;
+	minEnergy?: string;
+	recEnergy?: string;
+	fluidHatches?: string;
+	pipeTier?: string;
 }
 
 export interface StageInfo {
@@ -36,6 +41,22 @@ export interface ReactorPlan {
 	notes: string[];
 }
 
+export interface SubnetCellSpec {
+	label: string;
+	size?: string;
+	equalDistribution?: boolean;
+	items: string[];
+	note?: string;
+}
+
+export interface SubnetGateSpec {
+	item: string;
+	threshold: number;
+	target?: string;
+	device?: string;
+	note?: string;
+}
+
 export interface StageNetwork {
 	reactors?: ReactorPlan[];
 	parallel?: string[];
@@ -45,14 +66,23 @@ export interface StageNetwork {
 		incoming: string[];
 		internal: string[];
 		outgoing: string[];
-		standalone: string;
+		cells?: SubnetCellSpec[];
+		gate?: SubnetGateSpec;
 		channels: number;
+		terminalChannels?: number;
 		mainChannels: number;
+		controller?: string;
+		standalone?: string;
+		note?: string;
 	};
 	subnet: string;
 	machine: string;
 	port: string;
 	note: string;
+	subnetChannels?: string;
+	mainChannels?: number;
+	storage?: string;
+	split?: Record<string, string[]>;
 }
 
 export interface RouteEdge {
@@ -304,17 +334,25 @@ export const EXTERNAL_NAME = "外部网络";
 export const RECOVERY_NAME = "流体回收";
 export const PS_REAGENT_PATH = `unit/${PS_STAGE}/药剂自补`;
 
+/** Replace GTNH custom PUA glyph U+E90A (Flerovium) with standard CJK 鈇 for web display. */
+export function displayName(text: string): string {
+	return text.includes("\uE90A") ? text.replaceAll("\uE90A", "鈇") : text;
+}
+
 /** Rank a normalized query without treating legacy display names as item identifiers. */
 export function itemSearchScore(routes: TopologyData["routes"], item: Pick<RouteItem, "name" | "id" | "tag">, query: string): number {
-	const name = item.name.toLowerCase();
+	const q = displayName(query);
+	const rawName = item.name.toLowerCase();
+	const name = displayName(rawName);
 	const id = item.id.toLowerCase();
 	const tag = item.tag?.toLowerCase();
-	if (name === query || id === query || tag === query) return 3;
-	let partial = name.includes(query) || id.includes(query) || tag?.includes(query);
+	if (rawName === query || name === q || id === query || tag === query) return 3;
+	let partial = rawName.includes(query) || name.includes(q) || id.includes(query) || tag?.includes(query);
 	for (const alias of routes.aliases?.[item.id] ?? []) {
-		const old = alias.toLowerCase();
-		if (old === query) return 2;
-		partial ||= old.includes(query);
+		const rawOld = alias.toLowerCase();
+		const old = displayName(rawOld);
+		if (rawOld === query || old === q) return 2;
+		partial ||= rawOld.includes(query) || old.includes(q);
 	}
 	return partial ? 1 : 0;
 }
@@ -335,7 +373,7 @@ export const TABS: { key: ViewTab; label: string; icon: `${string}--${string}` }
 	{ key: "links", label: "物料连线", icon: "lucide--cable" },
 	{ key: "supply", label: "外部网络", icon: "lucide--waypoints" },
 	{ key: "ore", label: "矿物追踪", icon: "lucide--search" },
-	{ key: "cards", label: "矿典卡", icon: "lucide--filter" }
+	{ key: "cards", label: "矿典过滤卡", icon: "lucide--filter" }
 ];
 
 export const SAMPLE_ORE_SUFFIXES = [
@@ -349,6 +387,7 @@ export const SAMPLE_ORE_SUFFIXES = [
 	"Thorium",
 	"Pitchblende",
 	"Uraninite",
+	"Tantalite",
 	"Diamond"
 ];
 
@@ -394,8 +433,8 @@ export const RARE_LINES: Record<string, RareLineMeta> = {
 
 export const DOWNLOAD_FILES: { file: string; label: string; ext: string; openNewTab?: boolean }[] = [
 	{ file: "/works/luv-ae/overview.html", label: "简明网络总览", ext: "HTML", openNewTab: true },
-	{ file: "/works/luv-ae/retrofit.md", label: "AE 主网改造清单", ext: "MD" },
-	{ file: "/works/luv-ae/filters.txt", label: "矿典规则", ext: "TXT" },
+	{ file: "/works/luv-ae/retrofit.md", label: "LuV 矿处施工与验收手册", ext: "MD" },
+	{ file: "/works/luv-ae/filters.txt", label: "矿典过滤卡与分区白名单", ext: "TXT" },
 	{ file: "/works/luv-ae/item-names.csv", label: "支线物品名对照（简体中文）", ext: "CSV" },
 	{ file: "/works/luv-ae/fluid-pipes.csv", label: "流体接线与单批用量", ext: "CSV" },
 	{ file: "/works/luv-ae/transport.csv", label: "物品与流体连线", ext: "CSV" },
@@ -439,10 +478,16 @@ export function formatChance(chance: number): string {
 	return chance < 10000 ? ` · ${chance / 100}%` : "";
 }
 
+/** Deep-link directly to the physical host blueprint and recipe tab for a transport node key. */
+export function deviceUrl(db: TopologyData, key: string): string {
+	const node = db.transport.nodes[key];
+	return node ? `unit/${node.host}/工序/${key}` : endpointUrl(db, key);
+}
+
 /** Where a transport endpoint (machine key, stage or store name) lives in the app. */
 export function endpointUrl(db: TopologyData, key: string): string {
 	const node = db.transport.nodes[key];
-	if (node) return node.url;
+	if (node) return node.host !== node.stage ? `unit/${node.host}/工序/${key}` : node.url;
 	if (db.stages[key]) return `unit/${key}`;
 	if (key === HUB_NAME) return "home";
 	if (key === "制药储氢罐") return PS_REAGENT_PATH;
@@ -466,7 +511,7 @@ export function formatDose(edge: Pick<SupplyEdge, "qty" | "form">): string {
 }
 
 export function formatIoAmount(io: Pick<RareEarthIO, "name" | "qty" | "fluid" | "chance">): string {
-	const base = `${io.name}${io.fluid ? ` ${formatCount(io.qty)} L` : ` ×${formatCount(io.qty)}`}`;
+	const base = `${displayName(io.name)}${io.fluid ? ` ${formatCount(io.qty)} L` : ` ×${formatCount(io.qty)}`}`;
 	return io.chance < 10000 ? `${base}（${io.chance / 100}%）` : base;
 }
 

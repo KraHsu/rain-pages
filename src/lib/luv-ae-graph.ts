@@ -8,6 +8,7 @@
 import {
 	EXTERNAL_NAME,
 	HUB_NAME,
+	PS_REAGENT_PATH,
 	RECOVERY_NAME,
 	STOCK_STAGE,
 	formatCount,
@@ -151,8 +152,9 @@ export function stageDevices(db: TopologyData, stage: string): string[] {
 	const info = db.stages[stage];
 	if (!info?.setup) return [];
 	// Identical parallel units share one card and one set of edges, including shared recipes.
-	const { parallel } = info.network;
+	const { parallel, gases } = info.network;
 	if (parallel?.length) return [`${stage}-${info.setup.machine}-${parallel[0]}–${parallel.at(-1)}号`];
+	if (gases?.length) return gases.map((_, i) => `${stage}-${info.setup!.machine}-${i + 1}号`);
 	const text = info.network.machine;
 	const numbered = /^(.+?)\s*(\d+)(?:\s*[–-]\s*(\d+))?\s*号$/.exec(text);
 	if (numbered) {
@@ -185,11 +187,13 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		n.id.includes("@") ||
 		n.id === HUB_NAME ||
 		n.id === RECOVERY_NAME ||
+		(n.kind === "store" && typeof n.url === "string" && n.url.startsWith("unit/") && n.url.split("/")[1] !== stage) ||
 		(n.id !== stage && (Boolean(db.stages[n.id]) || n.id === STOCK_STAGE));
 	const macroOf = (n: RawGraphNode): string => {
 		if (n.kind === "shared" && n.host) return n.host;
 		if (n.id.startsWith("outside:")) return n.sub;
 		if (n.id.includes("@")) return n.id.split("@")[0];
+		if (n.kind === "store" && n.url?.startsWith("unit/")) return n.url.split("/")[1];
 		if (n.kind === "source" && !db.stages[n.id] && n.id !== EXTERNAL_NAME) return n.title;
 		return n.id;
 	};
@@ -201,6 +205,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		const ref = n.ref ?? (n.id.startsWith("outside:") ? n.id.slice("outside:".length) : undefined);
 		const device = ref ? tr.nodes[ref] : undefined;
 		if (device) return { name: device.device, host: device.host };
+		if (n.kind === "store") return { name: n.id, host: macro };
 		const devices = stageDevices(db, macro);
 		return { name: devices.length === 1 ? devices[0] : macro, host: macro };
 	};
@@ -326,7 +331,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		if (src === "interface" && kind === "item") {
 			// A single recipient takes everything the upstream card allows. Only splits need filter labels.
 			if (interfaceTargets.size === 1) label = "";
-		} else if (labels.length > 2 && src !== "subnet") {
+		} else if (labels.length > 2 && !(src === "subnet" && kind === "subnet")) {
 			label = `${labels[0].split(/等| · /)[0]}等 ${labels.length} 组`;
 		}
 		return { src, dst, kind, label, detail: details.join("\n") };
@@ -352,7 +357,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 							extra: n.extra,
 							role: n.kind === "hub" ? "hub" : n.kind === "machine" ? "machine" : "store",
 							stage,
-							url: n.url,
+							url: id === "制药储氢罐" ? PS_REAGENT_PATH : n.url,
 							row: 0,
 							col: 0
 						};
@@ -401,12 +406,13 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		if (name === EXTERNAL_NAME) return { ...base, role: "source", sub: "独立供料", url: `supply/环节/${stage}` };
 		if (name === RECOVERY_NAME) return { ...base, role: "store", sub: "分罐回收余量", url: `links/回收/${stage}` };
 		if (name === STOCK_STAGE) return { ...base, role: "store", sub: "终产物入库", url: `unit/${STOCK_STAGE}` };
+		if (name === "投料缓冲箱") return { ...base, role: "source", sub: "统一投料入口", url: "home" };
 		if (peer?.host)
 			return {
 				...base,
 				role: "port",
 				sub: incoming ? "流体专管 · 来源" : "流体专管 · 去向",
-				url: `unit/${peer.host}`,
+				url: name === "制药储氢罐" ? PS_REAGENT_PATH : `unit/${peer.host}`,
 				stage: peer.host
 			};
 		return { ...base, role: "source", sub: incoming ? "来源" : "去向" };
@@ -429,7 +435,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 	if (subnet) {
 		// Reserve the left column for the inlet, the shared subnet and the return to main.
 		local.splice(local.indexOf(subnet), 1);
-		local.splice(cols, 0, subnet);
+		local.splice(Math.min(cols, local.length), 0, subnet);
 	}
 	let row = 0;
 	const nodes: GraphNode[] = [];

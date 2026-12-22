@@ -49,7 +49,7 @@
       "id": "d",
       "type": "messagebus",
       "label": "AE 分拣主网",
-      "sublabel": "仅写分拣，另设只读取料口",
+      "sublabel": "只写分拣，另设只读取料口",
       "pos": [
         333,
         240
@@ -63,7 +63,7 @@
       "id": "branch",
       "type": "messagebus",
       "label": "各子网 ME 接口",
-      "sublabel": "按矿种与加工阶段分流",
+      "sublabel": "按矿种分流 · 稀土双独立子网",
       "pos": [
         671,
         240
@@ -119,7 +119,7 @@
       "id": "sift",
       "type": "backend",
       "label": "筛矿",
-      "sublabel": "分出独居石硫酸盐粉",
+      "sublabel": "分出硫酸独居石粉",
       "pos": [
         671,
         467
@@ -133,7 +133,7 @@
       "id": "dissolve",
       "type": "backend",
       "label": "定比溶解",
-      "sublabel": "09 号电路，直接产整粉",
+      "sublabel": "09 号电路 · 10∶1 联锁产整粉",
       "pos": [
         1008,
         467
@@ -147,7 +147,7 @@
       "id": "washstore",
       "type": "database",
       "label": "洗净矿专存",
-      "sublabel": "只读取料，洗净的锂云母矿石留存",
+      "sublabel": "三箱隔离 · 只读方铅/闪锌，锂云母留存",
       "pos": [
         30,
         50
@@ -189,7 +189,7 @@
       "id": "centrifuge",
       "type": "backend",
       "label": "副粉离心",
-      "sublabel": "每 4 份饱和粉产 400 L 氯甲烷",
+      "sublabel": "每 4 份饱和独居石稀土粉产 400 L 氯甲烷",
       "pos": [
         994,
         50

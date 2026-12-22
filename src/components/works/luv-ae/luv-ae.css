@@ -465,6 +465,8 @@
 
 .bp-return {
 	position: absolute;
+	display: inline-flex;
+	align-items: center;
 	justify-content: center;
 	gap: 4px;
 	color: var(--wire-ink);
@@ -490,7 +492,7 @@
 
 .bp-label {
 	position: absolute;
-	transform: translate(-50%, -50%);
+	transform: translate(var(--label-x, -50%), -50%);
 	max-width: 15rem;
 	padding: 0.1rem 0.4rem;
 	border: 1px solid var(--wire);
@@ -507,7 +509,7 @@
 }
 
 .bp-label[data-kind="pipe"] {
-	transform: translate(var(--label-x), calc(-100% - 5px));
+	transform: translate(var(--label-x, -50%), calc(-100% - 5px));
 }
 
 /* ---------- Material links: sender | carrier | receiver ---------- */

@@ -8,6 +8,8 @@ import {
 	RARE_LINES,
 	SAMPLE_ORE_SUFFIXES,
 	STOCK_STAGE,
+	deviceUrl,
+	displayName,
 	endpointUrl,
 	formatChance,
 	formatCount,
@@ -73,7 +75,7 @@ function pickFirstMatch(event: KeyboardEvent) {
 	searchQuery = "";
 }
 
-const RECOVERY_ORES = ["Antimony", "Thorium", "Pitchblende", "Uraninite", "DeepIron"];
+const RECOVERY_ORES = ["Antimony", "Thorium", "Pitchblende", "Uraninite", "DeepIron", "Tantalite"];
 const SAMPLE_GROUPS = [
 	{ label: "常用示例", suffixes: SAMPLE_ORE_SUFFIXES.filter(s => !RECOVERY_ORES.includes(s)) },
 	{ label: "浸洗与离心", suffixes: RECOVERY_ORES }
@@ -89,7 +91,7 @@ interface RecipeBlock {
 	type: "recipe";
 	stage: string;
 	item: RouteItem;
-	electro?: { receiver: TransportNode; setup?: RecipeSetup };
+	electro?: { ref: string; receiver: TransportNode; setup?: RecipeSetup };
 	reagents: { label: string; href?: string; kind: "ps" | "supply" | "tag" }[];
 	outputs: {
 		name: string;
@@ -137,8 +139,9 @@ function electroFor(item: RouteItem): RecipeBlock["electro"] {
 	if (item.to !== ELECTRO_STAGE) return;
 	for (const step of db.mono.steps) {
 		if (step.inputs.length !== 1 || step.inputs[0].id !== item.id) continue;
-		const receiver = db.transport.nodes[transportRef(MONO_STAGE, step.line)];
-		if (receiver?.host === ELECTRO_STAGE) return { receiver, setup: step.setup };
+		const ref = transportRef(MONO_STAGE, step.line);
+		const receiver = db.transport.nodes[ref];
+		if (receiver?.host === ELECTRO_STAGE) return { ref, receiver, setup: step.setup };
 	}
 }
 
@@ -169,10 +172,10 @@ let trace = $derived.by(() => {
 		if (item.continuation && RARE_LINES[stage]) {
 			blocks.push({
 				type: "continuation",
-				name: item.name,
+				name: displayName(item.name),
 				label: item.continuation,
 				stage,
-				end: RARE_LINES[stage].end
+				end: displayName(RARE_LINES[stage].end)
 			});
 			finishRare(stage, chain);
 			return;
@@ -197,12 +200,12 @@ let trace = $derived.by(() => {
 		const reagents = item.inputs.map(m => {
 			const reagent = itemsMap[m.item];
 			const edge = stageEdges.find(e => e.id === reagent.id && (!firstRareLine || e.line === firstRareLine));
-			const label = `${edge?.name || reagent.name} ${formatCount(m.n)}${reagent.id.startsWith("fluid:") ? " L" : " 份"}`;
+			const label = `${displayName(edge?.name || reagent.name)} ${formatCount(m.n)}${reagent.id.startsWith("fluid:") ? " L" : " 份"}`;
 			if (reagent.id === "fluid:sodiumpersulfate") {
 				return { label: `${label} · 药剂自补`, href: `#${PS_REAGENT_PATH}`, kind: "ps" as const };
 			}
 			if (edge) {
-				return { label: `外部网络 · ${label} → ${edge.task}`, href: `#${edge.url}`, kind: "supply" as const };
+				return { label: `外部网络 · ${label} → ${displayName(edge.task)}`, href: `#${edge.url}`, kind: "supply" as const };
 			}
 			return { label, kind: "tag" as const };
 		});
@@ -213,7 +216,7 @@ let trace = $derived.by(() => {
 			const amount = isFluid ? `${formatCount(o.n)} L` : `×${formatCount(o.n)}`;
 			if (o.continuation) {
 				return {
-					name: outItem.name,
+					name: displayName(outItem.name),
 					amount,
 					chance: o.chance,
 					targetLabel: o.continuation,
@@ -223,7 +226,7 @@ let trace = $derived.by(() => {
 			}
 			if (o.tank) {
 				return {
-					name: outItem.name,
+					name: displayName(outItem.name),
 					amount,
 					chance: o.chance,
 					targetLabel: "流体回收",
@@ -232,12 +235,12 @@ let trace = $derived.by(() => {
 			}
 			const electro = electroFor(outItem);
 			return {
-				name: outItem.name,
+				name: displayName(outItem.name),
 				traceHref: outItem.to === STOCK_STAGE || outItem.to === "洗净矿专存" || electro ? `#ore/${outItem.id}` : undefined,
 				amount,
 				chance: o.chance,
-				targetLabel: electro ? `${outItem.to} · ${electro.receiver.task}` : outItem.to,
-				targetHref: electro ? `#${electro.receiver.url}` : db.stages[outItem.to] ? `#unit/${outItem.to}` : outItem.to === HUB_NAME ? "#home" : undefined,
+				targetLabel: electro ? `${outItem.to} · ${displayName(electro.receiver.task)}` : outItem.to,
+				targetHref: electro ? `#${deviceUrl(db, electro.ref)}` : db.stages[outItem.to] ? `#unit/${outItem.to}` : outItem.to === HUB_NAME ? "#home" : undefined,
 				isFluid
 			};
 		});
@@ -258,7 +261,7 @@ let trace = $derived.by(() => {
 	if (current.to === STOCK_STAGE) desc = draws.length ? "成品先归仓。接收工序按配方从库存取用，余量保留在仓内。" : "成品经 AE 主网送入成品库存。";
 	else if (current.to === ELECTRO_STAGE) desc = "普通矿处和独居石线的同种矿粉经 AE 主网送到同一台电解机。";
 	else if (rareStage) desc = RARE_LINES[rareStage].desc.主线;
-	else if (rawEntry?.tag === "rawOreRedstone") desc = "洗净红石跳过热力离心。粉碎和副粉离心均可获得稀土。";
+	else if (rawEntry?.tag === "rawOreRedstone") desc = "洗净的红石矿石跳过热力离心。粉碎和副粉离心均可获得稀土。";
 	else if (mainPath.at(-1) === "洗净矿专存") desc = "保留洗净矿形态，单独存放。";
 
 	// Preserve ordinary sources alongside the special-line sources of the same powder.
@@ -305,7 +308,7 @@ $effect(() => {
 			>
 				<option value="">选择粗矿（{db.routes.raw.length} 种）</option>
 				{#each db.routes.raw as ore}
-					<option value={ore.tag}>{ore.name}</option>
+					<option value={ore.tag}>{displayName(ore.name)}</option>
 				{/each}
 			</select>
 		</div>
@@ -315,7 +318,7 @@ $effect(() => {
 				<span class="text-xs text-secondary min-w-16">{group.label}</span>
 				{#each group.ores as ore (ore.tag)}
 					<a href={`#ore/${ore.tag}`} class="btn-tag text-xs font-mono" class:btn-tag-active={trace.rawEntry?.tag === ore.tag}>
-						{ore.name}
+						{displayName(ore.name)}
 					</a>
 				{/each}
 			</div>
@@ -327,7 +330,7 @@ $effect(() => {
 					<span class="text-xs font-mono text-secondary w-full">{searchMatches.length >= 60 ? "前 60 项" : `${searchMatches.length} 项`} · 回车选中第一项</span>
 				{/if}
 				{#each searchMatches as match, mi (match.item.id)}
-					<a href={`#${match.url}`} class="btn-tag text-xs font-mono max-w-full wrap-anywhere" class:btn-tag-active={mi === 0} onclick={() => (searchQuery = "")}> {match.item.name} · {match.item.tag || match.item.id} </a>
+					<a href={`#${match.url}`} class="btn-tag text-xs font-mono max-w-full wrap-anywhere" class:btn-tag-active={mi === 0} onclick={() => (searchQuery = "")}> {displayName(match.item.name)} · {match.item.tag || match.item.id} </a>
 				{:else}
 					<span class="text-xs text-secondary">无匹配物料</span>
 				{/each}
@@ -339,7 +342,7 @@ $effect(() => {
 	{#if trace.current}
 		<div class="p-4 sm:p-5 flex flex-col gap-4">
 			<div>
-				<h2 class="text-xl font-bold">{trace.current.name}</h2>
+				<h2 class="text-xl font-bold">{displayName(trace.current.name)}</h2>
 				{#if trace.current.tag || trace.current.id}
 					<p class="text-xs font-mono text-secondary mt-0.5">{trace.current.tag || trace.current.id}</p>
 				{/if}
@@ -363,11 +366,13 @@ $effect(() => {
 			{/if}
 
 			<div class="p-3 border-l-2 border-accent bg-block/60 text-xs sm:text-sm text-secondary leading-relaxed">
-				{trace.rawEntry?.note || trace.desc}
+				{displayName(trace.rawEntry?.note || trace.desc)}
 			</div>
 
 			{#if !trace.blocks.length && trace.current.to !== STOCK_STAGE}
-				<p class="text-sm text-secondary">{trace.current.to === "异常检查" ? "该物料没有加工入口，留在投料缓冲箱。" : trace.current.to === "流体储罐" ? "进入独立流体储罐。" : "该物料直接送往对应库存。"}</p>
+				<p class="text-sm text-secondary">
+					{trace.current.to === "异常检查" ? "该物料没有加工入口，留在投料缓冲箱。" : trace.current.to === "流体储罐" || trace.current.to === "流体回收" ? "进入流体回收储罐。" : "该物料直接送往对应库存。"}
+				</p>
 			{/if}
 			{#if trace.origins.length || receipts.length}
 				<div class="flex flex-col gap-2">
@@ -389,12 +394,12 @@ $effect(() => {
 					{#each receipts as receipt}
 						{@const sender = db.transport.nodes[receipt.src]}
 						<div class="flex flex-wrap items-center gap-2 p-3 border border-shadow bg-block/40 text-xs font-mono">
-							<a href={`#${endpointUrl(db, receipt.src)}`} class="btn-tag text-xs">{receipt.source}{sender ? ` · ${sender.task}` : ""}</a>
+							<a href={`#${endpointUrl(db, receipt.src)}`} class="btn-tag text-xs">{receipt.source}{sender ? ` · ${displayName(sender.task)}` : ""}</a>
 							<span>每批产 {formatQty(receipt.fluid, receipt.qty)}{formatChance(receipt.chance)}</span>
 							<span class="text-info">→</span>
-							<a href={`#${endpointUrl(db, receipt.dst)}`} class="btn-tag text-xs">{receipt.recover ? "余量归仓" : (db.transport.nodes[receipt.dst]?.task ?? receipt.target)}</a>
+							<a href={`#${endpointUrl(db, receipt.dst)}`} class="btn-tag text-xs">{receipt.recover ? "余量归仓" : displayName(db.transport.nodes[receipt.dst]?.task ?? receipt.target)}</a>
 							{#if receipt.note}
-								<p class="w-full text-secondary">{receipt.note}</p>
+								<p class="w-full text-secondary">{displayName(receipt.note)}</p>
 							{/if}
 						</div>
 					{/each}
@@ -405,6 +410,7 @@ $effect(() => {
 					<h3 class="text-sm font-bold">主网补库</h3>
 					{#each replenishments as feed}
 						{@const consumer = feed.consumerRef ? db.transport.nodes[feed.consumerRef] : undefined}
+						{@const consumerUrl = feed.consumerRef ? endpointUrl(db, feed.consumerRef) : (consumer?.url ?? "")}
 						<div class="flex flex-wrap items-center gap-2 p-3 border border-shadow bg-block/40 text-xs font-mono">
 							<a href={`#supply/${feed.name}`} class="btn-tag text-xs">{feed.source} · {feed.mode}</a>
 							<span class="text-info">→</span>
@@ -412,10 +418,10 @@ $effect(() => {
 							<span class="text-info">→</span>
 							<a href={`#unit/${STOCK_STAGE}`} class="btn-tag text-xs">{STOCK_STAGE}</a>
 							{#if consumer}
-								<span>供 <a href={`#${consumer.url}`} class="link text-link">{consumer.host} · {consumer.task}</a></span>
+								<span>供 <a href={`#${consumerUrl || consumer.url}`} class="link text-link">{consumer.host} · {displayName(consumer.task)}</a></span>
 							{/if}
 							{#if feed.note}
-								<p class="w-full text-secondary">{feed.note}</p>
+								<p class="w-full text-secondary">{displayName(feed.note)}</p>
 							{/if}
 						</div>
 					{/each}
@@ -431,10 +437,10 @@ $effect(() => {
 							<span class="text-info">→</span>
 							<a href="#home" class="btn-tag text-xs">{HUB_NAME}</a>
 							<span class="text-info">→</span>
-							<a href={`#${endpointUrl(db, draw.dst)}`} class="btn-tag text-xs">{draw.target}{receiver ? ` · ${receiver.task}` : ""}</a>
+							<a href={`#${endpointUrl(db, draw.dst)}`} class="btn-tag text-xs">{draw.target}{receiver ? ` · ${displayName(receiver.task)}` : ""}</a>
 							<span>每批取 {formatQty(draw.fluid, draw.demand ?? draw.qty)}</span>
 							{#if draw.note}
-								<p class="w-full text-secondary">{draw.note}</p>
+								<p class="w-full text-secondary">{displayName(draw.note)}</p>
 							{/if}
 						</div>
 					{/each}
@@ -465,7 +471,7 @@ $effect(() => {
 									<span class="text-info">→</span>
 									<a href="#unit/电解" class="btn-tag text-xs">电解</a>
 								</div>
-								<p class="text-secondary leading-relaxed">每轮产铟粉 1 份。9 批电解另得铅粉 27、银粉 9、锌粉 9、硫粉 36 和普通水 18,000 L。</p>
+								<p class="text-secondary leading-relaxed">每轮产铟粉 1 份。9 批电解另得铅粉 27、银粉 9、锌粉 9、硫粉 36 和水 18,000 L。</p>
 							</div>
 						{:else if block.type === "rare-action"}
 							<a href={`#unit/${block.stage}`} class="btn-solid justify-center text-xs"> 查看 {block.stage} 完整路线 → </a>
@@ -478,15 +484,15 @@ $effect(() => {
 										{:else}
 											<span class="font-mono text-xs text-secondary">{block.stage}</span>
 										{/if}
-										<strong>{block.item.name} ×{formatCount(block.item.batch)}</strong>
+										<strong>{displayName(block.item.name)} ×{formatCount(block.item.batch)}</strong>
 									</div>
 									{#if block.electro}
 										{@const node = block.electro.receiver}
-										<a href={`#${node.url}`} class="link text-link text-xs font-mono self-start">{node.machine} {node.deviceNo} 号 · {node.task} ↗</a>
+										<a href={`#${deviceUrl(db, block.electro.ref)}`} class="link text-link text-xs font-mono self-start">{node.machine} {node.deviceNo} 号 · {displayName(node.task)} ↗</a>
 									{/if}
 									<SetupBadge setup={block.electro?.setup ?? db.stages[block.stage]?.setup} />
 									{#if block.item.note}
-										<p class="text-xs text-secondary leading-relaxed">{block.item.note}</p>
+										<p class="text-xs text-secondary leading-relaxed">{displayName(block.item.note)}</p>
 									{/if}
 								</header>
 

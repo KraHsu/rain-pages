@@ -1,5 +1,6 @@
 <script lang="ts">
 import { untrack } from "svelte";
+import { displayName } from "$lib/luv-ae";
 import { WIRE_KINDS, layoutGraph, type GraphEdge, type GraphModel, type GraphNode, type WireKind } from "$lib/luv-ae-graph";
 
 /** Widest classic scrollbar we expect. */
@@ -63,7 +64,12 @@ let active = $derived(Boolean(focusNode) || focusEdge >= 0);
 let visibleEdges = $derived(layout.edges.filter(e => !hidden.includes(e.kind)));
 let litEdges = $derived(visibleEdges.filter(e => e.index === focusEdge || (focusNode !== "" && (e.src === focusNode || e.dst === focusNode))));
 let litNodes = $derived(new Set(litEdges.flatMap(e => [e.src, e.dst]).concat(focusNode ? [focusNode] : [])));
-let labelled = $derived(focusEdge >= 0 ? litEdges.filter(e => e.label && !e.bend) : []);
+const isSplitWire = (e: (typeof layout.edges)[number]) => e.src === "interface" && e.kind === "item" && Boolean(e.label);
+let labelled = $derived.by(() => {
+	if (focusEdge >= 0) return litEdges.filter(e => e.label && !e.bend);
+	if (focusNode) return litEdges.filter(isSplitWire);
+	return visibleEdges.filter(isSplitWire);
+});
 let pickedKind = $derived(layout.edges.find(e => e.index === pickedEdge)?.kind);
 
 function toggleKind(kind: WireKind) {
@@ -160,7 +166,7 @@ function endDrag() {
 						<!-- Opening the inspector can scroll another return under a stationary pointer. -->
 						<path class="bp-hit" d={e.d} onpointermove={event => event.pointerType === "mouse" && (hoverEdge = e.index)} onpointerleave={() => (hoverEdge = -1)} onpointerup={() => pickEdge(e)}>
 							{#if e.label}
-								<title>{e.label}</title>
+								<title>{displayName(e.label)}</title>
 							{/if}
 						</path>
 					{/each}
@@ -176,7 +182,7 @@ function endDrag() {
 						class:bp-subnet={n.id === "subnet"}
 						data-lane={n.lane}
 						aria-pressed={n.id === pickedNode}
-						title={[n.title, n.sub, n.extra].filter(Boolean).join(" · ")}
+						title={[displayName(n.title), displayName(n.sub), n.extra ? displayName(n.extra) : ""].filter(Boolean).join(" · ")}
 						style:left={`${n.x}px`}
 						style:top={`${n.y}px`}
 						style:width={`${n.w}px`}
@@ -187,10 +193,10 @@ function endDrag() {
 						onfocus={() => enterNode(n)}
 						onblur={() => enterNode(null)}
 					>
-						<strong>{n.title}</strong>
-						<small>{n.sub}</small>
+						<strong>{displayName(n.title)}</strong>
+						<small>{displayName(n.sub)}</small>
 						{#if n.extra}
-							<code>{n.extra}</code>
+							<code>{displayName(n.extra)}</code>
 						{/if}
 					</button>
 				{/each}
@@ -203,8 +209,8 @@ function endDrag() {
 							class:bp-on={litEdges.includes(e)}
 							data-kind={e.kind}
 							aria-pressed={e.index === pickedEdge}
-							aria-label={`${e.label} · 同机回流`}
-							title={e.detail}
+							aria-label={`${displayName(e.label)} · 同机回流`}
+							title={displayName(e.detail)}
 							style:left={`${e.bend.x}px`}
 							style:top={`${e.bend.y}px`}
 							style:width={`${e.bend.w}px`}
@@ -213,13 +219,13 @@ function endDrag() {
 							onpointermove={event => event.pointerType === "mouse" && (hoverEdge = e.index)}
 							onpointerleave={() => (hoverEdge = -1)}
 						>
-							{e.label}
+							{displayName(e.label)}
 						</button>
 					{/if}
 				{/each}
 
 				{#each labelled as e (e.index)}
-					<span class="bp-label" data-kind={e.kind} style:left={`${e.lx}px`} style:top={`${e.ly}px`} style:--label-x={e.lx < 120 ? "0%" : layout.w - e.lx < 120 ? "-100%" : "-50%"}>{e.label}</span>
+					<span class="bp-label" data-kind={e.kind} data-split={isSplitWire(e) ? "true" : undefined} style:left={`${e.lx}px`} style:top={`${e.ly}px`} style:--label-x={e.lx < 120 ? "0%" : layout.w - e.lx < 120 ? "-100%" : "-50%"}>{displayName(e.label)}</span>
 				{/each}
 			</figure>
 		</div>

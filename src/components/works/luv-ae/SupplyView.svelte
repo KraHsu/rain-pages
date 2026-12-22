@@ -1,6 +1,6 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { BAST_STAGE, INDIUM_STAGE, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, formatDose, type RecipeSetup, type SupplyEdge, type TopologyData } from "$lib/luv-ae";
+import { BAST_STAGE, INDIUM_STAGE, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, displayName, formatDose, type RecipeSetup, type SupplyEdge, type SupplyNode, type TopologyData, type TransportNode } from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -19,14 +19,24 @@ let showAll = $derived(!activeStage && !activeMaterial);
 let activeEdges = $derived(sp.edges.filter(e => (!activeStage || e.to === activeStage) && (!activeMaterial || e.id === activeMaterial.id)));
 let activeStages = $derived(sp.stages.filter(g => activeEdges.some(e => e.to === g)));
 let uniqueTargetsCount = $derived(new Set(activeEdges.map(e => e.target)).size);
-let title = $derived(activeStage || activeMaterial?.name || "原料与接收工序");
+let title = $derived(displayName(activeStage || activeMaterial?.name || "原料与接收工序"));
 
-function getSetupForNode(stageName: string, line: number | null): RecipeSetup | undefined {
-	if (stageName === PS_STAGE) return db.ps.steps.find(s => s.line === line)?.setup;
-	if (stageName === MONO_STAGE) return db.mono.steps.find(s => s.line === line)?.setup;
-	if (stageName === BAST_STAGE) return db.bast.steps.find(s => s.line === line)?.setup;
-	if (stageName === INDIUM_STAGE) return db.indium.steps.find(s => s.line === line)?.setup;
-	return db.stages[stageName]?.setup;
+function findTransportNode(dest: SupplyNode): TransportNode | undefined {
+	if (dest.line == null) return undefined;
+	return Object.values(db.transport.nodes).find(node => node.line === dest.line && (node.url === dest.url || node.host === dest.stage || node.stage === dest.stage));
+}
+
+function getSetupForNode(dest: SupplyNode): RecipeSetup | undefined {
+	if (dest.line != null) {
+		const byUrl = dest.url.startsWith(`unit/${MONO_STAGE}/`) ? db.mono.steps : dest.url.startsWith(`unit/${BAST_STAGE}/`) ? db.bast.steps : dest.url.startsWith(`unit/${PS_STAGE}/`) ? db.ps.steps : dest.url.startsWith(`unit/${INDIUM_STAGE}/`) ? db.indium.steps : undefined;
+		const matched = byUrl?.find(s => s.line === dest.line)?.setup;
+		if (matched) return matched;
+		for (const list of [db.ps.steps, db.mono.steps, db.bast.steps, db.indium.steps]) {
+			const found = list.find(s => s.line === dest.line)?.setup;
+			if (found) return found;
+		}
+	}
+	return db.stages[dest.stage]?.setup;
 }
 
 function uniqueTargets(edges: SupplyEdge[]): string[] {
@@ -90,7 +100,8 @@ function modeIndex(mode: string): number {
 						{#each targets as key (key)}
 							{@const dest = sp.nodes[key]}
 							{@const supplies = edges.filter(e => e.target === key)}
-							{@const setup = getSetupForNode(dest.stage, dest.line)}
+							{@const setup = getSetupForNode(dest)}
+							{@const trNode = findTransportNode(dest)}
 
 							<div class="flex flex-col gap-1">
 								<div class="grid grid-cols-1 @xl:grid-cols-[minmax(0,1fr)_auto_minmax(200px,38%)] gap-x-2 gap-y-1 items-center">
@@ -101,7 +112,7 @@ function modeIndex(mode: string): number {
 													{edge.form === "固体" ? `主网补库 · ${edge.mode}` : edge.mode}
 												</span>
 												<a href={`#supply/${edge.name}`} class="font-medium supply-text link truncate">
-													{edge.name}
+													{displayName(edge.name)}
 												</a>
 												<strong class="ml-auto font-mono text-primary tabular-nums shrink-0">
 													{formatDose(edge)}
@@ -113,14 +124,17 @@ function modeIndex(mode: string): number {
 									<span class="font-mono supply-text text-center px-1 leading-none rotate-90 @xl:rotate-0" aria-hidden="true">→</span>
 
 									<a href={`#${dest.url}`} class="p-2.5 border border-accent/45 bg-accent/10 hover:border-accent transition-colors flex flex-col items-center justify-center gap-1 text-center">
-										<span class="text-xs sm:text-sm font-semibold text-primary">{dest.task} ↗</span>
+										<span class="text-xs sm:text-sm font-semibold text-primary">{displayName(dest.task)} ↗</span>
 										<SetupBadge {setup} centered={true} />
+										{#if trNode}
+											<span class="text-[0.68rem] font-mono text-secondary"> {trNode.stage !== trNode.host ? `${trNode.stage}借用 · ` : ""}{trNode.machine} {trNode.deviceNo} 号 </span>
+										{/if}
 									</a>
 								</div>
 
 								{#if !showAll}
 									{#each supplies.filter(e => e.note) as edge}
-										<p class="text-xs text-secondary pl-2"><span class="font-mono text-primary">{edge.name}</span>：{edge.note}</p>
+										<p class="text-xs text-secondary pl-2"><span class="font-mono text-primary">{displayName(edge.name)}</span>：{displayName(edge.note ?? "")}</p>
 									{/each}
 								{/if}
 							</div>

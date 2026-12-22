@@ -1,6 +1,6 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { BAST_STAGE, RARE_LINES, formatDose, formatIoAmount, getRareSection, subnetPath, transportRef, type RareEarthFlow, type RareEarthStep, type TopologyData, type SupplyEdge } from "$lib/luv-ae";
+import { BAST_STAGE, RARE_LINES, deviceUrl, displayName, formatDose, formatIoAmount, getRareSection, subnetPath, transportRef, type RareEarthFlow, type RareEarthStep, type TopologyData, type SupplyEdge } from "$lib/luv-ae";
 
 interface Props {
 	stageName: string;
@@ -25,7 +25,8 @@ let solidRoutes = $derived.by(() => {
 let meta = $derived(RARE_LINES[stageName]);
 let activePage = $derived(Object.hasOwn(meta.desc, page) ? page : "主线");
 let stepByLine = $derived(new Map(flow.steps.map(r => [r.line, r])));
-let stageEdges = $derived(supply.edges.filter(e => e.to === stageName));
+// Include external supplies even when a borrowed recipe's physical host stage differs (e.g. L21293 hosted in 氟石氢洗).
+let stageEdges = $derived(supply.edges.filter(e => e.to === stageName || (e.line != null && stepByLine.has(e.line) && e.url.startsWith(`unit/${stageName}/`))));
 
 function isMainStep(step: RareEarthStep): boolean {
 	return flow.main.includes(step.line);
@@ -39,6 +40,12 @@ function jumpHref(step: RareEarthStep): string {
 	return `#unit/${stageName}/${stepSection(step)}/${step.group}`;
 }
 
+function deviceOf(step: RareEarthStep) {
+	const ref = transportRef(stageName, step.line);
+	const node = db.transport.nodes[ref];
+	return node ? { ref, node, href: `#${deviceUrl(db, ref)}`, borrowed: node.host !== stageName } : undefined;
+}
+
 function phaseGroups() {
 	return flow.groups
 		.filter(g => {
@@ -49,7 +56,8 @@ function phaseGroups() {
 			const steps = g.lines.map(l => stepByLine.get(l)).filter((s): s is RareEarthStep => Boolean(s));
 			const upstream = Array.from(
 				new Set(
-					steps.flatMap(step => step.inputs)
+					steps
+						.flatMap(step => step.inputs)
 						.flatMap(io => io.sources ?? [])
 						.map(l => stepByLine.get(l))
 						.filter((s): s is RareEarthStep => Boolean(s) && s.group !== g.name)
@@ -110,7 +118,13 @@ $effect(() => {
 
 {#snippet stepDetail(step: RareEarthStep)}
 	{@const stepFeeds = stageEdges.filter(e => e.line === step.line)}
-	<strong class="text-sm text-primary">{step.task}</strong>
+	{@const dev = deviceOf(step)}
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<strong class="text-sm text-primary">{displayName(step.task)}</strong>
+		{#if dev}
+			<a href={dev.href} class="text-xs font-mono text-link link"> {dev.borrowed ? `复用 · ${dev.node.host} · ` : ""}{dev.node.machine} {dev.node.deviceNo} 号 · 拓扑子图 ↗ </a>
+		{/if}
+	</div>
 	<SetupBadge setup={step.setup} detailed={true} />
 	<p class="font-mono text-secondary">投入：{step.inputs.map(formatIoAmount).join(" ＋ ")}</p>
 	{#each step.outputs as o}
@@ -120,36 +134,38 @@ $effect(() => {
 			.filter((t): t is RareEarthStep => Boolean(t))}
 		<p class="font-mono text-secondary">
 			{formatIoAmount(o)} →
-			{#if route}<span class="text-accent">{route}</span> →{/if}
+			{#if route}
+				<span class="text-accent">{route}</span> →
+			{/if}
 			{#if targets.length > 0}
 				{#each targets as t, ti}
 					{#if ti > 0}
 						、
 					{/if}
 					{#if t.group === step.group}
-						{t.task}
+						{displayName(t.task)}
 					{:else}
-						<a href={jumpHref(t)} class="text-link link">{t.task}</a>
+						<a href={jumpHref(t)} class="text-link link">{displayName(t.task)}</a>
 					{/if}
 				{/each}
 			{:else}
-				{o.fluid ? "副产流体回收" : "成品归仓"}
+				{o.fluid ? "流体回收" : "成品归仓"}
 			{/if}
-			{o.hint ? `，${o.hint}` : ""}
+			{o.hint ? `，${displayName(o.hint)}` : ""}
 		</p>
 	{/each}
 	{#each step.inputs.filter(f => f.hint) as f}
-		<p class="text-secondary">{f.name} · {f.hint}</p>
+		<p class="text-secondary">{displayName(f.name)} · {displayName(f.hint ?? "")}</p>
 	{/each}
 	{#if stepFeeds.length > 0}
 		<div class="flex flex-wrap gap-1.5 pt-1">
 			{#each stepFeeds as edge}
-				<a href={`#supply/${edge.name}`} class="px-2 py-0.5 font-mono supply-chip"> {edge.form === "固体" ? "主网取料" : "外网"} · {edge.mode} {edge.name} </a>
+				<a href={`#supply/${edge.name}`} class="px-2 py-0.5 font-mono supply-chip"> {edge.form === "固体" ? "主网取料" : "外网"} · {edge.mode} {displayName(edge.name)} </a>
 			{/each}
 		</div>
 	{/if}
 	{#if step.note}
-		<p class="text-warning">{step.note}</p>
+		<p class="text-warning">{displayName(step.note)}</p>
 	{/if}
 {/snippet}
 
@@ -210,13 +226,14 @@ $effect(() => {
 							{@const firstNode = feeds[0] ? supply.nodes[feeds[0].target] : undefined}
 							{@const taskUrl = firstNode?.url ?? `unit/${stageName}/${activePage}/${step.group}/${step.line}`}
 							{@const isActiveTask = isFocused && String(step.line) === focusRecipe}
+							{@const dev = deviceOf(step)}
 
 							<li class="luv-step flex flex-col justify-end gap-2 min-w-0">
 								{#if feeds.length > 0}
 									<div class="flex flex-col gap-1">
 										{#each feeds as edge}
 											<a href={`#supply/${edge.name}`} title={edge.note || supply.modes[edge.mode]} class="px-2 py-1 text-center text-xs supply-box hover:opacity-90 transition-opacity">
-												<strong class="block font-semibold truncate">{edge.name}</strong>
+												<strong class="block font-semibold truncate">{displayName(edge.name)}</strong>
 												<span class="block text-[0.7rem] font-mono text-secondary">{edge.form === "固体" ? "主网取料" : edge.mode} · {formatDose(edge)}</span>
 											</a>
 										{/each}
@@ -235,8 +252,11 @@ $effect(() => {
 									{#if group.steps.length > 1}
 										<span class="step-index font-mono" aria-hidden="true">{si + 1}</span>
 									{/if}
-									<span class="text-xs sm:text-sm font-bold leading-snug">{step.task}</span>
+									<span class="text-xs sm:text-sm font-bold leading-snug">{displayName(step.task)}</span>
 									<SetupBadge setup={step.setup} centered={true} />
+									{#if dev}
+										<span class="text-[0.68rem] font-mono leading-tight {dev.borrowed ? "text-warning" : "text-secondary"}"> {dev.borrowed ? `复用 · ${dev.node.host} · ` : ""}{dev.node.machine} {dev.node.deviceNo} 号 </span>
+									{/if}
 								</a>
 
 								{#if si < group.steps.length - 1}
@@ -255,20 +275,20 @@ $effect(() => {
 
 				{#if group.stock.length > 0}
 					<p class="text-xs text-secondary">
-						<span class="font-mono text-primary">归仓：</span>{group.stock.join("、")}
+						<span class="font-mono text-primary">归仓：</span>{group.stock.map(displayName).join("、")}
 					</p>
 				{/if}
 
 				{#if group.recovered.length > 0}
 					<p class="text-xs text-secondary">
-						<span class="font-mono text-primary">流体回收：</span>{group.recovered.join("、")}
+						<span class="font-mono text-primary">流体回收：</span>{group.recovered.map(displayName).join("、")}
 					</p>
 				{/if}
 
 				{#if group.outgoing.length > 0}
 					<div class="flex flex-wrap gap-1.5">
 						{#each group.outgoing as ex}
-							<a href={jumpHref(ex.target)} class="btn-tag text-xs font-mono"> {Array.from(ex.names).join("、")} → {ex.target.group}{ex.target.mode === "扩展" ? "（可选）" : ""} </a>
+							<a href={jumpHref(ex.target)} class="btn-tag text-xs font-mono"> {Array.from(ex.names).map(displayName).join("、")} → {ex.target.group}{ex.target.mode === "扩展" ? "（可选）" : ""} </a>
 						{/each}
 					</div>
 				{/if}
@@ -280,7 +300,6 @@ $effect(() => {
 						</summary>
 						<div class="mt-2.5 flex flex-col divide-y divide-shadow/60">
 							{#each restSteps as step (step.line)}
-								{@const stepFeeds = stageEdges.filter(e => e.line === step.line)}
 								<div class="py-2.5 first:pt-0 last:pb-0 flex flex-col gap-1 text-xs">
 									{@render stepDetail(step)}
 								</div>
@@ -302,7 +321,7 @@ $effect(() => {
 				<a href={`#unit/${stageName}/元素分离`} class="btn-outline text-xs">元素分离</a>
 				<span class="text-secondary">→</span>
 			{/if}
-			<span class="px-2 py-1 border border-accent/40 bg-accent/15 text-accent">{meta.end}</span>
+			<span class="px-2 py-1 border border-accent/40 bg-accent/15 text-accent">{displayName(meta.end)}</span>
 			<span class="text-secondary">→</span>
 			<a href="#unit/成品归仓" class="btn-outline text-xs">成品归仓</a>
 		</div>

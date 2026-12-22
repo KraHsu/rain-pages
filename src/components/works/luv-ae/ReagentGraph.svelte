@@ -1,6 +1,6 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { PS_STAGE, PS_REAGENT_PATH, formatCircuit, formatCount, type PsData, type RareEarthIO, type StageInfo, type SupplyEdge } from "$lib/luv-ae";
+import { PS_STAGE, PS_REAGENT_PATH, displayName, formatCircuit, formatCount, type PsData, type RareEarthIO, type StageInfo, type SupplyEdge } from "$lib/luv-ae";
 
 interface Props {
 	ps: PsData;
@@ -14,9 +14,12 @@ let { ps, stage, stageEdges, selected = "" }: Props = $props();
 let oxygenShare = $state(0);
 
 let balance = $derived.by(() => {
-	const oxygen = (ps.net.氧气 * oxygenShare) / 100;
-	const water = ps.net.普通水 - oxygen;
-	const gas = ps.net.氢气 - oxygen * 2;
+	const baseO2 = ps.net.氧 ?? 6000;
+	const baseWater = ps.net.水 ?? 6000;
+	const baseH2 = ps.net.氢 ?? 14000;
+	const oxygen = (baseO2 * oxygenShare) / 100;
+	const water = baseWater - oxygen;
+	const gas = baseH2 - oxygen * 2;
 	return {
 		oxygen,
 		water,
@@ -28,13 +31,18 @@ let balance = $derived.by(() => {
 });
 
 function formatQty(m: RareEarthIO): string {
-	return `${m.name}${m.fluid ? ` ${formatCount(m.qty)} L` : ` ×${formatCount(m.qty)}`}`;
+	return `${displayName(m.name)}${m.fluid ? ` ${formatCount(m.qty)} L` : ` ×${formatCount(m.qty)}`}`;
 }
 
 const originHref = `#supply/环节/${PS_STAGE}`;
 const stepMobileFlowLabels = ["", "氧", "硫酸", "硫酸氢钠粉"];
-const stepMobileNotes = ["副产氢 → 氢回收", "", "↩ 每批 9,000 L 水送回合成硫酸", "副产氢 → 氢回收"];
+const stepMobileNotes = ["副产氢 → 制药储氢罐（优先氟石氢洗，余量溢流流体回收）", "", "↩ 每批 9,000 L 水送回合成硫酸", "副产氢 → 制药储氢罐（优先氟石氢洗，余量溢流流体回收）"];
 const svgX = [14, 256, 498, 740];
+
+$effect(() => {
+	if (!selected) return;
+	document.getElementById(`ps-step-${selected}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
 </script>
 
 <section class="rx-shell flex flex-col gap-4">
@@ -46,7 +54,7 @@ const svgX = [14, 256, 498, 740];
 	</div>
 
 	<!-- Desktop SVG Flow Graph -->
-	<svg class="rx-svg w-full max-w-[1040px] mx-auto hidden @3xl:block" viewBox="0 0 936 350" role="img" aria-label="外网供料至制氧、制酸和中和，工艺水回流，药剂进入浸洗，两路氢单独回收">
+	<svg class="rx-svg w-full max-w-[1040px] mx-auto hidden @3xl:block" viewBox="0 0 936 364" role="img" aria-label="外网供料至制氧、制酸和中和，工艺水回流，药剂进入浸洗，两路氢入制药储氢罐并溢流至流体回收">
 		<defs>
 			<marker id="rxMain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
 				<path d="M0 0L10 5L0 10Z" fill="var(--luv-ink-accent)" />
@@ -94,7 +102,7 @@ const svgX = [14, 256, 498, 740];
 				<a href={`#${PS_REAGENT_PATH}/${step.task}`} class="svg-step" class:svg-step-active={selected === step.task}>
 					<rect {x} y="151" width="150" height="72" rx="6" />
 					<text x={x + 75} y="172" class="svg-step-title">{step.task}</text>
-					<text x={x + 75} y="193" class="svg-step-sub">{step.setup.machine}</text>
+					<text x={x + 75} y="193" class="svg-step-sub">{displayName(step.setup.machine)}</text>
 					<text x={x + 75} y="213" class="svg-step-circuit">{formatCircuit(step.setup)}</text>
 				</a>
 				{#if idx === 0}
@@ -115,7 +123,7 @@ const svgX = [14, 256, 498, 740];
 		<text x="815" y="114" class="svg-token svg-token-halo">过硫酸钠</text>
 		<a href={`#unit/${PS_STAGE}`}>
 			<rect x="714" y="8" width="202" height="64" rx="6" class="svg-target-box" />
-			<text x="815" y="33" class="svg-target-title">{stage.setup?.machine ?? PS_STAGE}</text>
+			<text x="815" y="33" class="svg-target-title">{displayName(stage.setup?.machine ?? PS_STAGE)}</text>
 			<text x="815" y="56" class="svg-target-sub">浸洗 100 L / 份 · {formatCircuit(stage.setup)}</text>
 		</a>
 
@@ -123,16 +131,17 @@ const svgX = [14, 256, 498, 740];
 		<path class="svg-loop" d="M573 223V270H331V225" marker-end="url(#rxLoop)" />
 		<text x="452" y="258" class="svg-return">← 中和回水</text>
 
-		<!-- Hydrogen recovery -->
+		<!-- Hydrogen recovery + overflow -->
 		<g class:svg-idle={oxygenShare === 100}>
-			<path class="svg-gas" d="M89 223V319H358" marker-end="url(#rxGas)" />
-			<text x="218" y="306" class="svg-hydrogen">氢 {formatCount(balance.gasA)} L</text>
+			<path class="svg-gas" d="M89 223V322H318" marker-end="url(#rxGas)" />
+			<text x="200" y="308" class="svg-hydrogen">氢 {formatCount(balance.gasA)} L</text>
 		</g>
-		<path class="svg-gas" d="M815 223V319H546" marker-end="url(#rxGas)" />
-		<text x="675" y="306" class="svg-hydrogen">氢 2,000 L</text>
-		<a href="#supply/氢">
-			<rect x="360" y="296" width="184" height="46" rx="6" class="svg-gas-box" />
-			<text x="452" y="325" class="svg-hydrogen">合并回收氢</text>
+		<path class="svg-gas" d="M815 223V322H586" marker-end="url(#rxGas)" />
+		<text x="702" y="308" class="svg-hydrogen">氢 2,000 L</text>
+		<a href="#links/回收/过硫酸钠浸洗">
+			<rect x="320" y="294" width="264" height="58" rx="6" class="svg-gas-box" />
+			<text x="452" y="319" class="svg-hydrogen">制药储氢罐</text>
+			<text x="452" y="341" class="svg-step-sub">优先供氟石氢洗 · 余量溢流至流体回收 ↗</text>
 		</a>
 	</svg>
 
@@ -148,7 +157,7 @@ const svgX = [14, 256, 498, 740];
 				{#if stepEdges.length > 0}
 					<div class="flex flex-wrap justify-center gap-1.5">
 						{#each stepEdges as edge}
-							<a href={`#supply/${edge.name}`} class="px-2 py-0.5 text-xs font-mono supply-chip"> {edge.name} · {edge.form === "固体" ? "主网取料" : edge.mode} </a>
+							<a href={`#supply/${edge.name}`} class="px-2 py-0.5 text-xs font-mono supply-chip"> {displayName(edge.name)} · {edge.form === "固体" ? "主网取料" : edge.mode} </a>
 						{/each}
 					</div>
 				{/if}
@@ -201,7 +210,7 @@ const svgX = [14, 256, 498, 740];
 			</div>
 		</div>
 
-		<p class="text-xs text-secondary">制酸每批循环 9,000 L 水，原方案首充 {formatCount(ps.prime)} L。回水直接返回制酸，制氧用水另供。</p>
+		<p class="text-xs text-secondary">制酸每批循环 9,000 L 水，原方案首充 {formatCount(ps.prime)} L。回水直接返回制酸，制氧用水另供。制药储氢罐必须接溢流管至流体回收（氢），避免储氢满仓停机。</p>
 	</div>
 
 	<!-- Single-Batch Recipes -->
@@ -209,7 +218,7 @@ const svgX = [14, 256, 498, 740];
 		{#each ps.steps as step (step.line)}
 			{@const incoming = stageEdges.filter(e => e.line === step.line)}
 			{@const isSelected = selected === step.task}
-			<details open={isSelected} class="p-3 border border-shadow bg-background/60" class:chosen-card={isSelected}>
+			<details id={`ps-step-${step.task}`} open={isSelected} class="p-3 border border-shadow bg-background/60" class:chosen-card={isSelected}>
 				<summary class="cursor-pointer text-sm font-semibold text-primary">{step.task} · 单批配方</summary>
 				<div class="mt-2.5 flex flex-col gap-2 text-xs">
 					<SetupBadge setup={step.setup} detailed={true} />
@@ -217,7 +226,7 @@ const svgX = [14, 256, 498, 740];
 					{#if incoming.length > 0}
 						<div class="flex flex-wrap gap-1.5">
 							{#each incoming as edge}
-								<a href={`#supply/${edge.name}`} class="px-2 py-0.5 font-mono supply-chip"> {edge.form === "固体" ? "主网取料" : "外网"} · {edge.mode} {edge.name} </a>
+								<a href={`#supply/${edge.name}`} class="px-2 py-0.5 font-mono supply-chip"> {displayName(edge.name)} · {edge.form === "固体" ? "主网取料" : edge.mode} </a>
 							{/each}
 						</div>
 					{/if}

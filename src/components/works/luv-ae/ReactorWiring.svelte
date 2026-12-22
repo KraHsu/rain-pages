@@ -1,5 +1,5 @@
 <script lang="ts">
-import type { ReactorPlan, RareEarthStep } from "$lib/luv-ae";
+import { displayName, type ReactorPlan, type RareEarthStep } from "$lib/luv-ae";
 
 let { plan, steps, selected }: { plan: ReactorPlan; steps: RareEarthStep[]; selected?: number } = $props();
 const number = (value: number) => String(value).padStart(2, "0");
@@ -15,26 +15,34 @@ const number = (value: number) => String(value).padStart(2, "0");
 			<li class="reactor-group p-2 border border-shadow bg-background" data-paint={group.paint}>
 				<div class="flex items-center flex-wrap gap-x-2">
 					<strong class="flex items-center gap-1.5"><span class="swatch" aria-hidden="true"></span>{group.paint}</strong>
-					{#if group.circuit}<strong>电路槽 {number(group.circuit)} 号</strong>{/if}
-					{#if group.optional}<strong class="text-warning">选配 · 默认不选料</strong>{/if}
+					{#if group.circuit}
+						<strong>电路槽 {number(group.circuit)} 号</strong>
+					{/if}
+					{#if group.optional}
+						<strong class="text-warning">选配 · 默认不选料</strong>
+					{/if}
 				</div>
 				{#if group.bus}
-					<p>{group.bus} · {group.items?.length ? (group.optional ? "启用时选" : "只选") + group.items.join("、") : "物品槽留空，不接 AE"}</p>
+					<p>{displayName(group.bus)} · {group.items?.length ? (group.optional ? "启用时选" : "只选") + group.items.map(displayName).join("、") : "物品槽留空，不接 AE"}</p>
 				{/if}
 				{#if group.fluids.length}
-					<p>输入仓 · {group.fluids.join("、")}{group.fluids.length > 1 ? "（各一仓）" : group.bus ? "" : "（两组共用）"}</p>
+					<p>输入仓 · {group.fluids.map(displayName).join("、")}{group.fluids.length > 1 ? "（各一仓）" : group.bus ? "" : "（两组共用）"}</p>
 				{/if}
 				<p class="text-secondary">
 					{#each group.tasks as line, i}
-						{#if i} / {/if}<span class:text-accent={line === selected}>{steps.find(step => step.line === line)?.task}</span>
+						{#if i}
+							/
+						{/if}<span class:text-accent={line === selected}>{displayName(steps.find(step => step.line === line)?.task ?? String(line))}</span>
 					{/each}
 				</p>
 			</li>
 		{/each}
 	</ul>
 	<details class="text-secondary">
-		<summary class="text-link cursor-pointer">{plan.controller == null ? "喷色、设电路与出液分流" : "电路、首充与铕精炼开关"}</summary>
-		{#each plan.notes as note}<p class="mt-1.5">{note}</p>{/each}
+		<summary class="text-link cursor-pointer">{plan.controller == null ? "喷色、洗漆与出液分流" : "电路、首充与铕精炼开关"}</summary>
+		{#each plan.notes as note}
+			<p class="mt-1.5">{displayName(note)}</p>
+		{/each}
 	</details>
 </section>
 
@@ -43,13 +51,20 @@ const number = (value: number) => String(value).padStart(2, "0");
 	--paint: var(--shadow-color);
 	border-inline-start: 3px solid var(--paint);
 }
-.reactor-group[data-paint="红色"] { --paint: #e15a4b; }
-.reactor-group[data-paint="蓝色"] { --paint: #3984f6; }
+.reactor-group[data-paint="红色"] {
+	--paint: #e15a4b;
+}
+.reactor-group[data-paint="蓝色"] {
+	--paint: #3984f6;
+}
 .swatch {
 	width: 0.75rem;
 	height: 0.75rem;
 	border: 1px solid currentColor;
 	background: var(--paint);
 }
-.reactor-group[data-paint="无色"] .swatch { background: transparent; border-style: dashed; }
+.reactor-group[data-paint="无色"] .swatch {
+	background: transparent;
+	border-style: dashed;
+}
 </style>

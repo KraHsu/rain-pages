@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ELECTRO_STAGE, EXTERNAL_NAME, LINK_MODES, RECOVERY_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, itemSearchScore, subnetPath, type TopologyData, type TransportBulk, type TransportEdge } from "$lib/luv-ae";
+import { ELECTRO_STAGE, EXTERNAL_NAME, LINK_MODES, RECOVERY_NAME, STOCK_STAGE, displayName, endpointUrl, formatChance, formatQty, itemSearchScore, subnetPath, type TopologyData, type TransportBulk, type TransportEdge } from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -22,6 +22,14 @@ const isBranch = (e: TransportEdge) => Boolean(db.stages[e.source] && db.stages[
 const isDraw = (e: TransportEdge) => e.via.endsWith("按需取用");
 const isStock = (e: TransportEdge) => e.target === STOCK_STAGE || isDraw(e);
 const STORES = [STOCK_STAGE, "洗净矿专存", "流体储罐", RECOVERY_NAME];
+
+function rowKind(e: TransportEdge): string {
+	if (e.fluid) return "pipe";
+	if (isDraw(e)) return "draw";
+	if (e.via === "主网补库") return "feed";
+	if (e.via === "子网物品" && db.stages[e.source]?.network.itemSubnet) return "subnet";
+	return "item";
+}
 
 function routeLabel(e: TransportEdge): string {
 	const path = subnetPath(db, e);
@@ -87,10 +95,10 @@ interface End {
 function endOf(key: string, stage: string): End {
 	const node = tr.nodes[key];
 	if (key === "异常检查") return { title: "源端留存", unit: "异常检查", device: "", href: "#unit/异常检查" };
-	const title = node ? node.host : stage;
-	const unit = node ? node.task : key === stage ? (db.stages[key]?.network.machine ?? "") : key;
+	const title = displayName(node ? node.host : stage);
+	const unit = displayName(node ? node.task : key === stage ? (db.stages[key]?.network.machine ?? "") : key);
 	const url = stage === EXTERNAL_NAME ? "supply" : endpointUrl(db, key);
-	return { title, unit: unit !== title ? unit : "", device: node ? machineOf(key) : "", href: url ? `#${url}` : "" };
+	return { title, unit: unit !== title ? unit : "", device: node ? displayName(machineOf(key)) : "", href: url ? `#${url}` : "" };
 }
 
 function senderOf(e: TransportEdge): End {
@@ -107,7 +115,7 @@ function rateOf(e: TransportEdge): string {
 }
 
 function bulkSummary(e: TransportBulk): string {
-	const names = e.items.map(i => db.routes.items[i].name);
+	const names = e.items.map(i => displayName(db.routes.items[i].name));
 	return names.length <= 4 ? names.join("、") : `${names.slice(0, 3).join("、")}等 ${names.length} 种`;
 }
 
@@ -158,8 +166,11 @@ function toggleBulk(key: string, open: boolean) {
 
 	<div class="p-4 sm:p-5 flex flex-col gap-2.5">
 		<div class="flex flex-wrap items-center gap-2 text-xs font-mono">
-			<span class="bp-key" data-kind="pipe"><span class="bp-key-line" aria-hidden="true"></span>流体 · 独立管道</span>
-			<span class="bp-key" data-kind="item"><span class="bp-key-line" aria-hidden="true"></span>物品 · 跨环节走 AE 主网</span>
+			<span class="bp-key" data-kind="pipe"><span class="bp-key-line" aria-hidden="true"></span>独立管道</span>
+			<span class="bp-key" data-kind="item"><span class="bp-key-line" aria-hidden="true"></span>AE 主网物品</span>
+			<span class="bp-key" data-kind="subnet"><span class="bp-key-line" aria-hidden="true"></span>子网周转</span>
+			<span class="bp-key" data-kind="draw"><span class="bp-key-line" aria-hidden="true"></span>主网只读取料</span>
+			<span class="bp-key" data-kind="feed"><span class="bp-key-line" aria-hidden="true"></span>主网固体补库</span>
 			<span class="grow"></span>
 			<span class="text-secondary" role="status">{result.records.length} 条工序连线 · {result.bulk.length} 组常规分流</span>
 		</div>
@@ -170,14 +181,15 @@ function toggleBulk(key: string, open: boolean) {
 
 		{#each result.records as e}
 			{@const consumer = e.consumerRef ? tr.nodes[e.consumerRef] : undefined}
-			<div class="luv-link-row" data-kind={e.fluid ? "pipe" : e.via === "子网物品" && db.stages[e.source]?.network.itemSubnet ? "subnet" : "item"}>
+			{@const consumerUrl = e.consumerRef ? endpointUrl(db, e.consumerRef) : (consumer?.url ?? "")}
+			<div class="luv-link-row" data-kind={rowKind(e)}>
 				{@render endCard(senderOf(e))}
 				<div class="luv-link-carrier">
 					<small class="font-mono text-[0.7rem]">{routeLabel(e)}</small>
 					{#if isStock(e) || powderIds.has(e.id)}
-						<a href={`#ore/${e.id}`} class="font-semibold link" title="追踪这项物料">{e.name}</a>
+						<a href={`#ore/${e.id}`} class="font-semibold link" title="追踪这项物料">{displayName(e.name)}</a>
 					{:else}
-						<strong class="font-semibold">{e.name}</strong>
+						<strong class="font-semibold">{displayName(e.name)}</strong>
 					{/if}
 					<span class="luv-link-arrow" aria-hidden="true"></span>
 					<span class="font-mono text-[0.7rem] text-secondary">{rateOf(e)}</span>
@@ -186,9 +198,9 @@ function toggleBulk(key: string, open: boolean) {
 				{#if consumer || e.note}
 					<p class="luv-link-note text-xs text-secondary leading-relaxed">
 						{#if consumer}
-							供 <a href={`#${consumer.url}`} class="link text-link">{consumer.host} · {consumer.task}</a>。
+							供 <a href={`#${consumerUrl || consumer.url}`} class="link text-link">{consumer.host} · {displayName(consumer.task)}</a>。
 						{/if}
-						{e.note ?? ""}
+						{e.note ? displayName(e.note) : ""}
 					</p>
 				{/if}
 			</div>
@@ -200,10 +212,10 @@ function toggleBulk(key: string, open: boolean) {
 				{@const key = `${e.source}→${e.target}`}
 				{@const held = e.target === "异常检查"}
 				{@const fluid = e.via === "独立管道"}
-				<div class="luv-link-row" data-kind={fluid ? "pipe" : "item"}>
-					{@render endCard(held ? { title: "统一投料", unit: "投料缓冲箱", device: "", href: "" } : endOf(e.source, e.source))}
+				<div class="luv-link-row" data-kind={fluid ? "pipe" : held ? "hold" : "item"}>
+					{@render endCard(held ? { title: "统一投料", unit: "投料缓冲箱", device: "", href: "#home" } : endOf(e.source, e.source))}
 					<div class="luv-link-carrier">
-						<small class="font-mono text-[0.7rem]">{held ? "不入网" : e.target === STOCK_STAGE ? "主网归仓" : subnetPath(db, e) ?? e.via}</small>
+						<small class="font-mono text-[0.7rem]">{held ? "不入网" : e.target === STOCK_STAGE ? "主网归仓" : (subnetPath(db, e) ?? e.via)}</small>
 						<strong class="font-semibold">{bulkSummary(e)}</strong>
 						<span class="luv-link-arrow" aria-hidden="true"></span>
 					</div>
@@ -213,7 +225,7 @@ function toggleBulk(key: string, open: boolean) {
 						{#if openBulk.includes(key)}
 							<div class="mt-2 flex flex-wrap gap-1.5">
 								{#each e.items as i}
-									<a href={`#ore/${db.routes.items[i].id}`} class="btn-tag text-xs font-mono">{db.routes.items[i].name}</a>
+									<a href={`#ore/${db.routes.items[i].id}`} class="btn-tag text-xs font-mono">{displayName(db.routes.items[i].name)}</a>
 								{/each}
 							</div>
 						{/if}

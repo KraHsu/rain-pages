@@ -11,7 +11,7 @@ import LinksView from "./LinksView.svelte";
 import GraphInspector from "./GraphInspector.svelte";
 import MonaziteStorage from "./MonaziteStorage.svelte";
 import BlueprintGraph, { type GraphPick } from "./BlueprintGraph.svelte";
-import { BAST_STAGE, DOWNLOAD_FILES, ELECTRO_STAGE, HUB_NAME, INDIUM_STAGE, LANE_TITLES, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, RARE_LINES, STOCK_STAGE, TABS, matchLabel, parseHash, type GraphsData, type ParsedRoute, type SupplyEdge, type TopologyData } from "$lib/luv-ae";
+import { BAST_STAGE, DOWNLOAD_FILES, ELECTRO_STAGE, HUB_NAME, INDIUM_STAGE, LANE_TITLES, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, RARE_LINES, STOCK_STAGE, TABS, displayName, formatCount, matchLabel, parseHash, type GraphsData, type ParsedRoute, type SupplyEdge, type TopologyData } from "$lib/luv-ae";
 import { buildHomeGraph, buildUnitGraph, type GraphNode } from "$lib/luv-ae-graph";
 
 let db = $state.raw<TopologyData>();
@@ -60,7 +60,7 @@ async function copyRule(stageName: string) {
 	if (!rule) return;
 	try {
 		await navigator.clipboard.writeText(rule);
-		notify(`已复制 ${stageName} 矿典规则`);
+		notify(`已复制 ${stageName} 矿典过滤卡规则`);
 		copiedStage = stageName;
 		clearTimeout(copiedTimer);
 		copiedTimer = setTimeout(() => (copiedStage = ""), 1600);
@@ -145,9 +145,7 @@ let currentStageInfo = $derived(db?.stages[inspectorStage]);
 let currentDestinations = $derived.by(() => {
 	if (!db) return [];
 	const { bulk, edges, pipes } = db.transport;
-	const names = [...bulk, ...edges, ...pipes]
-		.filter(e => e.source === inspectorStage && e.target !== inspectorStage)
-		.map(e => e.target === "流体储罐" || e.target === "副产流体回收" ? "流体回收" : e.target);
+	const names = [...bulk, ...edges, ...pipes].filter(e => e.source === inspectorStage && e.target !== inspectorStage).map(e => (e.target === "流体储罐" || e.target === "副产流体回收" ? "流体回收" : e.target));
 	return Array.from(new Set(names));
 });
 let currentStageSupply = $derived(stageSupplyEdges(inspectorStage));
@@ -176,8 +174,8 @@ let unitPart = $derived.by(() => {
 let unitParts = $derived(RARE_LINES[currentUnit] ? Object.keys(RARE_LINES[currentUnit].desc) : currentUnit === PS_STAGE ? ["药剂自补"] : []);
 
 let activeModel = $derived(route.view === "home" ? homeModel : route.view === "unit" && !unitPart ? unitModel : undefined);
-/** A stage card or the stage's own port keeps the stage inspector; anything else gets its own detail. */
-let pickIsStage = $derived(pick != null && "node" in pick && (route.view === "home" ? Boolean(db?.stages[pick.node.id]) : pick.node.id === "interface" || pick.node.id === currentUnit));
+/** A stage card keeps the stage inspector; clicking ME接口, machines, subnet, or edges opens GraphInspector. */
+let pickIsStage = $derived(pick != null && "node" in pick && (route.view === "home" ? Boolean(db?.stages[pick.node.id]) : pick.node.id === currentUnit));
 
 function pickOnHome(next: GraphPick) {
 	pick = next;
@@ -189,15 +187,16 @@ function hoverOnHome(node: GraphNode | null) {
 	else clearTimeout(hoverTimer);
 }
 
-// Deep links such as #unit/特殊处理/提铟/硫酸浸出 select the matching machine on the blueprint.
+// Deep links such as #unit/特殊处理/提铟/硫酸浸出 or #unit/电解/工序/mono:51330 select the matching machine on the blueprint.
 $effect(() => {
 	if (route.view !== "unit" || unitPart || !route.param2 || !unitModel) return;
 	const url = ["unit", route.param1, route.param2, route.param3, route.param4].filter(Boolean).join("/");
 	const plan = route.param2 === "接线" ? db?.stages[currentUnit]?.network.reactors?.[Number(route.param3) - 1] : undefined;
-	const node = unitModel.nodes.find(n => plan ? n.id === plan.device : n.url === url || n.urls?.includes(url));
+	const recipeRef = route.param2 === "工序" ? route.param3 : "";
+	const node = unitModel.nodes.find(n => (plan ? n.id === plan.device : recipeRef ? Boolean(n.refs?.includes(recipeRef)) : n.url === url || n.urls?.includes(url)));
 	if (!node) return;
 	pick = { node };
-	if (plan && window.matchMedia("(max-width: 1023px)").matches) tick().then(() => asideEl?.scrollIntoView({ block: "start" }));
+	if ((plan || recipeRef) && window.matchMedia("(max-width: 1023px)").matches) tick().then(() => asideEl?.scrollIntoView({ block: "start" }));
 });
 
 // The inspector can be scrolled far down on a multi-recipe machine.
@@ -286,8 +285,8 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						<h2 class="text-base font-bold">统一投料与互斥分拣</h2>
 						<span class="grow"></span>
 						<span class="text-xs font-mono text-accent">跨环节物品统一走主网</span>
-						<a href="/works/luv-ae/retrofit.md" download class="btn-outline text-xs">改造清单 ↓</a>
-						<a href="#cards" class="btn-outline text-xs">查看矿典卡</a>
+						<a href="/works/luv-ae/retrofit.md" download class="btn-outline text-xs">施工手册 ↓</a>
+						<a href="#cards" class="btn-outline text-xs">查看矿典过滤卡</a>
 					</div>
 
 					{#if homeModel}
@@ -337,13 +336,18 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							<div class="flex flex-wrap gap-1.5 text-xs items-center">
 								<span class="text-secondary">同机回流与染色</span>
 								{#each db.stages[currentUnit].network.reactors ?? [] as plan, i}
-									<a href={`#unit/${currentUnit}/接线/${i + 1}`} class="btn-tag text-xs" class:btn-tag-active={pick && "node" in pick && pick.node.id === plan.device}
+									<a
+										href={`#unit/${currentUnit}/接线/${i + 1}`}
+										class="btn-tag text-xs"
+										class:btn-tag-active={pick && "node" in pick && pick.node.id === plan.device}
 										onclick={() => {
 											const node = unitModel?.nodes.find(n => n.id === plan.device);
 											if (node) pick = { node };
 											if (route.param2 === "接线" && route.param3 === String(i + 1) && window.matchMedia("(max-width: 1023px)").matches) tick().then(() => asideEl?.scrollIntoView({ block: "start" }));
 										}}
-									>大化反 {i+1} 号 · {plan.controller == null ? "红 14 / 蓝 12" : "常驻 01"}</a>
+									>
+										大型化学反应釜 {i + 1} 号 · {plan.controller == null ? "红 14 / 蓝 12" : "常驻 01"}
+									</a>
 								{/each}
 							</div>
 						{/if}
@@ -362,9 +366,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							pickedNode={pick && "node" in pick ? pick.node.id : ""}
 							pickedEdge={pick && "edge" in pick ? pick.index : -1}
 							onpick={next => (pick = next)}
-							hint={db.stages[currentUnit].network.itemSubnet
-								? "↻ 标记本机出液接回本机。点回流线查看每批用量，点反应釜查看输入仓染色。蓝色流体线只表示管道类型。"
-								: "同功能并机共用一个节点。ME 接口只有一个去向时直接送入，分流时按箭头标注过滤。点连线查看物料明细。"}
+							hint={db.stages[currentUnit].network.itemSubnet ? "↻ 标记本机出液接回本机。点回流线查看每批用量，点反应釜查看喷色与洗漆，点子网枢纽查看分区存储与发信器门控。" : "同功能并机共用一个节点。ME接口只有一个去向时直接送入，分流时按箭头标注过滤。点 ME接口或连线查看物料明细。"}
 						/>
 
 						{#if unitRelatedOres.length > 0}
@@ -373,7 +375,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								<div class="flex flex-wrap gap-1.5">
 									{#each unitRelatedOres.slice(0, 14) as ore}
 										<a href={`#ore/${ore.tag}`} class="btn-tag text-xs font-mono">
-											{ore.name}
+											{displayName(ore.name)}
 										</a>
 									{/each}
 								</div>
@@ -390,19 +392,25 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 				{:else if route.view === "ore"}
 					<OreTraceView {db} selectedOre={activeOre} onSelectStage={s => (inspectorStage = s)} />
 				{:else if route.view === "cards"}
-					<!-- 矿典卡 -->
+					<!-- 矿典过滤卡 -->
 					<div class="p-4 border-b border-shadow flex flex-wrap items-center gap-2 bg-block/50">
-						<h2 class="text-base font-bold">矿典分流</h2>
+						<h2 class="text-base font-bold">矿典过滤卡与分区规则</h2>
 						<span class="grow"></span>
-						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{ruleCardCount} 张矿典卡</span>
+						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{ruleCardCount} 张矿典过滤卡</span>
 						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">实物白名单</span>
 						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{db.transport.rules.length} 条共享规则</span>
 						<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">源端缓冲</span>
 					</div>
 
 					<div class="p-4 sm:p-5 flex flex-col gap-3">
-						<p class="p-3 border-l-2 border-accent bg-block/50 text-xs text-secondary leading-relaxed">本次更换四张仅写卡，优先级保持 0。锑、钍从<a class="link" href="#cards/蒸馏水洗">蒸馏水洗</a>改送<a class="link" href="#cards/过硫酸钠浸洗">过硫酸钠浸洗</a>。洗净的沥青铀、晶质铀、深渊铁从<a class="link" href="#cards/热力离心">热力离心</a>改送<a class="link" href="#cards/末段粉碎">末段粉碎</a>。洁净粉沿用副粉离心卡，粗铀-238 保持原流程。</p>
-						<nav aria-label="矿典卡索引" class="flex flex-wrap gap-1.5 pb-3 border-b border-dashed border-shadow">
+						<p class="p-3 border-l-2 border-accent bg-block/50 text-xs text-secondary leading-relaxed">
+							跨环节分拣全部采用互斥规则，主网只写 ME存储总线优先级统一设为 0（修改或更换矿典过滤卡前，务必先断开主网侧线缆，配好后再接回）。锑、钍送<a class="link" href="#cards/过硫酸钠浸洗">过硫酸钠浸洗</a>；洗净的沥青铀、晶质铀、深渊铁、红石与钽铁矿跳过热力离心，改送<a
+								class="link"
+								href="#cards/末段粉碎"
+								>末段粉碎</a
+							>后由<a class="link" href="#cards/副粉离心">副粉离心</a>收尾；粗铀-238 走常规主线；<a class="link" href="#cards/油砂处理">油砂处理</a>仅接粗油砂矿石；<a class="link" href="#cards/洗净矿专存">洗净矿专存</a>保留洗净的方铅矿、闪锌矿与锂云母矿石（3 组独立缓冲箱防互挤）。
+						</p>
+						<nav aria-label="矿典过滤卡索引" class="flex flex-wrap gap-1.5 pb-3 border-b border-dashed border-shadow">
 							{#each cardOrder as stageName (stageName)}
 								<a href={`#cards/${stageName}`} class="btn-tag text-xs font-mono" class:btn-tag-active={route.param1 === stageName}>{stageName}</a>
 							{/each}
@@ -417,7 +425,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									<span class="grow"></span>
 									<a href={`#unit/${stageName}`} class="btn-outline text-xs">查看子图</a>
 								</div>
-								<p class="text-xs text-secondary">{info.hint}</p>
+								<p class="text-xs text-secondary">{displayName(info.hint)}</p>
 								{@render sharedRuleNote(stageName)}
 								{#if stageName === STOCK_STAGE}
 									<p class="text-xs text-secondary">表达式已明确排除需跨环节加工的复用中间品。</p>
@@ -425,19 +433,19 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 
 								{#if info.network.itemSubnet}
 									<details class="text-xs leading-relaxed">
-										<summary class="cursor-pointer text-link">子网分区与回送白名单 · 原主网矿典卡不变</summary>
+										<summary class="cursor-pointer text-link">子网分区与回送白名单（{info.network.itemSubnet.cells?.length ?? 3} 张分区元件）· 主网矿典过滤卡不变</summary>
 										<div class="mt-2">
-											<MonaziteStorage subnet={info.network.itemSubnet} />
+											<MonaziteStorage subnet={info.network.itemSubnet} {stageName} />
 										</div>
 									</details>
 								{/if}
 								{#if info.network.readItems}
-									<p class="text-xs leading-relaxed text-accent">独立只读口 · {info.network.readItems.join("、")}</p>
+									<p class="text-xs leading-relaxed text-accent">独立只读 ME存储总线 · {info.network.readItems.map(displayName).join("、")}</p>
 								{/if}
 								{#if info.rule}
 									<div class="p-3 border border-shadow bg-code-bg flex flex-col gap-2">
 										<div class="flex items-center justify-between gap-2 text-xs font-mono">
-											<span class="text-secondary">矿典表达式</span>
+											<span class="text-secondary">矿典过滤卡表达式</span>
 											<button type="button" class="btn-tag text-xs" onclick={() => copyRule(stageName)}>{copiedStage === stageName ? "已复制 ✓" : "复制整行"}</button>
 										</div>
 										<pre class="font-mono text-xs text-info whitespace-pre-wrap break-all leading-relaxed">{info.rule}</pre>
@@ -445,11 +453,11 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								{:else if info.samples.length > 0}
 									<div class="flex flex-wrap gap-1.5">
 										{#each info.samples as sample}
-											<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-block">{sample}</span>
+											<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-block">{displayName(sample)}</span>
 										{/each}
 									</div>
 								{:else}
-									<p class="text-xs text-secondary p-2.5 border-l-2 border-accent bg-block/50">源端留存。不要接无过滤的存储总线。</p>
+									<p class="text-xs text-secondary p-2.5 border-l-2 border-accent bg-block/50">源端留存。不要接无过滤的 ME存储总线。</p>
 								{/if}
 							</article>
 						{/each}
@@ -476,7 +484,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							<div class="flex flex-wrap gap-1.5">
 								{#each mats as mat}
 									<a href={`#supply/${mat.name}`} class="btn-tag text-xs font-mono" class:btn-tag-active={route.param1 === mat.name}>
-										{mat.name}
+										{displayName(mat.name)}
 									</a>
 								{/each}
 							</div>
@@ -498,9 +506,9 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 					<h4 class="text-xs font-mono font-bold text-secondary">流体管道</h4>
 					<p class="text-xs text-secondary leading-relaxed">输出仓 → 对应流体的缓冲罐 → 目标输入仓。每种流体单独输送，回流管设单向。氯甲烷每批产 400 L，攒满 1,000 L 再电解。</p>
 					<h4 class="text-xs font-mono font-bold text-secondary">物品分拣</h4>
-					<p class="text-xs text-secondary leading-relaxed">跨环节物品都经主网，同种粉去向固定。成品与洗净矿用单独的只读口供料。物品导管限环节内部使用，满仓在源端等待。</p>
+					<p class="text-xs text-secondary leading-relaxed">跨环节物品统一经分拣主网，同种粉去向固定。成品与洗净矿通过单独的只读 ME存储总线供料。物品导管限环节内部使用，满仓在源端等待。</p>
 					<div class="flex flex-wrap gap-1.5">
-						<a href="#cards" class="btn-tag text-xs font-mono">复用矿典规则</a>
+						<a href="#cards" class="btn-tag text-xs font-mono">复用矿典过滤卡</a>
 						<a href="#supply" class="btn-tag text-xs font-mono">所有外供</a>
 						{#if db.stages[route.param2]}
 							<a href={`#unit/${route.param2}`} class="btn-tag text-xs font-mono">打开{route.param2}</a>
@@ -508,18 +516,18 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 					</div>
 					<p class="pt-3 border-t border-dashed border-shadow text-xs text-secondary leading-relaxed">一项配方有多种产物时，每个产出槽单独列出。共用筛选机的两条钐沉淀粉路线使用同一批量规则。</p>
 				{:else if pick && activeModel && !pickIsStage}
-					<GraphInspector {db} model={activeModel} {pick} onpick={next => (pick = next)} focusUrl={[route.view, route.param1, route.param2, route.param3, route.param4].filter(Boolean).join("/")} />
+					<GraphInspector {db} model={activeModel} {pick} onpick={next => (pick = next)} focusUrl={[route.view, route.param1, route.param2, route.param3, route.param4].filter(Boolean).join("/")} focusRef={route.view === "unit" && route.param2 === "工序" ? route.param3 : ""} />
 				{:else if currentStageInfo}
 					<!-- 环节详情 -->
 					<div class="flex items-center justify-between gap-2 text-xs font-mono">
-						<span class="text-accent font-semibold">{inspectorStage === "异常检查" ? "源端缓冲" : "ME 接口"}</span>
+						<span class="text-accent font-semibold">{inspectorStage === "异常检查" ? "源端缓冲" : "ME接口"}</span>
 						<span class="px-2 py-0.5 border border-accent/40 bg-accent/15 text-accent">{matchLabel(currentStageInfo)}</span>
 					</div>
 
 					<h3 class="text-xl font-bold leading-snug">{inspectorStage}</h3>
 
 					<p class="p-3 border-l-2 border-accent bg-background/70 text-xs sm:text-sm text-secondary leading-relaxed">
-						{currentStageInfo.note}
+						{displayName(currentStageInfo.note)}
 					</p>
 
 					{#if !RARE_LINES[inspectorStage] && inspectorStage !== INDIUM_STAGE && inspectorStage !== ELECTRO_STAGE && currentStageInfo.setup}
@@ -538,22 +546,35 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 					<div class="flex flex-col gap-1.5">
 						<h4 class="text-xs font-mono font-bold text-secondary">主网与子网</h4>
 						{#if inspectorStage === "异常检查"}
-							<p class="text-xs text-secondary leading-relaxed">投料箱经 ME 输入总线送入主网。异常检查只保留源端缓冲，不接收主网写入，不设无过滤的存储总线。</p>
+							<p class="text-xs text-secondary leading-relaxed">投料箱经 ME输入总线送入主网。异常检查只保留源端缓冲，不接收主网写入，不设无过滤的 ME存储总线。</p>
 						{:else}
 							{@const net = currentStageInfo.network}
 							<dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 p-2.5 border border-shadow bg-background text-xs">
 								<dt class="font-mono text-secondary">接口</dt>
-								<dd>{net.port}</dd>
+								<dd>{displayName(net.port)}</dd>
 								<dt class="font-mono text-secondary">子网</dt>
-								<dd>{net.subnet}</dd>
+								<dd>{displayName(net.subnet)}</dd>
+								<dt class="font-mono text-secondary">机器</dt>
+								<dd>{displayName(net.machine)}</dd>
 								{#if net.itemSubnet}
+									{@const cellCount = net.itemSubnet.cells?.length ?? 3}
 									<dt class="font-mono text-secondary">缓存</dt>
-									<dd class="leading-relaxed">1 台 ME 驱动器接独居石子网，插两张分区元件。1 号存主网来料，2 号存中间品。进料接口留空。</dd>
+									<dd class="leading-relaxed">1 台 ME驱动器接{inspectorStage}子网，插 {cellCount} 张 16k 分区存储元件（多物品元件配均等分配卡）；进料空白 ME接口留空。</dd>
+									{#if net.itemSubnet.gate}
+										<dt class="font-mono text-secondary">门控</dt>
+										<dd class="leading-relaxed text-warning">ME标准发信器：{displayName(net.itemSubnet.gate.item)} ≥ {formatCount(net.itemSubnet.gate.threshold)} 份暂停{displayName(net.itemSubnet.gate.target ?? net.itemSubnet.gate.device ?? "加料")}</dd>
+									{/if}
 									<dt class="font-mono text-secondary">频道</dt>
-									<dd>子网 {net.itemSubnet.channels} · 主网 {net.itemSubnet.mainChannels}（新增 1）</dd>
+									<dd>子网 {net.itemSubnet.channels}{net.itemSubnet.terminalChannels ? `（含终端 ${net.itemSubnet.terminalChannels}）` : ""} · 主网 {net.itemSubnet.mainChannels}{net.itemSubnet.controller ? ` · ${net.itemSubnet.controller}` : ""}</dd>
 								{:else}
-									<dt class="font-mono text-secondary">机器</dt>
-									<dd>{net.machine}</dd>
+									{#if net.storage}
+										<dt class="font-mono text-secondary">缓存</dt>
+										<dd class="leading-relaxed">{displayName(net.storage)}</dd>
+									{/if}
+									{#if net.subnetChannels || net.mainChannels != null}
+										<dt class="font-mono text-secondary">频道</dt>
+										<dd>{[net.subnetChannels ? `子网 ${net.subnetChannels}` : "", net.mainChannels != null ? `主网 ${net.mainChannels}` : ""].filter(Boolean).join(" · ")}</dd>
+									{/if}
 								{/if}
 								{#if net.parallel}
 									<dt class="font-mono text-secondary">并行</dt>
@@ -561,16 +582,24 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								{/if}
 								{#if net.readItems}
 									<dt class="font-mono text-secondary">只读口</dt>
-									<dd>{net.readItems.join("、")}</dd>
+									<dd>{net.readItems.map(displayName).join("、")}</dd>
+								{/if}
+								{#if net.split}
+									<dt class="font-mono text-secondary">分流</dt>
+									<dd class="leading-relaxed">
+										{Object.entries(net.split)
+											.map(([k, v]) => `${k}：${v.map(displayName).join("、")}`)
+											.join("；")}
+									</dd>
 								{/if}
 							</dl>
 							{#if net.note}
-								<p class="text-xs text-warning leading-relaxed">{net.note}</p>
+								<p class="text-xs text-warning leading-relaxed">{displayName(net.note)}</p>
 							{/if}
 							{#if net.itemSubnet && route.view === "unit" && !unitPart}
 								{@const hub = unitModel?.nodes.find(n => n.id === "subnet")}
 								{#if hub}
-									<button type="button" class="btn-outline justify-center text-xs" onclick={() => (pick = { node: hub })}>子网接线与白名单 →</button>
+									<button type="button" class="btn-outline justify-center text-xs" onclick={() => (pick = { node: hub })}>子网接线与分区白名单 →</button>
 								{/if}
 							{/if}
 							{@render sharedRuleNote(inspectorStage)}
@@ -651,7 +680,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								{#if currentStageInfo.rule}
 									<div class="p-2.5 border border-shadow bg-code-bg flex flex-col gap-2">
 										<div class="flex items-center justify-between text-xs font-mono">
-											<span class="text-secondary">矿典表达式</span>
+											<span class="text-secondary">矿典过滤卡表达式</span>
 											<button type="button" class="btn-tag text-xs" onclick={() => copyRule(inspectorStage)}>{copiedStage === inspectorStage ? "已复制 ✓" : "复制整行"}</button>
 										</div>
 										<pre class="font-mono text-xs text-info whitespace-pre-wrap break-all">{currentStageInfo.rule}</pre>
@@ -659,18 +688,18 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								{:else if currentStageInfo.samples.length > 0}
 									<div class="flex flex-wrap gap-1.5">
 										{#each currentStageInfo.samples as s}
-											<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{s}</span>
+											<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{displayName(s)}</span>
 										{/each}
 									</div>
 								{:else}
-									<p class="text-xs text-secondary">源端留存。不要接无过滤的存储总线。</p>
+									<p class="text-xs text-secondary">源端留存。不要接无过滤的 ME存储总线。</p>
 								{/if}
 							</div>
 						</details>
 
 						{#if inspectorStage === PS_STAGE}
 							<a href={`#${PS_REAGENT_PATH}`} class="btn-solid justify-center text-xs mt-1"> 打开药剂自补子图 → </a>
-							<p class="text-xs text-secondary">水电解与制药电解的副产氢气合并回收。储氢空间不足会暂停生产。</p>
+							<p class="text-xs text-secondary">水电解与制药电解的副产氢汇入制药储氢罐，优先供氟石氢洗，满罐后溢流至流体回收（氢），避免储氢顶满停机。</p>
 						{/if}
 					</div>
 				{/if}
@@ -683,8 +712,8 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 	{@const shared = sharedRule(stageName)}
 	{#if shared}
 		<div class="p-2.5 border border-dashed border-accent/50 bg-accent/10 text-xs flex flex-col gap-1">
-			<strong class="font-semibold text-accent">共享规则 · 已合并到本环节矿典卡</strong>
-			<span class="text-secondary leading-relaxed">{shared.items.join("、")}</span>
+			<strong class="font-semibold text-accent">共享规则 · 已合并到本环节矿典过滤卡</strong>
+			<span class="text-secondary leading-relaxed">{shared.items.map(displayName).join("、")}</span>
 		</div>
 	{/if}
 {/snippet}
@@ -701,7 +730,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							{#if mi > 0}
 								、
 							{/if}
-							<a href={`#supply/${m.name}`} class="supply-text link">{m.name}{m.form === "固体" ? "（经主网）" : ""}</a>
+							<a href={`#supply/${m.name}`} class="supply-text link">{displayName(m.name)}{m.form === "固体" ? "（经主网）" : ""}</a>
 						{/each}
 					</span>
 					<span class="text-secondary shrink-0" aria-hidden="true">→</span>
@@ -719,7 +748,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 			<h3 id="luv-files-title" class="text-base font-bold">图纸与配置</h3>
 			<button type="button" class="btn-outline text-xs" onclick={() => filesDialog?.close()}>关闭</button>
 		</div>
-		<p class="text-xs text-secondary my-3">可下载改造清单、矿典卡和配置表，或在新窗口查看简明总览。</p>
+		<p class="text-xs text-secondary my-3">可下载施工手册、矿典过滤卡和配置表，或在新窗口查看简明总览。</p>
 		<div class="flex flex-col divide-y divide-shadow/70 text-sm">
 			{#each DOWNLOAD_FILES as item}
 				<a href={item.file} target={item.openNewTab ? "_blank" : undefined} rel={item.openNewTab ? "noopener noreferrer" : undefined} download={item.openNewTab ? undefined : true} class="py-2.5 px-1 flex items-center justify-between hover:text-link transition-colors">
