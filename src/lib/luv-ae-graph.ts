@@ -43,7 +43,7 @@ export interface GraphNode {
 	general?: boolean;
 	/** Deep-link targets that should select this card. */
 	urls?: string[];
-	/** Transfers between two recipes on this same machine; listed in the inspector, never drawn. */
+	/** Transfers between two recipes on this machine. Fluid returns get dedicated side ports. */
 	loops?: NodeLoop[];
 	/** Stage hosting a boundary device. */
 	stage?: string;
@@ -91,6 +91,8 @@ export interface LaidEdge extends GraphEdge {
 	heads: string[];
 	lx: number;
 	ly: number;
+	/** Clickable space inside a return bend. lx/ly stay on the stroke like other wires. */
+	bend?: { x: number; y: number; w: number; h: number };
 }
 
 export interface GraphLayout {
@@ -167,7 +169,7 @@ export function stageDevices(db: TopologyData, stage: string): string[] {
  * Stage sub-graph with a hard boundary and one card per functional group.
  *
  * - Recipes sharing a machine collapse into that machine's card, named 「环节-机器-X号」.
- *   Transfers between recipes of one machine become `loops` instead of self-loop wires.
+ *   Transfers between recipes of one machine stay on its card until layout.
  * - Solids cross the stage boundary via 分拣主网. Writes use the stage ME interface, while
  *   stock withdrawals go to the consuming machine's main-net input bus.
  * - Fluid pipes name the peer machine port and
@@ -459,6 +461,19 @@ const H_MID = 6;
 const V_PAD = 11;
 const HEAD_LEN = 7;
 const HEAD_HALF = 4;
+const RETURN_PITCH = 48;
+const RETURN_HEIGHT = 34;
+
+/** Keep inspector picks and drawn returns in sync without renumbering inter-machine wires. */
+export function graphEdgesWithLoops(model: GraphModel): GraphEdge[] {
+	const edges = [...model.edges];
+	for (const node of model.nodes) {
+		for (const loop of node.loops ?? []) {
+			if (loop.kind === "pipe") edges.push({ ...loop, src: node.id, dst: node.id });
+		}
+	}
+	return edges;
+}
 
 interface Segment {
 	net: string;
@@ -515,6 +530,19 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 	const byId = new Map(model.nodes.map(n => [n.id, n]));
 	const isBar = (n: GraphNode) => (n.span ?? 1) > 1;
 
+	// A return owns a slot on the right face, before the neighbouring vertical tracks.
+	const returns = graphEdgesWithLoops(model).slice(model.edges.length);
+	const returnCounts = new Map<string, number>();
+	const returnWidth = Array<number>(cols + 1).fill(0);
+	const rowHeight = Array<number>(rows).fill(cardH);
+	for (const loop of returns) {
+		const n = byId.get(loop.src) as GraphNode;
+		const count = (returnCounts.get(n.id) ?? 0) + 1;
+		returnCounts.set(n.id, count);
+		returnWidth[n.col + 1] = Math.max(returnWidth[n.col + 1], 98, loop.label.length * 14 + 44);
+		rowHeight[n.row] = Math.max(rowHeight[n.row], count * RETURN_PITCH + 4);
+	}
+
 	const outDeg = new Map<string, number>();
 	const inDeg = new Map<string, number>();
 	for (const e of model.edges) {
@@ -546,7 +574,7 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 		// would otherwise steal clicks from all other materials on the same track.
 		const port = edge.kind === "pipe" ? `pipe#${index}` : twin ? `${edge.kind}#${twin}` : edge.kind;
 		const net = fanIn ? `${port}|d|${edge.dst}` : `${port}|s|${edge.src}`;
-		if (!isBar(s) && !isBar(t) && s.row === t.row && Math.abs(s.col - t.col) === 1) {
+		if (!isBar(s) && !isBar(t) && s.row === t.row && Math.abs(s.col - t.col) === 1 && !returnCounts.has(s.col < t.col ? s.id : t.id)) {
 			const key = [s.id, t.id].sort().join("|");
 			sidePairs.set(key, [...(sidePairs.get(key) ?? []), index]);
 			routes.push({ edge, index, net, port, straight: true, v: 0 });
@@ -586,6 +614,7 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 	const vX: number[] = [];
 	let x = 0;
 	for (let c = 0; c <= cols; c++) {
+		x += returnWidth[c];
 		vX[c] = x;
 		x += vWidth[c];
 		if (c < cols) {
@@ -608,7 +637,7 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 		y += hHeight[r];
 		if (r < rows) {
 			rowY[r] = y;
-			y += cardH;
+			y += rowHeight[r];
 		}
 	}
 	const height = y;
@@ -618,7 +647,7 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 		// A bus bar also covers the channels on both sides so that every drop starts under it.
 		const left = span > 1 ? vX[n.col] : colX[n.col];
 		const right = span > 1 ? vX[n.col + span] + vWidth[n.col + span] : colX[n.col] + cardW;
-		return { ...n, x: left, y: rowY[n.row], w: right - left, h: cardH };
+		return { ...n, x: left, y: rowY[n.row], w: right - left, h: rowHeight[n.row] };
 	});
 	const laid = new Map(nodes.map(n => [n.id, n]));
 
@@ -724,6 +753,28 @@ export function layoutGraph(model: GraphModel, options: LayoutOptions = {}): Gra
 			start = end;
 		}
 	}
+	// Each U leaves the machine at the top, then returns through its own lower port.
+	const nextSlot = new Map<string, number>();
+	returns.forEach((edge, i) => {
+		const n = laid.get(edge.src) as LaidNode;
+		const slot = nextSlot.get(n.id) ?? 0;
+		nextSlot.set(n.id, slot + 1);
+		const count = returnCounts.get(n.id) ?? 1;
+		const cy = Math.round(n.y + n.h / 2 + (slot - (count - 1) / 2) * RETURN_PITCH);
+		const left = n.x + n.w;
+		const right = left + returnWidth[n.col + 1];
+		const top = cy - RETURN_HEIGHT / 2;
+		const bottom = cy + RETURN_HEIGHT / 2;
+		edges.push({
+			...edge,
+			index: model.edges.length + i,
+			d: `M${left} ${top} L${right} ${top} L${right} ${bottom} L${left + HEAD_LEN - 2} ${bottom}`,
+			heads: [headLeft(left, bottom)],
+			lx: (left + right) / 2,
+			ly: top,
+			bend: { x: left + HEAD_LEN, y: top + 4, w: right - left - 2 * HEAD_LEN, h: RETURN_HEIGHT - 8 }
+		});
+	});
 	edges.sort((a, b) => a.index - b.index);
 	return { w: width, h: height, nodes, edges };
 }

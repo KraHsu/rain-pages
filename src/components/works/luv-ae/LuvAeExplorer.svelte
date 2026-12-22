@@ -193,8 +193,16 @@ function hoverOnHome(node: GraphNode | null) {
 $effect(() => {
 	if (route.view !== "unit" || unitPart || !route.param2 || !unitModel) return;
 	const url = ["unit", route.param1, route.param2, route.param3, route.param4].filter(Boolean).join("/");
-	const node = unitModel.nodes.find(n => n.url === url || n.urls?.includes(url));
-	if (node) pick = { node };
+	const plan = route.param2 === "接线" ? db?.stages[currentUnit]?.network.reactors?.[Number(route.param3) - 1] : undefined;
+	const node = unitModel.nodes.find(n => plan ? n.id === plan.device : n.url === url || n.urls?.includes(url));
+	if (!node) return;
+	pick = { node };
+	if (plan && window.matchMedia("(max-width: 1023px)").matches) tick().then(() => asideEl?.scrollIntoView({ block: "start" }));
+});
+
+// The inspector can be scrolled far down on a multi-recipe machine.
+$effect(() => {
+	if (pick) asideEl?.scrollTo({ top: 0, behavior: "instant" });
 });
 
 let supplyModeNames = $derived(db ? Object.keys(db.supply.modes) : []);
@@ -325,6 +333,20 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								{/each}
 							</div>
 						{/if}
+						{#if !unitPart && db.stages[currentUnit].network.reactors}
+							<div class="flex flex-wrap gap-1.5 text-xs items-center">
+								<span class="text-secondary">同机回流与染色</span>
+								{#each db.stages[currentUnit].network.reactors ?? [] as plan, i}
+									<a href={`#unit/${currentUnit}/接线/${i + 1}`} class="btn-tag text-xs" class:btn-tag-active={pick && "node" in pick && pick.node.id === plan.device}
+										onclick={() => {
+											const node = unitModel?.nodes.find(n => n.id === plan.device);
+											if (node) pick = { node };
+											if (route.param2 === "接线" && route.param3 === String(i + 1) && window.matchMedia("(max-width: 1023px)").matches) tick().then(() => asideEl?.scrollIntoView({ block: "start" }));
+										}}
+									>大化反 {i+1} 号 · {plan.controller == null ? "红 14 / 蓝 12" : "常驻 01"}</a>
+								{/each}
+							</div>
+						{/if}
 					</div>
 
 					{#if unitPart && currentUnit === PS_STAGE}
@@ -341,7 +363,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							pickedEdge={pick && "edge" in pick ? pick.index : -1}
 							onpick={next => (pick = next)}
 							hint={db.stages[currentUnit].network.itemSubnet
-								? "点「独居石 AE 子网」查看存储分区与回主网白名单，点机器查看选料。橙色线为主网单独供料，蓝色线为流体专管。"
+								? "↻ 标记本机出液接回本机。点回流线查看每批用量，点反应釜查看输入仓染色。蓝色流体线只表示管道类型。"
 								: "同功能并机共用一个节点。ME 接口只有一个去向时直接送入，分流时按箭头标注过滤。点连线查看物料明细。"}
 						/>
 

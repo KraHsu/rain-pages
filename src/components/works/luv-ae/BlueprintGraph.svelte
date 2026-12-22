@@ -46,7 +46,9 @@ $effect(() => {
 let manualZoom = $state(0);
 let scroller = $state<HTMLDivElement>();
 
-let fitZoom = $derived(viewport ? Math.min(1, Math.max(0.56, (viewport - SHEET_INSET) / layout.w)) : 1);
+// Keep the return labels tappable on phones, where the sheet already scrolls horizontally.
+let minFit = $derived(viewport < 800 && layout.edges.some(e => e.bend) ? 0.8 : 0.56);
+let fitZoom = $derived(viewport ? Math.min(1, Math.max(minFit, (viewport - SHEET_INSET) / layout.w)) : 1);
 let zoom = $derived(manualZoom || fitZoom);
 
 function stepZoom(factor: number) {
@@ -61,16 +63,17 @@ let active = $derived(Boolean(focusNode) || focusEdge >= 0);
 let visibleEdges = $derived(layout.edges.filter(e => !hidden.includes(e.kind)));
 let litEdges = $derived(visibleEdges.filter(e => e.index === focusEdge || (focusNode !== "" && (e.src === focusNode || e.dst === focusNode))));
 let litNodes = $derived(new Set(litEdges.flatMap(e => [e.src, e.dst]).concat(focusNode ? [focusNode] : [])));
-let labelled = $derived(focusEdge >= 0 ? litEdges.filter(e => e.label) : []);
+let labelled = $derived(focusEdge >= 0 ? litEdges.filter(e => e.label && !e.bend) : []);
+let pickedKind = $derived(layout.edges.find(e => e.index === pickedEdge)?.kind);
 
 function toggleKind(kind: WireKind) {
-	if (model.edges[pickedEdge]?.kind === kind) onpick(null);
+	if (pickedKind === kind) onpick(null);
 	filter = { model, hidden: hidden.includes(kind) ? hidden.filter(k => k !== kind) : [...hidden, kind] };
 }
 
 // An inspector selection can come from the list of connections even if its kind was hidden.
 $effect(() => {
-	const kind = model.edges[pickedEdge]?.kind;
+	const kind = pickedKind;
 	if (kind && hidden.includes(kind)) filter = { model, hidden: hidden.filter(k => k !== kind) };
 });
 
@@ -154,7 +157,8 @@ function endDrag() {
 						</g>
 					{/each}
 					{#each visibleEdges as e (e.index)}
-						<path class="bp-hit" d={e.d} onpointerenter={() => (hoverEdge = e.index)} onpointerleave={() => (hoverEdge = -1)} onpointerup={() => pickEdge(e)}>
+						<!-- Opening the inspector can scroll another return under a stationary pointer. -->
+						<path class="bp-hit" d={e.d} onpointermove={event => event.pointerType === "mouse" && (hoverEdge = e.index)} onpointerleave={() => (hoverEdge = -1)} onpointerup={() => pickEdge(e)}>
 							{#if e.label}
 								<title>{e.label}</title>
 							{/if}
@@ -189,6 +193,29 @@ function endDrag() {
 							<code>{n.extra}</code>
 						{/if}
 					</button>
+				{/each}
+
+				{#each visibleEdges as e (e.index)}
+					{#if e.bend}
+						<button
+							type="button"
+							class="bp-return"
+							class:bp-on={litEdges.includes(e)}
+							data-kind={e.kind}
+							aria-pressed={e.index === pickedEdge}
+							aria-label={`${e.label} · 同机回流`}
+							title={e.detail}
+							style:left={`${e.bend.x}px`}
+							style:top={`${e.bend.y}px`}
+							style:width={`${e.bend.w}px`}
+							style:height={`${e.bend.h}px`}
+							onclick={() => pickEdge(e)}
+							onpointermove={event => event.pointerType === "mouse" && (hoverEdge = e.index)}
+							onpointerleave={() => (hoverEdge = -1)}
+						>
+							{e.label}
+						</button>
+					{/if}
 				{/each}
 
 				{#each labelled as e (e.index)}

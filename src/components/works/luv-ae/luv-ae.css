@@ -463,6 +463,31 @@
 	opacity: 0.42;
 }
 
+.bp-return {
+	position: absolute;
+	justify-content: center;
+	gap: 4px;
+	color: var(--wire-ink);
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.bp-return::before {
+	content: "↻";
+}
+
+.bp-return.bp-on,
+.bp-return:focus-visible {
+	background: color-mix(in srgb, var(--wire) 12%, var(--background-color));
+}
+
+.bp-active .bp-return:not(.bp-on) {
+	opacity: 0.55;
+}
+
 .bp-label {
 	position: absolute;
 	transform: translate(-50%, -50%);

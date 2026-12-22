@@ -85,9 +85,9 @@
 氟碳镧铈矿,氟碳镧铈矿处理-进阶流体加热器-1号,加热稀丙酮,丙酮,acetone,30,氟碳镧铈矿处理-大型化学反应釜-2号,丙酮制悬液,1000,工序供料,"多源合供，目标用量合计一次。首批备 1,000 L。稀释丙酮加热回收 450 L 后，每批净补 550 L。",fluid:acetone
 独居石,副粉离心-工业离心机-1号,离心钐沉淀粉,氯甲烷,chloromethane,400,电解-工业电解机-2号,电解氯甲烷,1000,工序供料,入罐攒批，余量保留。,fluid:chloromethane
 独居石,外部网络,外部供给,氢氟酸,hydrofluoricacid_gt5u,,氟石氢洗-工业化学浸洗机-1号,氢氟酸浸洗,100,常供,,fluid:hydrofluoricacid_gt5u
-独居石,外部网络,外部供给,氨,ammonia,,独居石处理-大型化学反应釜-1号,制硝酸铵,1000,常供,,fluid:ammonia
-独居石,外部网络,外部供给,硝酸,nitricacid,,独居石处理-大型化学反应釜-1号,制硝酸铵,1000,常供,,fluid:nitricacid
-独居石,外部网络,外部供给,硝酸,nitricacid,,独居石处理-大型化学反应釜-1号,硝酸浸出,500,常供,,fluid:nitricacid
+独居石,外部网络,外部供给,氨,ammonia,,独居石处理-大型化学反应釜-1号,制硝酸铵,1000,常供,接 1 号釜蓝色输入仓。硝酸铵库存充足时只停这路氨。,fluid:ammonia
+独居石,外部网络,外部供给,硝酸,nitricacid,,独居石处理-大型化学反应釜-1号,制硝酸铵,1000,常供,接 1 号釜无色硝酸仓，与硝酸浸出共用。,fluid:nitricacid
+独居石,外部网络,外部供给,硝酸,nitricacid,,独居石处理-大型化学反应釜-1号,硝酸浸出,500,常供,接 1 号釜无色硝酸仓，与制硝酸铵共用。,fluid:nitricacid
 独居石,外部网络,外部供给,氢,hydrogen,,独居石处理-大型化学反应釜-2号,氯化二氧化铈,1000,备用,多源合供，目标用量合计一次。外供只补缺口。,fluid:hydrogen
 独居石,外部网络,外部供给,氯化铵,ammonium chloride,,独居石处理-大型化学反应釜-2号,氯化二氧化铈,3000,首充,"多源合供，目标用量合计一次。本线铈回收首充 6,000 L，后续优先回用。",fluid:ammonium chloride
 独居石,外部网络,外部供给,草酸,oxalic acid,,独居石处理-大型化学反应釜-2号,沉淀草酸铈,3000,常供,,fluid:oxalic acid
@@ -97,15 +97,15 @@
 独居石,外部网络,外部供给,氯,chlorine,,独居石处理-工业高炉-1号,氯化沉积物,1000,补差,多源合供，目标用量合计一次。先备启动用氯，后续扣除氯甲烷电解回氯。,fluid:chlorine
 独居石,外部网络,外部供给,水,water,,独居石处理-溶解罐-1号,定比溶解,90000,常供,水和对应泥浆分仓，按 10∶1 到量停泵再开机。,fluid:water
 独居石,外部网络,外部供给,硝酸,nitricacid,,独居石处理-煮解池-1号,硝酸煮解,700,常供,,fluid:nitricacid
-独居石,独居石处理-大型化学反应釜-1号,制硝酸铵,硝酸铵溶液,ammonium nitrate solution,1000,独居石处理-大型化学反应釜-1号,酸化沉淀,1800,同机回用,源端总量由各支路共享，不重复计产。输出入缓冲罐，再送回本机专用输入仓。,fluid:ammonium nitrate solution
-独居石,独居石处理-大型化学反应釜-1号,制硝酸铵,硝酸铵溶液,ammonium nitrate solution,1000,过硫酸钠浸洗-工业化学浸洗机-1号,中和滤渣,320,工序供料,源端总量由各支路共享，不重复计产。,fluid:ammonium nitrate solution
+独居石,独居石处理-大型化学反应釜-1号,制硝酸铵,硝酸铵溶液,ammonium nitrate solution,1000,独居石处理-大型化学反应釜-1号,酸化沉淀,1800,同机回用,从 1 号釜专用出液仓经缓冲罐回到同机红色输入仓。与浸洗支路共用本批产量。,fluid:ammonium nitrate solution
+独居石,独居石处理-大型化学反应釜-1号,制硝酸铵,硝酸铵溶液,ammonium nitrate solution,1000,过硫酸钠浸洗-工业化学浸洗机-1号,中和滤渣,320,工序供料,从 1 号釜硝酸铵溶液缓冲罐另分一路给浸洗机，与本机红色回流仓按需分配。,fluid:ammonium nitrate solution
 独居石,独居石处理-大型化学反应釜-1号,硝酸浸出,浓缩氮化独居石稀土溶液,nitrogenated monazite rare earth concentrate,1000,独居石处理-工业搅拌机-1号,加水混合,1000,工序供料,本批只用水和浓缩氮化独居石稀土溶液。,fluid:nitrogenated monazite rare earth concentrate
-独居石,独居石处理-大型化学反应釜-2号,回制氯化铵,氯化铵,ammonium chloride,1000,独居石处理-大型化学反应釜-2号,氯化二氧化铈,3000,同机回用,多源合供，目标用量合计一次。输出入缓冲罐，再送回本机专用输入仓。,fluid:ammonium chloride
+独居石,独居石处理-大型化学反应釜-2号,回制氯化铵,氯化铵,ammonium chloride,1000,独居石处理-大型化学反应釜-2号,氯化二氧化铈,3000,同机回用,"从 2 号釜氯化铵输出仓回本机输入仓，独立首充 6,000 L。",fluid:ammonium chloride
 独居石,独居石处理-大型化学反应釜-2号,氯化二氧化铈,蒸汽,steam,2000,流体回收（蒸汽）,分罐储存,,回收,,fluid:steam
-独居石,独居石处理-大型化学反应釜-2号,氯化二氧化铈,氨,ammonia,3000,独居石处理-大型化学反应釜-2号,回制氯化铵,1000,同机回用,输出入缓冲罐，再送回本机专用输入仓。分批取用，余量保留。各自的铈回收循环独立。,fluid:ammonia
-独居石,独居石处理-大型化学反应釜-2号,沉淀草酸铈,氢氯酸,hydrochloricacid_gt5u,6000,独居石处理-大型化学反应釜-2号,回制氯化铵,1000,同机回用,输出入缓冲罐，再送回本机专用输入仓。分批取用，余量保留。各自的铈回收循环独立。,fluid:hydrochloricacid_gt5u
+独居石,独居石处理-大型化学反应釜-2号,氯化二氧化铈,氨,ammonia,3000,独居石处理-大型化学反应釜-2号,回制氯化铵,1000,同机回用,从 2 号釜氨输出仓回本机氨输入仓，不送 1 号釜。,fluid:ammonia
+独居石,独居石处理-大型化学反应釜-2号,沉淀草酸铈,氢氯酸,hydrochloricacid_gt5u,6000,独居石处理-大型化学反应釜-2号,回制氯化铵,1000,同机回用,从 2 号釜氢氯酸输出仓回本机同名输入仓。,fluid:hydrochloricacid_gt5u
 独居石,独居石处理-工业搅拌机-1号,加水混合,硝酸独居石浸出混合物,nitric-leached monazite mixture,1000,筛矿-工业筛选机-2号,筛出二氧化铈,1000,工序供料,,fluid:nitric-leached monazite mixture
-独居石,独居石处理-工业搅拌机-1号,水溶稀释,稀释硫酸独居石溶液,diluted monazite sulfate,7000,独居石处理-大型化学反应釜-1号,酸化沉淀,9000,工序供料,入罐攒批，余量保留。,fluid:diluted monazite sulfate
+独居石,独居石处理-工业搅拌机-1号,水溶稀释,稀释硫酸独居石溶液,diluted monazite sulfate,7000,独居石处理-大型化学反应釜-1号,酸化沉淀,9000,工序供料,"接 1 号釜红色输入仓。每批需 9,000 L，建议至少 LV 单液仓。",fluid:diluted monazite sulfate
 独居石,独居石处理-工业高炉-1号,还原草酸铈,一氧化碳,carbonmonoxide,9000,流体回收（一氧化碳）,分罐储存,,回收,,fluid:carbonmonoxide
 独居石,独居石处理-溶解罐-1号,定比溶解,稀释独居石稀土泥浆,diluted monazite rare earth mud,99000,筛矿-工业筛选机-1号,筛出硫酸盐,1000,工序供料,"分批取用，余量保留。稀释液出仓须容纳 99,000 L。",fluid:diluted monazite rare earth mud
 独居石,独居石处理-煮解池-1号,硝酸煮解,独居石稀土浊溶液,muddy monazite rare earth solution,400,独居石处理-溶解罐-1号,定比溶解,9000,工序供料,入罐攒批，余量保留。水和对应泥浆分仓，按 10∶1 到量停泵再开机。,fluid:muddy monazite rare earth solution

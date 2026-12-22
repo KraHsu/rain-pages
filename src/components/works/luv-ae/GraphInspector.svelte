@@ -1,9 +1,10 @@
 <script lang="ts">
+import ReactorWiring from "./ReactorWiring.svelte";
 import SetupBadge from "./SetupBadge.svelte";
 import MonaziteStorage from "./MonaziteStorage.svelte";
 import type { GraphPick } from "./BlueprintGraph.svelte";
 import { EXTERNAL_NAME, STOCK_STAGE, endpointUrl, formatChance, formatQty, subnetPath, type RareEarthIO, type RecipeSetup, type TopologyData, type TransportEdge } from "$lib/luv-ae";
-import { WIRE_KINDS, type GraphModel } from "$lib/luv-ae-graph";
+import { graphEdgesWithLoops, WIRE_KINDS, type GraphModel } from "$lib/luv-ae-graph";
 
 interface Props {
 	db: TopologyData;
@@ -67,6 +68,8 @@ let subnet = $derived(db.stages[model.nodes.find(n => n.id === "subnet")?.stage 
 let localInput = $derived(model.edges.find(e => e.kind === "subnet" && e.dst === node?.id));
 let members = $derived(node?.general ? db.stages[node.id.split("-")[0]]?.network.parallel : undefined);
 let hostStage = $derived(node && dutyKey === GENERAL ? node.id.split("-")[0] : "");
+let reactor = $derived(db.stages.独居石处理.network.reactors?.find(plan => plan.device === node?.id));
+let returnPipes = $derived(node?.loops?.length ? graphEdgesWithLoops(model).map((e, index) => ({ e, index })).filter(({ e }) => e.src === node.id && e.dst === node.id) : []);
 let related = $derived(node ? model.edges.map((e, index) => ({ e, index })).filter(({ e }) => e.src === node.id || e.dst === node.id) : []);
 
 function peerLabel(key: string, otherStage: string): string {
@@ -112,7 +115,7 @@ function outputsOf(ref: string): TransportEdge[][] {
 <div class="flex flex-col gap-3">
 	<div class="flex items-center justify-between gap-2 text-xs font-mono">
 		{#if edge}
-			<span class="bp-key" data-kind={edge.kind}><span class="bp-key-line" aria-hidden="true"></span>{kindLabel(edge.kind)}</span>
+			<span class="bp-key" data-kind={edge.kind}><span class="bp-key-line" aria-hidden="true"></span>{edge.src === edge.dst ? "同机回流" : kindLabel(edge.kind)}</span>
 		{:else if node && duties.length}
 			<span class="px-2 py-0.5 border border-accent/40 bg-accent/15 text-accent">{members?.length ? "并行设备" : "物理设备"} · {duties.length} 道工序</span>
 		{:else}
@@ -125,8 +128,12 @@ function outputsOf(ref: string): TransportEdge[][] {
 		<h3 class="text-lg font-bold leading-snug">{edge.label || "ME 接口直送"}</h3>
 		<div class="flex flex-wrap items-center gap-1.5 text-xs font-mono">
 			<button type="button" class="btn-tag text-xs" onclick={() => onpick({ node: model.nodes.find(n => n.id === edge.src) ?? model.nodes[0] })}>{titleOf(edge.src)}</button>
-			<span class="text-secondary" aria-hidden="true">{edge.both ? "⇄" : "→"}</span>
-			<button type="button" class="btn-tag text-xs" onclick={() => onpick({ node: model.nodes.find(n => n.id === edge.dst) ?? model.nodes[0] })}>{titleOf(edge.dst)}</button>
+			{#if edge.src === edge.dst}
+				<span class="text-secondary">输出仓 ↻ 同机输入仓</span>
+			{:else}
+				<span class="text-secondary" aria-hidden="true">{edge.both ? "⇄" : "→"}</span>
+				<button type="button" class="btn-tag text-xs" onclick={() => onpick({ node: model.nodes.find(n => n.id === edge.dst) ?? model.nodes[0] })}>{titleOf(edge.dst)}</button>
+			{/if}
 		</div>
 		<p class="text-xs text-primary leading-relaxed whitespace-pre-line wrap-anywhere max-h-72 overflow-y-auto pr-1">{edge.detail}</p>
 		{#if edge.kind === "subnet" && subnet}
@@ -163,6 +170,17 @@ function outputsOf(ref: string): TransportEdge[][] {
 				</div>
 			</div>
 		{/if}
+		{#if returnPipes.length}
+			<div class="flex flex-wrap items-center gap-1.5 text-xs">
+				<strong>同机回流</strong>
+				{#each returnPipes as { e, index }}
+					<button type="button" class="btn-tag text-xs" onclick={() => onpick({ edge: e, index })}>↻ {e.label}</button>
+				{/each}
+			</div>
+		{/if}
+		{#if reactor}
+			<ReactorWiring plan={reactor} steps={db.mono.steps} selected={record?.line} />
+		{/if}
 		{#if fluidDuties.length > 1}
 			<div class="p-2.5 border border-shadow bg-background/70 text-xs leading-relaxed flex flex-col gap-2" data-kind="pipe">
 				<h4 class="font-bold">整机接管 · 按工序分批</h4>
@@ -194,15 +212,15 @@ function outputsOf(ref: string): TransportEdge[][] {
 					{#if node.id === subnet.standalone}
 						<p>子网 ME 输出总线只送{localInput?.label}。从另一面的输出槽用 ME 输入总线抽回全部产物。</p>
 					{:else}
-						{#if localInput}<p>子网 2718 选料 · {localInput.label}</p>{/if}
-						<p>全部固体用一只 GT 2710 回子网。关闭本地缓存，启用防溢出。</p>
-						{#if busInputs.length && localInput}
+						{#if localInput && !reactor}<p>子网 2718 选料 · {localInput.label}</p>{/if}
+						<p>全部固体用一只 GT 2710 回子网。关闭 Cache Mode，开启防溢出。总线仍有待发缓存。</p>
+						{#if busInputs.length && localInput && !reactor}
 							<p>主网和子网各用一只输入总线。两只不染色，关闭输入分离，两边选料不要重复。</p>
 						{/if}
 					{/if}
 				</div>
 			{/if}
-			{#if busInputs.length}
+			{#if busInputs.length && !reactor}
 				<p class="p-2.5 border-l-2 border-accent bg-background/70 text-xs leading-relaxed">本机接一只主网存储输入总线（ME，GT 2718），精确选择 {busInputs.map(e => e.name).join("、")}。用量按下方配方。</p>
 			{/if}
 			{#if record.host === "电解" && record.deviceNo === 2}
@@ -293,18 +311,6 @@ function outputsOf(ref: string): TransportEdge[][] {
 			{#if node.url}
 				<a href={`#${node.url}`} class="btn-solid justify-center text-xs">打开 {node.title} →</a>
 			{/if}
-		{/if}
-
-		{#if node.loops?.length}
-			<h4 class="text-xs font-mono font-bold text-secondary">同机回送 · 需接回输入 · {node.loops.length}</h4>
-			<ul class="flex flex-col gap-1.5 text-xs">
-				{#each node.loops as loop}
-					<li class="p-2 border border-dashed border-shadow bg-background flex flex-col gap-0.5" data-kind={loop.kind} style="border-left: 3px solid var(--wire);">
-						<strong class="font-semibold">↻ {loop.label}</strong>
-						<span class="text-secondary leading-relaxed whitespace-pre-line">{loop.detail}</span>
-					</li>
-				{/each}
-			</ul>
 		{/if}
 
 		{#if related.length}

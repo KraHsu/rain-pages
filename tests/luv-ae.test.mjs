@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { itemSearchScore } from "../src/lib/luv-ae.ts";
-import { buildHomeGraph, buildUnitGraph, layoutGraph } from "../src/lib/luv-ae-graph.ts";
+import { formatCircuit, itemSearchScore } from "../src/lib/luv-ae.ts";
+import { buildHomeGraph, buildUnitGraph, graphEdgesWithLoops, layoutGraph } from "../src/lib/luv-ae-graph.ts";
 
 const load = name => JSON.parse(readFileSync(new URL(`../public/works/luv-ae/${name}.json`, import.meta.url), "utf8"));
 const db = load("topology");
@@ -456,7 +456,7 @@ test("氯化铈粉经独居石子网回送同机，独立流体回路及主网�
 	const loops = graph.nodes.flatMap(n => n.loops ?? []);
 	assert.deepEqual(loops.map(e => e.label).sort(), ["氨", "氯化铵", "氢氯酸", "硝酸铵溶液"].sort());
 	assert.ok(loops.every(e => e.kind === "pipe"));
-	assert.equal(graph.edges.filter(e => e.kind === "pipe").length, 21);
+	assert.equal(graph.edges.filter(e => e.kind === "pipe").length, 25);
 	assert.equal(graph.edges.filter(e => e.kind === "draw" && e.src === `in:${hub}`).length, 4);
 });
 
@@ -687,5 +687,82 @@ test("独立管道按设备、工序和流体逐端核验，跨环节两端都�
 				key
 			);
 		}
+	}
+});
+
+test("同机的每种实际回流各画一条可选的有向线，子网中转的粉不走流体回路", () => {
+	const stage = "独居石处理";
+	const model = buildUnitGraph(db, graphs[stage], stage);
+	const drawn = layoutGraph(model);
+	const links = graphEdgesWithLoops(model);
+	assert.equal(drawn.edges.length, links.length);
+	const loops = drawn.edges.filter(e => e.src === e.dst);
+	const expected = tr.edges.filter(e => e.fluid && tr.nodes[e.src] && tr.nodes[e.src].device === tr.nodes[e.dst]?.device);
+	assert.equal(expected.length, 4);
+	assert.equal(loops.length, expected.length);
+	for (const e of expected) {
+		const loop = loops.find(l => l.src === tr.nodes[e.src].device && l.label === e.name);
+		assert.equal(loop.kind, "pipe");
+		assert.equal(loop.heads.length, 1);
+		assert.ok(loop.bend?.w > 0 && loop.bend.h > 0);
+		assert.equal(links[loop.index].detail, loop.detail);
+		for (const part of [tr.nodes[e.src].task, tr.nodes[e.dst].task, e.qty.toLocaleString("en-US"), e.demand.toLocaleString("en-US")])
+			assert.ok(loop.detail.includes(part), part);
+		for (const other of loops) {
+			if (loop === other) continue;
+			const a = loop.bend,
+				b = other.bend;
+			assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+		}
+	}
+	const nitrate = loops.find(e => e.label === "硝酸铵溶液");
+	assert.equal(nitrate.src, "独居石处理-大型化学反应釜-1号");
+	assert.ok(drawn.edges.some(e => e.src === nitrate.src && e.dst !== e.src && e.label === nitrate.label && e.detail.includes("320 L")));
+});
+
+test("多电路共机按染色总线和输入仓分组，控制器电路对所有组共享", () => {
+	const plans = Object.values(stages).flatMap(stage => stage.network.reactors ?? []);
+	const [first, second] = plans;
+	assert.equal(first.device, tr.nodes["mono:38480"].device);
+	assert.equal(first.controller, null);
+	assert.equal(second.controller, 1);
+	assert.equal(second.device, tr.nodes["mono:38498"].device);
+	const [red, blue, shared] = first.groups;
+	assert.deepEqual(
+		first.groups.map(g => [g.paint, g.circuit]),
+		[
+			["红色", 14],
+			["蓝色", 12],
+			["无色", undefined]
+		]
+	);
+	assert.deepEqual(red.items, ["干燥浓缩独居石稀土粉"]);
+	assert.match(red.bus, /2718/);
+	assert.match(blue.bus, /GT 70$/);
+	assert.deepEqual(blue.items, []);
+	assert.deepEqual(shared.fluids, ["硝酸"]);
+	const devices = Map.groupBy([...steps.keys()], ref => tr.nodes[ref].device);
+	for (const [id, keys] of devices) {
+		const circuits = new Set(keys.map(k => steps.get(k).setup.circuit).filter(x => x != null));
+		const plan = plans.find(p => p.device === id);
+		if (circuits.size > 1) assert.ok(plan, id);
+		if (!plan) continue;
+		const groups = plan.groups.filter(g => g.bus);
+		for (const key of keys) {
+			const s = steps.get(key);
+			const [owner, ...extra] = groups.filter(g => g.tasks.includes(s.line));
+			assert.ok(owner && !extra.length, key);
+			assert.ok(!formatCircuit(s.setup).includes("留空"));
+			const ports = plan.groups.filter(g => g.paint === owner.paint || g.paint === "无色");
+			const allowed = new Set(ports.flatMap(g => [...g.fluids, ...(g.items ?? [])]));
+			for (const input of s.inputs) assert.ok(allowed.has(input.name), input.name);
+			if (s.setup.circuit != null) assert.equal(owner.circuit ?? plan.controller, s.setup.circuit, key);
+		}
+	}
+	assert.equal(second.groups.find(g => g.tasks.includes(38499)).optional, true);
+	for (const name of ["monazite.csv", "process-settings.csv", "retrofit.md"]) {
+		const text = readFileSync(new URL(`../public/works/luv-ae/${name}`, import.meta.url), "utf8");
+		assert.doesNotMatch(text, /控制器[放保].{0,3}14|子网总线电路槽设 12/);
+		assert.ok(text.includes("GT 70") && text.includes("红") && text.includes("蓝"));
 	}
 });

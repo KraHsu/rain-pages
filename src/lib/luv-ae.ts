@@ -2,6 +2,7 @@ export interface RecipeSetup {
 	machine: string;
 	meta?: number | string;
 	circuit?: number | null;
+	circuitHint?: string;
 	tool?: string;
 	mode?: string;
 	note?: string;
@@ -20,7 +21,23 @@ export interface StageInfo {
 	network: StageNetwork;
 }
 
+export interface ReactorPlan {
+	device: string;
+	controller: number | null;
+	groups: {
+		paint: "红色" | "蓝色" | "无色";
+		bus?: string;
+		circuit?: number;
+		items?: string[];
+		fluids: string[];
+		tasks: number[];
+		optional?: boolean;
+	}[];
+	notes: string[];
+}
+
 export interface StageNetwork {
+	reactors?: ReactorPlan[];
 	parallel?: string[];
 	gases?: string[];
 	readItems?: string[];
@@ -434,6 +451,7 @@ export function endpointUrl(db: TopologyData, key: string): string {
 }
 
 export function formatCircuit(setup?: RecipeSetup): string {
+	if (setup?.circuitHint) return setup.circuitHint;
 	if (!setup || setup.circuit == null) return "电路留空";
 	return `电路 ${String(setup.circuit).padStart(2, "0")} 号`;
 }
