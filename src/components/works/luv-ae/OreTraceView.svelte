@@ -3,6 +3,7 @@ import SetupBadge from "./SetupBadge.svelte";
 import {
 	ELECTRO_STAGE,
 	HUB_NAME,
+	INDIUM_STAGE,
 	MONO_STAGE,
 	PS_REAGENT_PATH,
 	RARE_LINES,
@@ -187,7 +188,7 @@ let trace = $derived.by(() => {
 
 		if (item.tag && INDIUM_FEED_TAGS.includes(item.tag)) {
 			blocks.push({ type: "indium" });
-			paths.push([...chain, "特殊处理", "电解", "成品归仓"]);
+			paths.push(stage === INDIUM_STAGE ? [...chain, ELECTRO_STAGE, STOCK_STAGE] : [...chain, INDIUM_STAGE, ELECTRO_STAGE, STOCK_STAGE]);
 			return;
 		}
 
@@ -240,7 +241,7 @@ let trace = $derived.by(() => {
 			const electro = electroFor(outItem);
 			return {
 				name: displayName(outItem.name),
-				traceHref: outItem.to === STOCK_STAGE || outItem.to === "洗净矿专存" || electro || lookupSet.has(o.item) ? `#ore/${outItem.id}` : undefined,
+				traceHref: outItem.to === STOCK_STAGE || outItem.to === "洗净矿专存" || outItem.to === INDIUM_STAGE || electro || lookupSet.has(o.item) ? `#ore/${outItem.id}` : undefined,
 				amount,
 				chance: o.chance,
 				targetLabel: electro ? `${outItem.to} · ${displayName(electro.receiver.task)}` : outItem.to,
@@ -264,11 +265,13 @@ let trace = $derived.by(() => {
 	let desc = "同一环节的副产物可各自流向不同出口。";
 	if (current.id === "gregtech:gt.metaitem.01:2873") desc = "沥青铀矿经分拣主网回流副粉离心，由子网手动存储输入总线（ME）（GT 2718）按 5 份一批二次离心，产 3 份晶质铀矿粉、1 份钍粉与 1 份铅粉。";
 	else if (current.id === "gregtech:gt.metaitem.01:2922") desc = "晶质铀矿粉不作进一步离心，经分拣主网送入成品归仓保留，用于合成特种陶瓷粉。";
+	else if (["HardcoreEnderExpansion:end_powder:0", "HardcoreEnderExpansion:igneous_rock:0", "HardcoreEnderExpansion:stardust:0"].includes(current.id)) desc = "该物品无矿典标签，经成品归仓第 2 只只写 ME存储总线（3 件实物白名单）直接送入成品库存。";
+	else if (current.to === INDIUM_STAGE) desc = "经特殊处理矿典过滤卡直收至特殊处理子网（方铅矿、闪锌矿分箱存放），由大型化学反应釜 1 号子网 GT 2718 按 27∶9 合批提铟。";
 	else if (current.to === STOCK_STAGE) desc = draws.length ? "成品先归仓。接收工序按配方从库存取用，余量保留在仓内。" : "成品经 AE 主网送入成品库存。";
 	else if (current.to === ELECTRO_STAGE) desc = "普通矿处和独居石线的同种矿粉经 AE 主网送到同一台电解机。";
 	else if (rareStage) desc = RARE_LINES[rareStage].desc.主线;
 	else if (rawEntry?.tag === "rawOreRedstone") desc = "洗净的红石矿石跳过热力离心。粉碎和副粉离心均可获得稀土。";
-	else if (mainPath.at(-1) === "洗净矿专存") desc = "保留洗净矿形态，单独存放。";
+	else if (mainPath.at(-1) === "洗净矿专存") desc = "保留洗净的锂云母矿石形态，单独存于洗净矿专存，供外部按需直取。";
 
 	// Preserve ordinary sources alongside the special-line sources of the same powder.
 	const origins = current.to === ELECTRO_STAGE || (!current.outputs.length && !current.continuation) || (!rawEntry && lookupSet.has(selectedOre)) ? db.transport.bulk.filter(e => e.items.includes(selectedOre)) : [];
@@ -386,7 +389,7 @@ $effect(() => {
 					<div class="flex flex-wrap gap-1.5 text-xs font-mono">
 						{#each trace.yields as y (`${y.item}-${y.continuation ?? ""}`)}
 							{@const amountText = y.fluid ? `${formatYieldQty(y.qty)} L` : `×${formatYieldQty(y.qty)}`}
-							{#if !y.fluid && (y.to === STOCK_STAGE || y.to === "洗净矿专存" || lookupSet.has(y.item))}
+							{#if !y.fluid && (y.to === STOCK_STAGE || y.to === "洗净矿专存" || y.to === INDIUM_STAGE || lookupSet.has(y.item))}
 								<a href={`#ore/${y.id}`} class="inline-flex items-center gap-1.5 px-2 py-1 border border-shadow bg-background hover:border-primary transition-colors" title="追踪这项产物">
 									<strong class="text-primary">{displayName(y.name)}</strong>
 									<span class="text-accent">{amountText}</span>
@@ -498,19 +501,17 @@ $effect(() => {
 							</div>
 						{:else if block.type === "indium"}
 							<div class="trace-step flex flex-col gap-2 p-3 border border-shadow bg-block/40 text-xs">
-								<p class="text-secondary leading-relaxed">洗净的方铅矿矿石 27 份与洗净的闪锌矿矿石 9 份合批，洗净的锂云母矿石留存。</p>
+								<p class="text-secondary leading-relaxed">洗净的方铅矿矿石 27 份与洗净的闪锌矿矿石 9 份由特殊处理矿典过滤卡直收至特殊处理子网双箱缓冲，经子网 GT 2718 合批浸出（洗净的锂云母矿石另存洗净矿专存）。</p>
 								<div class="flex flex-wrap items-center gap-2 font-mono">
-									<a href="#unit/洗净矿专存" class="btn-tag text-xs">洗净矿专存</a>
-									<span class="text-info">→</span>
-									<a href="#home" class="btn-tag text-xs">{HUB_NAME}</a>
-									<span class="text-info">→</span>
 									<a href="#unit/特殊处理" class="btn-tag text-xs">特殊处理</a>
 									<span class="text-info">→</span>
 									<span class="px-2 py-0.5 border border-shadow bg-background">铅锌溶液 72,000 L</span>
 									<span class="text-info">→</span>
 									<a href="#unit/电解" class="btn-tag text-xs">电解</a>
+									<span class="text-info">→</span>
+									<a href="#unit/成品归仓" class="btn-tag text-xs">成品归仓</a>
 								</div>
-								<p class="text-secondary leading-relaxed">每轮产铟粉 1 份。9 批电解另得铅粉 27、银粉 9、锌粉 9、硫粉 36 和水 18,000 L。</p>
+								<p class="text-secondary leading-relaxed">铝粉置换每轮产铟粉 1 份（回主网归仓）。9 批电解另得铅粉 27、银粉 9、锌粉 9、硫粉 36 和水 18,000 L。</p>
 							</div>
 						{:else if block.type === "rare-action"}
 							<a href={`#unit/${block.stage}`} class="btn-solid justify-center text-xs"> 查看 {block.stage} 完整路线 → </a>

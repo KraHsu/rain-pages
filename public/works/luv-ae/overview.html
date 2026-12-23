@@ -5036,13 +5036,13 @@
         <path data-edge-from="input" data-edge-to="d" data-edge-label="已匹配物品" data-edge-key="0" data-edge-id="feed" data-composition-points="220,280;333,280" d="M 220 280 L 333 280" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="d" data-edge-to="branch" data-edge-label="矿典互斥" data-edge-key="1" data-edge-id="dispatch" data-composition-points="553,280;671,280" d="M 553 280 L 671 280" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="branch" data-edge-to="gt" data-edge-label="子网供料" data-edge-key="2" data-edge-id="consume" data-composition-points="899,280;1008,280" d="M 899 280 L 1008 280" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="gt" data-edge-to="d" data-edge-label="跨环节物品全部回主网" data-edge-key="3" data-edge-id="return" data-composition-points="1111,240;1111,216;450,216;450,240" d="M 1111 240 L 1111 224 Q 1111 216 1103 216 L 458 216 Q 450 216 450 224 L 450 240" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="gt" data-edge-to="d" data-edge-label="跨环节物品全部回主网" data-edge-key="3" data-edge-id="return" data-composition-points="1111,240;1111,216;476,216;476,240" d="M 1111 240 L 1111 224 Q 1111 216 1103 216 L 484 216 Q 476 216 476 224 L 476 240" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         <path data-edge-from="input" data-edge-to="x" data-edge-label="检查留存物" data-edge-key="4" data-edge-id="inspect" data-composition-points="130,320;130,467" d="M 130 320 L 130 467" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         <path data-edge-from="d" data-edge-to="y" data-edge-label="成品入库" data-edge-key="5" data-edge-id="final" data-composition-points="443,320;443,467" d="M 443 320 L 443 467" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         <path data-edge-from="gt" data-edge-to="dissolve" data-edge-label="泥浆专管" data-edge-key="6" data-edge-id="slurry" data-composition-points="1111,320;1111,467" d="M 1111 320 L 1111 467" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="dissolve" data-edge-to="sift" data-edge-label="稀释泥浆专管" data-edge-key="7" data-edge-id="diluted" data-composition-points="1008,507;899,507" d="M 1008 507 L 899 507" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="d" data-edge-to="washstore" data-edge-label="三种洗净矿" data-edge-key="8" data-edge-id="store" data-composition-points="436,240;436,185;130,185;130,130" d="M 436 240 L 436 193 Q 436 185 428 185 L 138 185 Q 130 185 130 177 L 130 130" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="washstore" data-edge-to="special" data-edge-label="主网按需取用" data-edge-key="9" data-edge-id="ore-draw" data-composition-points="230,90;333,90" d="M 230 90 L 333 90" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="d" data-edge-to="washstore" data-edge-label="洗净的锂云母矿石" data-edge-key="8" data-edge-id="store" data-composition-points="410,240;410,185;130,185;130,130" d="M 410 240 L 410 193 Q 410 185 402 185 L 138 185 Q 130 185 130 177 L 130 130" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="d" data-edge-to="special" data-edge-label="洗净方铅与闪锌" data-edge-key="9" data-edge-id="ore-draw" data-composition-points="443,240;443,130" d="M 443 240 L 443 130" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="special" data-edge-to="electrolysis" data-edge-label="铅锌溶液专管" data-edge-key="10" data-edge-id="solution-pipe" data-composition-points="553,90;671,90" d="M 553 90 L 671 90" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="centrifuge" data-edge-to="electrolysis" data-edge-label="氯甲烷专管" data-edge-key="11" data-edge-id="gas-pipe" data-composition-points="994,90;899,90" d="M 994 90 L 899 90" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="y" data-edge-to="d" data-edge-label="按需供料" data-edge-key="12" data-edge-id="draw" data-composition-points="443,467;443,320" d="M 443 467 L 443 320" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
@@ -5145,8 +5145,8 @@
         <text data-detail="context" x="1111" y="521" class="t-muted" font-size="9" text-anchor="middle">09 号电路 · 10∶1 联锁产整粉</text>
         </g>
 
-        <g id="node-washstore" data-node-id="washstore" data-node-label="洗净矿专存" tabindex="0" role="button" aria-label="聚焦洗净矿专存，三箱隔离 · 只读方铅/闪锌，锂云母留存, 架构组件" aria-pressed="false" data-node-kind="database" data-node-sublabel="三箱隔离 · 只读方铅/闪锌，锂云母留存" data-node-context="架构组件">
-          <title>洗净矿专存 · 三箱隔离 · 只读方铅/闪锌，锂云母留存 · 架构组件</title>
+        <g id="node-washstore" data-node-id="washstore" data-node-label="洗净矿专存" tabindex="0" role="button" aria-label="聚焦洗净矿专存，单箱留存 · 洗净的锂云母矿石, 架构组件" aria-pressed="false" data-node-kind="database" data-node-sublabel="单箱留存 · 洗净的锂云母矿石" data-node-context="架构组件">
+          <title>洗净矿专存 · 单箱留存 · 洗净的锂云母矿石 · 架构组件</title>
           <rect x="30" y="50" width="200" height="80" rx="6" class="c-mask"/>
           <rect x="30" y="50" width="200" height="80" rx="6" class="c-database" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(36 56) scale(0.6875)">
@@ -5154,18 +5154,18 @@
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="130" y="88" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">洗净矿专存</text>
-        <text data-detail="context" x="130" y="104" class="t-muted" font-size="9" text-anchor="middle">三箱隔离 · 只读方铅/闪锌，锂云母留存</text>
+        <text data-detail="context" x="130" y="104" class="t-muted" font-size="9" text-anchor="middle">单箱留存 · 洗净的锂云母矿石</text>
         </g>
 
-        <g id="node-special" data-node-id="special" data-node-label="特殊处理" tabindex="0" role="button" aria-label="聚焦特殊处理，洗净的方铅矿矿石与洗净的闪锌矿矿石 3∶1, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="洗净的方铅矿矿石与洗净的闪锌矿矿石 3∶1" data-node-context="架构组件">
-          <title>特殊处理 · 洗净的方铅矿矿石与洗净的闪锌矿矿石 3∶1 · 架构组件</title>
+        <g id="node-special" data-node-id="special" data-node-label="特殊处理" tabindex="0" role="button" aria-label="聚焦特殊处理，双箱隔离 · 洗净方铅/闪锌 3∶1 提铟, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="双箱隔离 · 洗净方铅/闪锌 3∶1 提铟" data-node-context="架构组件">
+          <title>特殊处理 · 双箱隔离 · 洗净方铅/闪锌 3∶1 提铟 · 架构组件</title>
           <rect x="333" y="50" width="220" height="80" rx="6" class="c-mask"/>
           <rect x="333" y="50" width="220" height="80" rx="6" class="c-backend" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(339 56) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="443" y="88" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">特殊处理</text>
-        <text data-detail="context" x="443" y="104" class="t-muted" font-size="9" text-anchor="middle">洗净的方铅矿矿石与洗净的闪锌矿矿石 3∶1</text>
+        <text data-detail="context" x="443" y="104" class="t-muted" font-size="9" text-anchor="middle">双箱隔离 · 洗净方铅/闪锌 3∶1 提铟</text>
         </g>
 
         <g id="node-electrolysis" data-node-id="electrolysis" data-node-label="共用电解" tabindex="0" role="button" aria-label="聚焦共用电解，主网送入独居石粉、方钍石粉, 架构组件" aria-pressed="false" data-node-kind="backend" data-node-sublabel="主网送入独居石粉、方钍石粉" data-node-context="架构组件">
@@ -5223,13 +5223,13 @@
           <rect x="919.7" y="487" width="67.6" height="14" rx="3" class="c-mask"/>
           <text x="953.5" y="497" class="t-backend" font-size="8" text-anchor="middle">稀释泥浆专管</text>
         </g>
-        <g data-detail="context" data-edge-from="d" data-edge-to="washstore" data-edge-label="三种洗净矿" data-edge-key="8" data-edge-id="store">
-          <rect x="254" y="165" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="283" y="175" class="t-muted" font-size="8" text-anchor="middle">三种洗净矿</text>
+        <g data-detail="context" data-edge-from="d" data-edge-to="washstore" data-edge-label="洗净的锂云母矿石" data-edge-key="8" data-edge-id="store">
+          <rect x="232" y="165" width="76" height="14" rx="3" class="c-mask"/>
+          <text x="270" y="175" class="t-muted" font-size="8" text-anchor="middle">洗净的锂云母矿石</text>
         </g>
-        <g data-detail="context" data-edge-from="washstore" data-edge-to="special" data-edge-label="主网按需取用" data-edge-key="9" data-edge-id="ore-draw">
-          <rect x="247.7" y="70" width="67.6" height="14" rx="3" class="c-mask"/>
-          <text x="281.5" y="80" class="t-backend" font-size="8" text-anchor="middle">主网按需取用</text>
+        <g data-detail="context" data-edge-from="d" data-edge-to="special" data-edge-label="洗净方铅与闪锌" data-edge-key="9" data-edge-id="ore-draw">
+          <rect x="409.2" y="151" width="67.6" height="14" rx="3" class="c-mask"/>
+          <text x="443" y="161" class="t-backend" font-size="8" text-anchor="middle">洗净方铅与闪锌</text>
         </g>
         <g data-detail="context" data-edge-from="special" data-edge-to="electrolysis" data-edge-label="铅锌溶液专管" data-edge-key="10" data-edge-id="solution-pipe">
           <rect x="578.2" y="70" width="67.6" height="14" rx="3" class="c-mask"/>

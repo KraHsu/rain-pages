@@ -368,6 +368,19 @@ function outputsOf(ref: string): TransportEdge[][] {
 						{/each}
 					</dl>
 				{/if}
+				{#if interfaceInfo.samples.length > 0}
+					<div class="p-2.5 border border-shadow bg-background/70 flex flex-col gap-1.5">
+						<strong class="text-primary">{interfaceInfo.rule ? "附加实物白名单 · 第 2 只主网只写 ME存储总线" : "实物白名单"}</strong>
+						{#if interfaceInfo.rule}
+							<p class="text-secondary">以下 {interfaceInfo.samples.length} 件物品没有矿典标签，在同一写入口 ME接口旁加挂第 2 只主网只写 ME存储总线（优先级 0）直接收仓。</p>
+						{/if}
+						<div class="flex flex-wrap gap-1.5">
+							{#each interfaceInfo.samples as s}
+								<span class="px-2 py-0.5 font-mono border border-shadow bg-block">{displayName(s)}</span>
+							{/each}
+						</div>
+					</div>
+				{/if}
 				<a href={`#cards/${interfaceStage}`} class="btn-outline justify-center text-xs">查看 {interfaceStage} 矿典过滤卡 →</a>
 			</div>
 		{:else if node.id === "subnet" && subnet}

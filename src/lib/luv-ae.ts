@@ -209,6 +209,17 @@ export interface SupplyEdge {
 	note?: string;
 }
 
+export interface SupplyPriming {
+	name: string;
+	id: string;
+	fluid: boolean;
+	stage: string;
+	device: string;
+	ref?: string;
+	qty: string;
+	note: string;
+}
+
 export interface SupplyData {
 	name: string;
 	materials: SupplyMaterial[];
@@ -216,6 +227,7 @@ export interface SupplyData {
 	edges: SupplyEdge[];
 	modes: Record<string, string>;
 	stages: string[];
+	priming?: SupplyPriming[];
 }
 
 export interface TransportNode {
@@ -407,7 +419,8 @@ export const RARE_LINES: Record<string, RareLineMeta> = {
 		desc: {
 			主线: "溶解罐使用 09 号电路。每批用 9,000 L 独居石稀土浊溶液、90,000 L 水和 9 份硝石粉，直接产出整粉和 99,000 L 稀释独居石稀土泥浆。",
 			副产回收: "主线的副产分别回收。铕精炼可选，未启用时保留氧化铕（III）粉。",
-			药剂与回用: "氯化铵在铈回收支路内循环。硝酸铵溶液单独补给，氯优先用回收产物。"
+			药剂与回用:
+				"氯化铵首充 6,000 L 后在 2 号釜同机闭环（无需外部拉取）；硝酸铵溶液在 1 号釜自产并分路供过硫酸钠浸洗；氯、氢等通用流体由外部网络常供，电解副产直排流体回收。"
 		},
 		elements: [
 			["钐沉淀粉", "钐、钆", "主线/提取钐和钆"],
@@ -421,7 +434,8 @@ export const RARE_LINES: Record<string, RareLineMeta> = {
 		desc: {
 			主线: "氟碳镧铈稀土浊溶液先裂化、调制，再溶解。每 1,000 L 调制氟碳镧铈泥浆配 10,000 L 水和 1 份硝石粉。",
 			元素分离: "钕稀土精粉分出钕和镧。钐稀土精粉先取钬，再分出铽、钐和钆。铈从主线分出的二氧化铈粉单独回收。",
-			药剂与回用: "每批悬液补 550 L 丙酮。钙首批投 4 份，随后全量回用。氟与氢氯酸优先回用，不足外补。"
+			药剂与回用:
+				"氯化铵（6,000 L）、氟硅酸钠（320 L）与钙粉（4 份入成品归仓）均仅需首充即可内部循环；氢氟酸、氟硅酸、氯与铈闭环 3 液保持内部直连，其余通用流体统一由外部网络常供、副产直排流体回收。"
 		},
 		elements: [
 			["钕稀土精粉", "钕、镧", "元素分离/钕镧分流"],
@@ -452,6 +466,7 @@ export function formatCount(n: number): string {
 
 /** v2 sorts by mutually exclusive rules, so a stage is described by how it matches rather than by a priority number. */
 export function matchLabel(stage: Pick<StageInfo, "rule" | "samples">): string {
+	if (stage.rule && stage.samples.length) return "矿典互斥 + 白名单";
 	return stage.rule ? "矿典互斥" : stage.samples.length ? "实物白名单" : "源端缓冲";
 }
 
@@ -491,7 +506,6 @@ export function endpointUrl(db: TopologyData, key: string): string {
 	if (node) return node.host !== node.stage ? `unit/${node.host}/工序/${key}` : node.url;
 	if (db.stages[key]) return `unit/${key}`;
 	if (key === HUB_NAME) return "home";
-	if (key === "制药储氢罐") return PS_REAGENT_PATH;
 	if (key === EXTERNAL_NAME) return "supply";
 	return "";
 }

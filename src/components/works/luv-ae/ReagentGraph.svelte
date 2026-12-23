@@ -11,17 +11,10 @@ interface Props {
 
 let { ps, stage, stageEdges, selected = "" }: Props = $props();
 
-let oxygenShare = $state(0);
-
 let balance = $derived.by(() => {
-	const baseO2 = ps.net.氧 ?? 6000;
-	const baseWater = ps.net.水 ?? 6000;
-	const baseH2 = ps.net.氢 ?? 14000;
-	const oxygen = (baseO2 * oxygenShare) / 100;
-	const water = baseWater - oxygen;
-	const gas = baseH2 - oxygen * 2;
+	const water = ps.net.水 ?? 6000;
+	const gas = ps.net.氢 ?? 14000;
 	return {
-		oxygen,
 		water,
 		gas,
 		gasA: water * 2,
@@ -36,7 +29,7 @@ function formatQty(m: RareEarthIO): string {
 
 const originHref = `#supply/环节/${PS_STAGE}`;
 const stepMobileFlowLabels = ["", "氧", "硫酸", "硫酸氢钠粉"];
-const stepMobileNotes = ["副产氢 → 制药储氢罐（优先氟石氢洗，余量溢流流体回收）", "", "↩ 每批 9,000 L 水送回合成硫酸", "副产氢 → 制药储氢罐（优先氟石氢洗，余量溢流流体回收）"];
+const stepMobileNotes = ["副产氢 → 流体回收（氢）；氧 100% 内供合成硫酸", "", "↩ 每批 9,000 L 水闭环回流合成硫酸（首充 36,000 L）", "副产氢 → 流体回收（氢）"];
 const svgX = [14, 256, 498, 740];
 
 $effect(() => {
@@ -54,7 +47,7 @@ $effect(() => {
 	</div>
 
 	<!-- Desktop SVG Flow Graph -->
-	<svg class="rx-svg w-full max-w-[1040px] mx-auto hidden @3xl:block" viewBox="0 0 936 364" role="img" aria-label="外网供料至制氧、制酸和中和，工艺水回流，药剂进入浸洗，两路氢入制药储氢罐并溢流至流体回收">
+	<svg class="rx-svg w-full max-w-[1040px] mx-auto hidden @3xl:block" viewBox="0 0 936 364" role="img" aria-label="外网常供水、硫粉与氢氧化钠粉，电解制氧 100% 内供制酸，中和水首充 36,000 L 后闭环回流，过硫酸钠进入浸洗，两路副产氢直排流体回收">
 		<defs>
 			<marker id="rxMain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
 				<path d="M0 0L10 5L0 10Z" fill="var(--luv-ink-accent)" />
@@ -73,22 +66,20 @@ $effect(() => {
 		<!-- External supply bus -->
 		<a href={originHref}>
 			<rect x="14" y="8" width="634" height="40" rx="6" class="svg-bus-box" />
-			<text x="331" y="34" class="svg-bus-text">外部网络 · 固体经主网补库 · 流体直供 ↗</text>
+			<text x="331" y="34" class="svg-bus-text">外部网络 · 固体经主网补库 · 水常供直拉 ↗</text>
 		</a>
 
 		<!-- Local oxygen feed -->
-		<g class:svg-idle={oxygenShare === 100}>
+		<g>
 			<path class="svg-feed" d="M89 48V72" marker-end="url(#rxFeed)" />
-			<a href="#supply/水" class="svg-feed-link"><text x="89" y="97">水 · 制氧</text></a>
+			<a href="#supply/水" class="svg-feed-link"><text x="89" y="97">水 · 常供</text></a>
 			<path class="svg-feed" d="M89 108V150" marker-end="url(#rxFeed)" />
 		</g>
 
 		<!-- Acid feed -->
-		<path class="svg-feed" d="M331 48V61" marker-end="url(#rxFeed)" />
-		<a href="#supply/硫粉" class="svg-feed-link"><text x="331" y="80">主网取硫粉</text></a>
-		<a href="#supply/水" class="svg-feed-link"><text x="331" y="101">水 · 首充</text></a>
-		<a href="#supply/氧" class="svg-feed-link"><text x="331" y="122">氧 · 补充</text></a>
-		<path class="svg-feed" d="M331 128V150" marker-end="url(#rxFeed)" />
+		<path class="svg-feed" d="M331 48V72" marker-end="url(#rxFeed)" />
+		<a href="#supply/硫粉" class="svg-feed-link"><text x="331" y="97">主网取硫粉</text></a>
+		<path class="svg-feed" d="M331 108V150" marker-end="url(#rxFeed)" />
 
 		<!-- Neutralize feed -->
 		<path class="svg-feed" d="M573 48V72" marker-end="url(#rxFeed)" />
@@ -98,7 +89,7 @@ $effect(() => {
 		<!-- 4 Step nodes -->
 		{#each ps.steps as step, idx}
 			{@const x = svgX[idx]}
-			<g class:svg-idle={idx === 0 && oxygenShare === 100}>
+			<g>
 				<a href={`#${PS_REAGENT_PATH}/${step.task}`} class="svg-step" class:svg-step-active={selected === step.task}>
 					<rect {x} y="151" width="150" height="72" rx="6" />
 					<text x={x + 75} y="172" class="svg-step-title">{step.task}</text>
@@ -107,7 +98,7 @@ $effect(() => {
 				</a>
 				{#if idx === 0}
 					<path class="svg-main" d="M164 187H255" marker-end="url(#rxMain)" />
-					<text x="210" y="175" class="svg-token">氧</text>
+					<text x="210" y="175" class="svg-token">氧（内供）</text>
 				{:else if idx === 1}
 					<path class="svg-main" d="M406 187H497" marker-end="url(#rxMain)" />
 					<text x="452" y="175" class="svg-token">硫酸</text>
@@ -129,19 +120,17 @@ $effect(() => {
 
 		<!-- Water return loop -->
 		<path class="svg-loop" d="M573 223V270H331V225" marker-end="url(#rxLoop)" />
-		<text x="452" y="258" class="svg-return">← 中和回水</text>
+		<text x="452" y="258" class="svg-return">← 中和回水（首充 {formatCount(ps.prime)} L + 闭环）</text>
 
-		<!-- Hydrogen recovery + overflow -->
-		<g class:svg-idle={oxygenShare === 100}>
-			<path class="svg-gas" d="M89 223V322H318" marker-end="url(#rxGas)" />
-			<text x="200" y="308" class="svg-hydrogen">氢 {formatCount(balance.gasA)} L</text>
-		</g>
+		<!-- Hydrogen direct to fluid recovery -->
+		<path class="svg-gas" d="M89 223V322H318" marker-end="url(#rxGas)" />
+		<text x="200" y="308" class="svg-hydrogen">氢 {formatCount(balance.gasA)} L</text>
 		<path class="svg-gas" d="M815 223V322H586" marker-end="url(#rxGas)" />
 		<text x="702" y="308" class="svg-hydrogen">氢 2,000 L</text>
 		<a href="#links/回收/过硫酸钠浸洗">
 			<rect x="320" y="294" width="264" height="58" rx="6" class="svg-gas-box" />
-			<text x="452" y="319" class="svg-hydrogen">制药储氢罐</text>
-			<text x="452" y="341" class="svg-step-sub">优先供氟石氢洗 · 余量溢流至流体回收 ↗</text>
+			<text x="452" y="319" class="svg-hydrogen">流体回收（氢）</text>
+			<text x="452" y="341" class="svg-step-sub">两路副产氢直排入库 · 不跨环节混接 ↗</text>
 		</a>
 	</svg>
 
@@ -150,7 +139,7 @@ $effect(() => {
 		<a href={originHref} class="px-3 py-1 text-xs font-mono supply-pill">外部网络 ↗</a>
 		{#each ps.steps as step, idx}
 			{@const stepEdges = stageEdges.filter(e => e.line === step.line)}
-			<div class="w-full p-3 border border-shadow bg-background/70 flex flex-col items-center gap-2 text-center" class:opacity-40={idx === 0 && oxygenShare === 100}>
+			<div class="w-full p-3 border border-shadow bg-background/70 flex flex-col items-center gap-2 text-center">
 				{#if stepMobileFlowLabels[idx]}
 					<span class="text-xs font-mono text-accent">↓ {stepMobileFlowLabels[idx]}</span>
 				{/if}
@@ -176,41 +165,33 @@ $effect(() => {
 		</div>
 	</div>
 
-	<!-- Oxygen Share Calculator -->
+	<!-- Net Material Balance -->
 	<div class="surface-card p-4 flex flex-col gap-3">
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<strong class="text-sm">每产 1,000 L 过硫酸钠</strong>
-			<label class="flex items-center gap-2.5 text-xs font-mono text-secondary">
-				<span>外网供氧</span>
-				<output class="min-w-10 text-right font-bold text-accent tabular-nums">{oxygenShare}%</output>
-				<input type="range" min={0} max={100} step={5} bind:value={oxygenShare} aria-valuetext={`外网供氧 ${oxygenShare}%`} class="w-32 sm:w-40 accent-accent cursor-pointer">
-			</label>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<strong class="text-sm">每产 1,000 L 过硫酸钠 · 净物料衡算</strong>
+			<span class="text-xs font-mono text-secondary">氧 100% 内部自供 · 中和水首充 {formatCount(ps.prime)} L 闭环</span>
 		</div>
 
-		<div class="grid grid-cols-2 @2xl:grid-cols-5 gap-2">
+		<div class="grid grid-cols-2 @2xl:grid-cols-4 gap-2">
 			<div class="p-2.5 border border-shadow bg-background">
-				<span class="block text-xs text-secondary">硫粉</span>
+				<span class="block text-xs text-secondary">硫粉（主网）</span>
 				<strong class="font-mono text-base text-accent tabular-nums">{balance.sulfur} 份</strong>
 			</div>
 			<div class="p-2.5 border border-shadow bg-background">
-				<span class="block text-xs text-secondary">氢氧化钠粉</span>
+				<span class="block text-xs text-secondary">氢氧化钠粉（主网）</span>
 				<strong class="font-mono text-base text-accent tabular-nums">{balance.base} 份</strong>
 			</div>
 			<div class="p-2.5 border border-shadow bg-background">
-				<span class="block text-xs text-secondary">制氧用水</span>
+				<span class="block text-xs text-secondary">制氧用水（常供）</span>
 				<strong class="font-mono text-base text-accent tabular-nums">{formatCount(balance.water)} L</strong>
 			</div>
 			<div class="p-2.5 border border-shadow bg-background">
-				<span class="block text-xs text-secondary">外供氧</span>
-				<strong class="font-mono text-base text-accent tabular-nums">{formatCount(balance.oxygen)} L</strong>
-			</div>
-			<div class="p-2.5 border border-shadow bg-background col-span-2 @2xl:col-span-1">
-				<span class="block text-xs text-secondary">回收氢</span>
+				<span class="block text-xs text-secondary">副产氢 → 流体回收</span>
 				<strong class="font-mono text-base text-accent tabular-nums">{formatCount(balance.gas)} L</strong>
 			</div>
 		</div>
 
-		<p class="text-xs text-secondary">制酸每批循环 9,000 L 水，原方案首充 {formatCount(ps.prime)} L。回水直接返回制酸，制氧用水另供。制药储氢罐必须接溢流管至流体回收（氢），避免储氢满仓停机。</p>
+		<p class="text-xs text-secondary">电解制氧 27 批正好 100% 内供 27,000 L 氧，不接外网备用氧。制酸—中和回路水仅需一次性首充 {formatCount(ps.prime)} L（不接外部常供管），每批内部闭环循环 9,000 L。两路电解副产氢全部直排流体回收（氢），氟石氢洗改由外部网络常供直拉。</p>
 	</div>
 
 	<!-- Single-Batch Recipes -->
@@ -251,10 +232,6 @@ $effect(() => {
 
 .rx-svg a:hover text {
 	text-decoration: underline;
-}
-
-.svg-idle {
-	opacity: 0.35;
 }
 
 .svg-bus-box {

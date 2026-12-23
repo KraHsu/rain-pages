@@ -1,6 +1,6 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { BAST_STAGE, INDIUM_STAGE, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, displayName, formatDose, type RecipeSetup, type SupplyEdge, type SupplyNode, type TopologyData, type TransportNode } from "$lib/luv-ae";
+import { BAST_STAGE, INDIUM_STAGE, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, deviceUrl, displayName, formatDose, type RecipeSetup, type SupplyEdge, type SupplyNode, type TopologyData, type TransportNode } from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -18,6 +18,7 @@ let showAll = $derived(!activeStage && !activeMaterial);
 
 let activeEdges = $derived(sp.edges.filter(e => (!activeStage || e.to === activeStage) && (!activeMaterial || e.id === activeMaterial.id)));
 let activeStages = $derived(sp.stages.filter(g => activeEdges.some(e => e.to === g)));
+let primingItems = $derived((sp.priming ?? []).filter(p => (!activeStage || p.stage === activeStage) && (!activeMaterial || p.id === activeMaterial.id)));
 let uniqueTargetsCount = $derived(new Set(activeEdges.map(e => e.target)).size);
 let title = $derived(displayName(activeStage || activeMaterial?.name || "原料与接收工序"));
 
@@ -52,7 +53,7 @@ function modeIndex(mode: string): number {
 	<!-- Top Bar -->
 	<div class="p-4 border-b border-shadow flex flex-wrap items-center gap-2.5 bg-block/40">
 		<h3 class="text-base font-bold">外部网络</h3>
-		<span class="text-xs text-secondary">固体经主网补入成品库存，流体走独立管道。表中用量按消耗工序统计。</span>
+		<span class="text-xs text-secondary">仅列外部网络常供输入（固体经主网补入成品库存，流体走独立管道）；一次性首充闭环物见下方清单。</span>
 		<select aria-label="按环节查看补料" value={activeStage ? `supply/环节/${activeStage}` : "supply"} onchange={e => (window.location.hash = (e.currentTarget as HTMLSelectElement).value)} class="border border-shadow bg-background px-2.5 py-1.5 text-xs font-mono text-primary focus:border-primary outline-none">
 			<option value="supply">全部环节</option>
 			{#each sp.stages as g}
@@ -73,7 +74,7 @@ function modeIndex(mode: string): number {
 			<span class="supply-text font-bold" aria-hidden="true">→</span>
 			<strong>{title}</strong>
 			<span class="grow"></span>
-			<span class="text-xs font-mono text-secondary">{uniqueTargetsCount} 道工序 · {activeEdges.length} 条补料线</span>
+			<span class="text-xs font-mono text-secondary">{uniqueTargetsCount} 道工序 · {activeEdges.length} 条常供线{primingItems.length ? ` · ${primingItems.length} 项一次性首充` : ""}</span>
 		</div>
 
 		<div class="luv-tree">
@@ -143,5 +144,33 @@ function modeIndex(mode: string): number {
 				</section>
 			{/each}
 		</div>
+
+		{#if primingItems.length > 0}
+			<section aria-label="首充与内部循环清单" class="p-4 border border-shadow bg-background flex flex-col gap-2.5">
+				<div class="flex flex-wrap items-baseline justify-between gap-2">
+					<h4 class="text-sm font-bold text-primary">首充 + 内部循环（一次性预充，不从外部拉取）</h4>
+					<span class="text-xs font-mono text-secondary">{primingItems.length} 项</span>
+				</div>
+				<p class="text-xs text-secondary leading-relaxed">以下物料仅需启动时手动首充一次即可在回路内循环（不再接入外部常供管道或补库线）。</p>
+				<div class="flex flex-col divide-y divide-shadow/60">
+					{#each primingItems as p (`${p.stage}-${p.id}-${p.device}`)}
+						{@const resolved = p.ref ? deviceUrl(db, p.ref) : ""}
+						{@const targetHref = `#${resolved || `unit/${p.stage}`}`}
+						<div class="py-2 first:pt-0 last:pb-0 flex flex-col gap-1 text-xs">
+							<div class="flex flex-wrap items-center gap-2">
+								<span class="px-1.5 py-0.5 font-mono text-[0.7rem] border border-accent/40 bg-accent/15 text-accent">{p.fluid ? "流体首充" : "固体首充"}</span>
+								<strong class="text-primary">{displayName(p.name)}</strong>
+								<span class="font-mono font-semibold text-accent">{displayName(p.qty)}</span>
+								<span class="grow"></span>
+								<a href={targetHref} class="font-mono text-link link">{p.stage} · {displayName(p.device)} ↗</a>
+							</div>
+							{#if p.note}
+								<p class="text-secondary leading-relaxed">{displayName(p.note)}</p>
+							{/if}
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/if}
 	</div>
 </div>

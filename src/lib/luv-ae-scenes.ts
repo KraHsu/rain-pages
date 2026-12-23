@@ -120,7 +120,21 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 		}
 	} else {
 		const subnet = model.edges.find(e => e.kind === "subnet" && e.dst === node.id);
-		const listed = subnet ? [subnet.label] : inbound.filter(e => !direct(e)).map(e => e.name);
+		const fromInterface = model.edges.find(e => e.src === "interface" && e.kind === "item" && e.dst === node.id);
+		const indiumInputs = db.indium.steps.find(s => owned.has(`indium:${s.line}`))?.inputs;
+		const bulkIn =
+			!node.general && fromInterface && !inbound.length
+				? tr.bulk
+						.filter(e => e.target === host && e.via === "主网分拣")
+						.flatMap(e =>
+							e.items.map(i => {
+								const item = db.routes.items[i];
+								const dose = indiumInputs?.find(m => m.id === item.id)?.qty;
+								return dose ? `${item.name} ×${formatCount(dose)}` : item.name;
+							})
+						)
+				: [];
+		const listed = subnet ? [subnet.label] : [...inbound.filter(e => !direct(e)).map(e => e.name), ...bulkIn];
 		if (
 			listed.length ||
 			(node.general && storage.includes("手动 GT 2718") && !storage.includes("GT 2711")) ||
@@ -510,7 +524,7 @@ export function hubScene(): Scene {
 		[0, 1, 0],
 		"meController",
 		"controller",
-		{ name: "主网 ME控制器", detail: "推荐接 3 个致密面，共 96 频道，已用 54", icon: "me_controller_lights" },
+		{ name: "主网 ME控制器", detail: "推荐接 3 个致密面，共 96 频道，已用 53", icon: "me_controller_lights" },
 		{ decal: { face: "front", tex: ["me_controller_lights"] } }
 	);
 	// Dense face 1: sorting buses, read-only buses and feeding.
@@ -521,7 +535,7 @@ export function hubScene(): Scene {
 			[9, 1, 0]
 		],
 		"face1",
-		{ name: "致密面 1 · 分拣、只读与投料", detail: "21 频道" }
+		{ name: "致密面 1 · 分拣、只读与投料", detail: "21 频道（含成品归仓矿典过滤卡与 3 件实物白名单 2 只只写总线、1 只只读总线）" }
 	);
 	kit.line(
 		"dense",
@@ -531,7 +545,7 @@ export function hubScene(): Scene {
 			[4, 3, 0]
 		],
 		"face2",
-		{ name: "致密面 2 · 主网取料总线", detail: "14 频道，接 14 只主网 GT 2718" }
+		{ name: "致密面 2 · 主网取料总线", detail: "13 频道，接 13 只主网 GT 2718" }
 	);
 	kit.line(
 		"dense",
@@ -732,48 +746,27 @@ function pick(rigs: DeviceRig[], suffix: string): DeviceRig {
 	return rig;
 }
 
-/** Step 3: the self-supplied sodium persulfate loop with its hydrogen overflow. */
+/** Step 3: the self-supplied sodium persulfate loop with hydrogen piped directly to fluid recovery. */
 export function reagentScene(rigs: DeviceRig[]): Scene {
 	const e1 = pick(rigs, "工业电解机-1号");
 	const r1 = pick(rigs, "大型化学反应釜-1号");
 	const r2 = pick(rigs, "大型化学反应釜-2号");
 	const e2 = pick(rigs, "工业电解机-2号");
 	const bath = pick(rigs, "工业化学浸洗机-1号");
-	const tank = "制药储氢罐";
-	const scene = rowScene(
+	const tank = "流体回收（氢）";
+	return rowScene(
 		[e1, r1, r2, e2, bath],
 		[
-			{ from: e1.device, to: r1.device, fluid: "氧", tier: "crystal", detail: "27,000 L/批" },
+			{ from: e1.device, to: r1.device, fluid: "氧", tier: "crystal", detail: "27,000 L/批，100% 内部自供" },
 			{ from: r1.device, to: r2.device, fluid: "硫酸", tier: "crystal", detail: "9,000 L/批" },
-			{ from: r2.device, to: r1.device, fluid: "水", tier: "ender", detail: "中和回水闭环，首充 36,000 L" },
+			{ from: r2.device, to: r1.device, fluid: "水", tier: "ender", detail: "首充 36,000 L + 中和回水闭环，不接外部水管" },
 			{ from: e2.device, to: bath.device, fluid: "过硫酸钠", tier: "ender", detail: "每份粉碎矿 100 L" },
-			{ from: e1.device, to: tank, fluid: "氢", tier: "crystal", detail: "2,000 L/批，汇入制药储氢罐" },
-			{ from: e2.device, to: tank, fluid: "氢", tier: "crystal", detail: "2,000 L/批，汇入制药储氢罐" },
+			{ from: e1.device, to: tank, fluid: "氢", tier: "crystal", detail: "2,000 L/批，直排流体回收（氢）" },
+			{ from: e2.device, to: tank, fluid: "氢", tier: "crystal", detail: "2,000 L/批，直排流体回收（氢）" },
 			{ from: r2.device, to: e2.device, fluid: "硫酸氢钠粉", tier: "item", detail: "直送电解机，不占频道" }
 		],
-		[{ id: tank, name: tank, detail: "优先供氟石氢洗，≥ 80% 溢流", x: 16, z: 4 }]
+		[{ id: tank, name: tank, detail: "两台电解机副产氢全部直排流体回收（氢）", x: 16, z: 4 }]
 	);
-	const kit = new Kit();
-	kit.line(
-		"pink",
-		[
-			[15, 0, 4],
-			[12, 0, 4]
-		],
-		"toHydro",
-		{ name: "氢 · 去氟石氢洗", detail: "优先供料，40k L/s 导管" }
-	);
-	kit.line(
-		"crystal",
-		[
-			[17, 0, 4],
-			[20, 0, 4]
-		],
-		"overflow",
-		{ name: "氢 · 溢流回收管", detail: "≥ 80% 液位自动排往流体回收（氢），必装" }
-	);
-	kit.box([21, 0, 4], "o_stank", "recovery", { name: "流体回收（氢）", detail: "满罐溢流的终点" });
-	return kit.scene(scene);
 }
 
 /** Steps 4 and 5: two isolated networks that only touch through interfaces. */
@@ -899,7 +892,7 @@ export function subnetScene(db: TopologyData, stage: string): Scene {
 	return kit.scene();
 }
 
-/** Step 5: HF priority buffer and the shared water tank in front of the dissolver. */
+/** Step 5: HF priority buffer with 32,000 L level gate for Electrolyzer 6. */
 export function bufferScene(): Scene {
 	const kit = new Kit();
 	const tower = (x: number, height: number, part: string, name: string, detail: string) => {
@@ -907,7 +900,7 @@ export function bufferScene(): Scene {
 	};
 	const cover = (block: Vec3, part: string, detail: string) =>
 		kit.cover(block, "front", "o_fluiddetector", part, { name: "流体探测覆盖板", detail, icon: "o_fluiddetector" });
-	tower(0, 3, "hf", "HF 缓冲罐", "≥ 64,000 L，只收大化反 1 号的氢氟酸");
+	tower(0, 3, "hf", "HF 缓冲罐", "≥ 64,000 L，只收大化反 1 号的氢氟酸（首充氟硅酸钠后自产闭环，无需外部 HF 管）");
 	cover([0, 2, 0], "hfcover", "正向，阈值 32,000 L，控制工业电解机 6 号进液");
 	kit.line(
 		"ender",
@@ -951,107 +944,13 @@ export function bufferScene(): Scene {
 		"hfgate",
 		{ detail: "氢氟酸余量 ≥ 32,000 L 时放行工业电解机 6 号" }
 	);
-	tower(8, 4, "water", "氟碳镧铈供水总罐", "≥ 128,000 L，溶解罐与搅拌机 2 号只从这里抽水");
-	cover([8, 1, 0], "wcover1", "反向，阈值 64,000 L，低于一半才补外水");
-	cover([8, 3, 0], "wcover2", "正向，阈值 112,000 L，触发溢流");
-	kit.line(
-		"ender",
-		[
-			[7, 0, 0],
-			[5, 0, 0]
-		],
-		"win1",
-		{ name: "水 · 真空干燥炉 1 号回收", detail: "2,000 L/批，无条件排入，严禁直连溶解罐" }
-	);
-	kit.line(
-		"ender",
-		[
-			[7, 2, 0],
-			[6, 2, 0],
-			[6, 2, 3]
-		],
-		"win2",
-		{ name: "水 · 外部补水", detail: "低于 64,000 L 才开" }
-	);
-	kit.line(
-		"crystal",
-		[
-			[8, 0, 1],
-			[8, 0, 4]
-		],
-		"wout",
-		{ name: "水 · 去溶解罐 1 号", detail: "HV 64,000 L 与 LV 16,000 L 两只水仓" }
-	);
-	kit.line(
-		"crystal",
-		[
-			[9, 3, 0],
-			[11, 3, 0],
-			[11, 0, 0]
-		],
-		"wover",
-		{ name: "水 · 溢流", detail: "≥ 112,000 L 排往流体回收（水）" }
-	);
-	kit.line(
-		"redstone",
-		[
-			[8, 1, 1],
-			[8, 1, 2],
-			[6, 1, 2],
-			[6, 1, 3]
-		],
-		"refillgate",
-		{ detail: "去外部补水泵" }
-	);
-	kit.line(
-		"redstone",
-		[
-			[8, 3, 1],
-			[11, 3, 1]
-		],
-		"spillgate",
-		{ detail: "去溢流泵" }
-	);
 	return kit.scene();
 }
 
-/** Step 6: three isolated crates between their subnet and the read-only bus. */
+/** Step 6: Indium subnet (2 locked crates feeding LCR-1 GT 2718, 6 ch) alongside Lepidolite storage (1 crate, 3 ch, no read-only bus). */
 export function crateScene(): Scene {
 	const kit = new Kit();
-	const items = ["洗净的方铅矿矿石", "洗净的闪锌矿矿石", "洗净的锂云母矿石"];
-	kit.line(
-		"sub",
-		[
-			[-2, 0, 2],
-			[8, 0, 2]
-		],
-		"sub",
-		{ name: "洗净矿专存子网线缆", detail: "免控制器，共 8 频道" }
-	);
-	for (const [i, item] of items.entries()) {
-		const x = i * 3;
-		kit.box([x, 0, 0], "o_schest", `crate${i}`, { name: `${i + 1} 号箱 · 超级箱`, detail: item });
-		kit.line(
-			"sub",
-			[
-				[x, 0, 2],
-				[x, 0, 1]
-			],
-			"sub"
-		);
-		kit.part("storage", [x, 0, 1], "back", `bus${i}`, { name: "ME存储总线 · 双向", detail: `单物品白名单：${item}`, icon: "i_storage_bus" });
-		kit.line(
-			"sub",
-			[
-				[x + 1, 0, 2],
-				[x + 1, 1, 2]
-			],
-			"sub"
-		);
-		kit.part("emitter", [x + 1, 1, 2], "front", `emitter${i}`, { name: "ME标准发信器", detail: `${item}达到 80% 时报警`, icon: "i_emitter" });
-	}
-	kit.block([-3, 0, 2], "meInterface", "inport", BLANK_PORT("接主网只写 ME存储总线"));
-	kit.part("storage", [-4, 0, 2], "right", "inbus", WRITE_BUS("洗净矿专存矿典过滤卡，优先级 0"));
+	const indiumItems = ["洗净的方铅矿矿石", "洗净的闪锌矿矿石"];
 	kit.line(
 		"main",
 		[
@@ -1060,30 +959,104 @@ export function crateScene(): Scene {
 			[10, 0, 5]
 		],
 		"main",
-		{ detail: "主网线缆，与子网分开走线" }
+		{ detail: "主网线缆，与两个独立子网分开走线" }
 	);
-	kit.block([9, 0, 2], "meInterface", "outport", BLANK_PORT("供主网只读取料"));
-	kit.part("storage", [10, 0, 2], "left", "readbus", {
-		name: "ME存储总线 · 只读",
-		detail: "只选洗净的方铅矿矿石与洗净的闪锌矿矿石",
-		icon: "i_storage_bus"
-	});
 	kit.line(
 		"main",
 		[
-			[10, 0, 2],
-			[10, 0, 5]
+			[8, 0, 5],
+			[8, 0, 2]
 		],
 		"main"
 	);
-	kit.fiber([-2, 0, 5], "back", "main", "fiber", FIBER);
+	// Left: Indium extraction subnet (6 ch, no controller).
+	kit.part("storage", [-4, 0, 2], "right", "indiumInbus", WRITE_BUS("特殊处理矿典过滤卡，优先级 0（收方铅矿与闪锌矿）"));
+	kit.block([-3, 0, 2], "meInterface", "indiumPort", BLANK_PORT("特殊处理子网入口，配置槽留空"));
+	kit.line(
+		"sub",
+		[
+			[-2, 0, 2],
+			[5, 0, 2],
+			[5, 0, 1]
+		],
+		"indiumSub",
+		{ name: "特殊处理子网线缆", detail: "免控制器，共 6 频道（1 接口 + 2 双向总线 + 2 发信器 + 1 子网 GT 2718）" }
+	);
+	for (const [i, item] of indiumItems.entries()) {
+		const x = i * 3;
+		kit.box([x, 0, 0], "o_schest", `crate${i}`, { name: `${i + 1} 号箱 · 锁定超级箱`, detail: `${item}（独立防堵）` });
+		kit.line(
+			"sub",
+			[
+				[x, 0, 2],
+				[x, 0, 1]
+			],
+			"indiumSub"
+		);
+		kit.part("storage", [x, 0, 1], "back", `bus${i}`, { name: "ME存储总线 · 双向", detail: `单物品白名单：${item}`, icon: "i_storage_bus" });
+		kit.line(
+			"sub",
+			[
+				[x + 1, 0, 2],
+				[x + 1, 1, 2]
+			],
+			"indiumSub"
+		);
+		kit.part("emitter", [x + 1, 1, 2], "front", `emitter${i}`, {
+			name: "ME标准发信器",
+			detail: `${item}达到 80% 时报警（严禁回灌主网）`,
+			icon: "i_emitter"
+		});
+	}
+	kit.box([5, 0, 0], "o_me_in", "r1bus", { name: "大化反 1 号 · 子网 GT 2718", detail: "同时选洗净的方铅矿矿石 ×27、洗净的闪锌矿矿石 ×9" }, "chem");
+	kit.fiber([-2, 0, 5], "back", "main", "indiumFiber", FIBER);
 	kit.line(
 		"sub",
 		[
 			[-2, 0, 2],
 			[-2, 0, 4]
 		],
-		"sub"
+		"indiumSub"
+	);
+	// Right: Washed ore storage subnet (3 ch, no controller, no read-only bus).
+	kit.part("storage", [8, 0, 2], "right", "washInbus", WRITE_BUS("洗净矿专存矿典过滤卡，优先级 0（仅收洗净的锂云母矿石）"));
+	kit.block([9, 0, 2], "meInterface", "washPort", BLANK_PORT("洗净矿专存子网入口，配置槽留空"));
+	kit.line(
+		"sub",
+		[
+			[10, 0, 2],
+			[12, 0, 2]
+		],
+		"washSub",
+		{ name: "洗净矿专存子网线缆", detail: "免控制器，共 3 频道（1 接口 + 1 双向总线 + 1 发信器，无只读口）" }
+	);
+	kit.box([11, 0, 0], "o_schest", "crate2", { name: "留存箱 · 锁定超级箱", detail: "洗净的锂云母矿石（仅留存，供外部按需直取）" });
+	kit.line(
+		"sub",
+		[
+			[11, 0, 2],
+			[11, 0, 1]
+		],
+		"washSub"
+	);
+	kit.part("storage", [11, 0, 1], "back", "bus2", { name: "ME存储总线 · 双向", detail: "单物品白名单：洗净的锂云母矿石", icon: "i_storage_bus" });
+	kit.line(
+		"sub",
+		[
+			[12, 0, 2],
+			[12, 1, 2]
+		],
+		"washSub"
+	);
+	kit.part("emitter", [12, 1, 2], "front", "emitter2", { name: "ME标准发信器", detail: "洗净的锂云母矿石达到 80% 时报警", icon: "i_emitter" });
+	kit.fiber([10, 0, 5], "back", "main", "washFiber", FIBER);
+	kit.line(
+		"sub",
+		[
+			[10, 0, 2],
+			[10, 0, 4]
+		],
+		"washSub"
 	);
 	return kit.scene();
 }
@@ -1103,11 +1076,7 @@ export function indiumScene(indium: DeviceRig[], electro: DeviceRig[]): Scene {
 }
 
 const STORES: Record<string, [string, string][]> = {
-	洗净矿专存: [
-		["o_schest", "方铅矿"],
-		["o_schest", "闪锌矿"],
-		["o_schest", "锂云母"]
-	],
+	洗净矿专存: [["o_schest", "锂云母"]],
 	[STOCK_STAGE]: [
 		["o_qchest", "石头粉"],
 		["o_schest", "试剂抽屉"]

@@ -8,7 +8,6 @@
 import {
 	EXTERNAL_NAME,
 	HUB_NAME,
-	PS_REAGENT_PATH,
 	RECOVERY_NAME,
 	STOCK_STAGE,
 	formatCount,
@@ -233,7 +232,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 			label = `粗${gas.replace(/气$/, "")}冰`;
 			detail = label;
 		}
-		if (kind === "draw" && readItems && dst === OUT + HUB_NAME) label = `${readItems.length} 种库存只读`;
+		if (kind === "draw" && readItems?.length && dst === OUT + HUB_NAME) label = `${readItems.length} 种库存只读`;
 		if (src === dst) {
 			const list = loops.get(src) ?? [];
 			const existing = list.find(l => l.label === label && l.kind === kind);
@@ -363,7 +362,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 							extra: n.extra,
 							role: n.kind === "hub" ? "hub" : n.kind === "machine" ? "machine" : "store",
 							stage,
-							url: id === "制药储氢罐" ? PS_REAGENT_PATH : n.url,
+							url: n.url,
 							row: 0,
 							col: 0
 						};
@@ -406,7 +405,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 			return {
 				...base,
 				role: "hub",
-				sub: incoming ? "主网分拣与供料" : readItems ? "只读口 · 按需供料" : "回主网 · 互斥分流",
+				sub: incoming ? "主网分拣与供料" : readItems?.length ? "只读口 · 按需供料" : "回主网 · 互斥分流",
 				url: incoming ? "home" : `cards/${stage}`
 			};
 		if (name === EXTERNAL_NAME) return { ...base, role: "source", sub: "独立供料", url: `supply/环节/${stage}` };
@@ -418,7 +417,7 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 				...base,
 				role: "port",
 				sub: incoming ? "流体专管 · 来源" : "流体专管 · 去向",
-				url: name === "制药储氢罐" ? PS_REAGENT_PATH : `unit/${peer.host}`,
+				url: `unit/${peer.host}`,
 				stage: peer.host
 			};
 		return { ...base, role: "source", sub: incoming ? "来源" : "去向" };

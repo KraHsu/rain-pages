@@ -108,7 +108,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 			{
 				id: "hub-controller",
 				text: "放主网 ME控制器，引出 3 个致密面",
-				detail: "面 1 分拣、只读与投料 21 频道，面 2 取料 14 频道，面 3 回送 19 频道，共 54 频道。最低可用 2 个致密面。",
+				detail: "面 1 分拣、只读与投料 21 频道，面 2 取料 13 频道，面 3 回送 19 频道，共 53 频道。最低可用 2 个致密面。",
 				link: { label: "看总图", hash: "home" }
 			},
 			{ id: "hub-nodrive", text: "确认主网上没有 ME驱动器和通用存储元件" },
@@ -140,6 +140,12 @@ export const GUIDE_STEPS: GuideStep[] = [
 				text: "写入成品归仓的矿典过滤卡",
 				detail: "已排除 18 种中间粉（含沥青铀矿），晶质铀矿粉保留归仓供合成特种陶瓷粉。改卡前先断开这只 ME存储总线，否则表达式为空的瞬间会匹配全部物品。",
 				link: { label: "核对规则", hash: "cards/成品归仓" }
+			},
+			{
+				id: "hub-whitelist",
+				text: "成品归仓写入口加挂第 2 只只写 ME存储总线（3 件实物白名单）",
+				detail: "末影粉末、火成岩、星尘无矿典标签，矿典过滤卡无法匹配；同贴成品归仓空白写入口 ME接口，优先级 0，精确选这 3 件直接入库。",
+				link: { label: "核对白名单", hash: "cards/成品归仓" }
 			}
 		],
 		parts: [
@@ -151,7 +157,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 			{ icon: "p_redstone_core_on", name: "绝缘红石导管", qty: "按距离", note: "停料信号" },
 			part("term", "1", "维护用"),
 			part("iface", "3", "外部补库与复投 1 个，成品归仓写入口与只读口各 1 个"),
-			part("bus", "2", "成品归仓：只写 1 只，只读 1 只"),
+			part("bus", "3", "成品归仓：只写 2 只（矿典过滤卡 + 3 件实物白名单），只读 1 只"),
 			part("ore", "1"),
 			{ icon: "drawer_controller", name: "抽屉控制器", qty: "1" },
 			{ icon: "drawer", name: "锁定抽屉", qty: "11", note: "每种试剂 1 只" },
@@ -254,14 +260,15 @@ export const GUIDE_STEPS: GuideStep[] = [
 	{
 		id: "reagent",
 		title: "过硫酸钠药剂自补",
-		goal: "用 2 台电解机和 2 台大化反自产过硫酸钠。副产的氢先供氟石氢洗，多余的溢流排走。",
+		goal: "用 2 台电解机和 2 台大化反自产过硫酸钠：氧 100% 内部自供，中和水首充 36,000 L 后闭环循环，副产氢直排流体回收。",
 		stages: [PS_STAGE, "氟石氢洗"],
 		manual: "第 2.4、3.2、3.3、6.1 节",
 		scenes: [
 			{
 				id: "loop",
 				label: "药剂循环",
-				caption: "从左到右：制氧、制硫酸、中和、制药、浸洗。中和出的水回到 1 号釜。正前方是制药储氢罐和必装的溢流管。",
+				caption:
+					"从左到右：制氧、制酸、中和、制药、浸洗。电解制氧的氧 100% 内供制酸，中和水首充 36,000 L 后回流 1 号釜；前方是流体回收（氢），两路副产氢直排入库。",
 				build: ({ rigs }) => reagentScene(rigs)
 			}
 		],
@@ -275,20 +282,28 @@ export const GUIDE_STEPS: GuideStep[] = [
 			{
 				id: "ps-r1",
 				text: "大化反 1 号设 07 号电路，主网 GT 2718 选硫粉",
-				detail: "氧输入仓 ≥ MV 32,000 L。水输入仓与硫酸输出仓 ≥ LV 16,000 L。"
+				detail: "氧 100% 由电解机 1 号自供（不接外网备用氧），氧输入仓 ≥ MV 32,000 L。水输入仓与硫酸输出仓 ≥ LV 16,000 L。"
 			},
 			{
 				id: "ps-r2",
 				text: "大化反 2 号设 09 号电路，主网 GT 2718 选氢氧化钠粉",
 				detail: "不要误选盐，会破坏中和回水。硫酸氢钠粉用物品导管直送电解机 2 号，不占频道。"
 			},
-			{ id: "ps-water", text: "首充 36,000 L 水，接好中和回水管", link: { label: "逐步看配方", hash: PS_REAGENT_PATH } },
-			{ id: "ps-hydrogen", text: "两台电解机的氢汇入制药储氢罐", detail: "每产 1,000 L 过硫酸钠会副产 14,000 L 氢。" },
-			{ id: "ps-overflow", text: "储氢罐装高液位溢流管，≥ 80% 排往流体回收（氢）", detail: "没有这根管，储氢罐满后整条自补链会停机。" },
+			{
+				id: "ps-water",
+				text: "制酸—中和回路一次性首充 36,000 L 水，接好中和回水管",
+				detail: "仅需首充即可内部闭环循环，不接外部常供水管（与电解制氧外供水独立）。",
+				link: { label: "逐步看配方", hash: PS_REAGENT_PATH }
+			},
+			{
+				id: "ps-hydrogen",
+				text: "两台电解机的副产氢全部直排流体回收（氢）",
+				detail: "每产 1,000 L 过硫酸钠副产 14,000 L 氢；取消中转储氢罐，不跨环节接氟石氢洗。"
+			},
 			{
 				id: "ps-hydro",
-				text: "搭氟石氢洗，氢与氢氟酸分仓",
-				detail: "手动 GT 2718 选粉碎的氟石（F）矿石、铀滤渣粉。氢走晶化粉红史莱姆末影流体导管。",
+				text: "搭氟石氢洗，氢与氢氟酸均从外部网络常供分仓直拉",
+				detail: "手动 GT 2718 选粉碎的氟石（F）矿石、铀滤渣粉。氢由外部网络直供，走晶化粉红史莱姆末影流体导管。",
 				link: { label: "看子图", hash: "unit/氟石氢洗" }
 			}
 		],
@@ -302,7 +317,6 @@ export const GUIDE_STEPS: GuideStep[] = [
 			part("drive", "2"),
 			part("cell", "3–4"),
 			part("emitter", "2"),
-			{ icon: "o_stank", name: "制药储氢罐", qty: "1", note: "带流体探测覆盖板" },
 			{ icon: "p_item_core", name: "物品导管", qty: "1 条", note: "硫酸氢钠粉直连" }
 		],
 		rules: [PS_STAGE, "氟石氢洗"],
@@ -357,8 +371,8 @@ export const GUIDE_STEPS: GuideStep[] = [
 			},
 			{
 				id: "mono-r2",
-				text: "大化反 2 号常驻 01 号，三条回流各自接管",
-				detail: "氨、氢氯酸、氯化铵不共管。独立首充氯化铵 6,000 L。",
+				text: "大化反 2 号常驻 01 号，氨、氢氯酸、氯化铵三条同机闭环各自接管",
+				detail: "氨、氢氯酸、氯化铵不共管；氯化铵一次性首充 6,000 L 后同机闭环（不接外部管）。氢从外部网络常供直拉，启铕精炼时向成品归仓首充 1 份铕粉。",
 				link: { label: "看接线", hash: `unit/${MONO_STAGE}/接线/2` }
 			},
 			{
@@ -376,7 +390,11 @@ export const GUIDE_STEPS: GuideStep[] = [
 				text: "搅拌机、高炉、大化反 2 号关闭输入分离",
 				detail: "这三台同时有子网和主网 GT 2718。共用机器还要关闭单配方锁定。"
 			},
-			{ id: "mono-co", text: "高炉的一氧化碳输出仓装在顶层，≥ LV 16,000 L", detail: "氯输入仓装底层，首充氯 12,000 L。" },
+			{
+				id: "mono-co",
+				text: "高炉一氧化碳输出仓装顶层（≥ LV 16,000 L），氯改从外部网络常供直拉",
+				detail: "氯输入仓装底层，由外部网络常供直拉（不再跨环节接电解机 2 号）。"
+			},
 			{ id: "mono-start", text: "先跑蓝组攒够 1,800 L 硝酸铵溶液，再开红组", detail: "缓冲罐余量 < 2,000 L 时暂停红仓抽液，优先供浸洗机。" }
 		],
 		parts: [
@@ -406,7 +424,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 	{
 		id: "bastnasite",
 		title: "氟碳镧铈矿子网",
-		goal: "35 台本地设备接入 1 个独立子网，再搭氢氟酸缓冲罐和供水总罐。",
+		goal: "35 台本地设备接入 1 个独立子网，再搭氢氟酸缓冲罐与门控；通用流体统一外网常供进、流体回收出。",
 		stages: [BAST_STAGE],
 		manual: "第 5 节",
 		scenes: [
@@ -418,8 +436,9 @@ export const GUIDE_STEPS: GuideStep[] = [
 			},
 			{
 				id: "buffers",
-				label: "缓冲罐与门控",
-				caption: "左边是氢氟酸缓冲罐，两条直供，一条门控。右边是供水总罐，回收水先进罐，外水补差，高液位溢流。",
+				label: "氢氟酸缓冲罐与门控",
+				caption:
+					"氢氟酸缓冲罐（≥ 64,000 L）：大化反 4 号、9 号无条件直供，余量 ≥ 32,000 L 时放行工业电解机 6 号。干燥炉回收水直排流体回收，不再设 128k 汇水罐。",
 				build: () => bufferScene()
 			}
 		],
@@ -449,19 +468,27 @@ export const GUIDE_STEPS: GuideStep[] = [
 				detail: "80,000∶8,000，正好 10∶1。反向流体探测覆盖板阈值 64,000 / 16,000 / 8,000 L。"
 			},
 			{ id: "bast-shared", text: "高炉 3 号、大化反 6 号、高炉 4 号关闭输入分离", detail: "这三台同时从子网和主网取料，总线不染色。" },
-			{ id: "bast-dry", text: "真空干燥炉切到脱水模式 1，用 08 号电路", detail: "硝酸铵粉 ≥ 256 时由发信器暂停。" },
-			{ id: "bast-heater", text: "放进阶流体加热器 IV（GT 625）加热稀释丙酮", detail: "全 LuV 供电时可用精英流体加热器（GT 11200）。" },
-			{ id: "bast-hf", text: "放 ≥ 64,000 L 氢氟酸缓冲罐并装门控", detail: "大化反 4 号、9 号直供。余量 ≥ 32,000 L 才放行工业电解机 6 号。" },
+			{ id: "bast-dry", text: "真空干燥炉切到脱水模式 1，用 08 号电路", detail: "硝酸铵粉 ≥ 256 时由发信器暂停；回收水直排流体回收。" },
 			{
-				id: "bast-water",
-				text: "放 ≥ 128,000 L 供水总罐",
-				detail: "真空干燥炉的回收水先进总罐，不直连溶解罐。< 64,000 L 才补外水，≥ 112,000 L 溢流。"
+				id: "bast-heater",
+				text: "放进阶流体加热器 IV（GT 625）加热稀释丙酮",
+				detail: "全 LuV 供电时可用精英流体加热器（GT 11200）；丙酮产出直排流体回收。"
+			},
+			{
+				id: "bast-hf",
+				text: "放 ≥ 64,000 L 氢氟酸缓冲罐并装门控",
+				detail: "首充氟硅酸钠启动后由大化反 1 号自产闭环，无需外接 HF 管。大化反 4 号、9 号直供，余量 ≥ 32,000 L 才放行工业电解机 6 号。"
+			},
+			{
+				id: "bast-fluids",
+				text: "通用流体拆回用混接管：外部网络常供进，副产直排流体回收",
+				detail: "水、蒸汽、氧、氟、氢、丙酮及大化反 10/11 号氢氯酸全部直排流体回收，各消费机统一从外部网络常供直拉，无需 128,000 L 汇水罐。"
 			},
 			{
 				id: "bast-prime",
-				text: "完成首充",
-				detail: "氯化铵 6,000 L、氟硅酸钠 320 L、丙酮 1,000 L、蒸汽 1,000 L，钙粉 4 份入库。",
-				link: { label: "看补料", hash: `supply/环节/${BAST_STAGE}` }
+				text: "完成一次性首充（首充后内部循环，不接外部常供）",
+				detail: "氯化铵 6,000 L（7/8/12 号釜闭环）、氟硅酸钠 320 L（9/10 号釜闭环）、钙粉 4 份入成品归仓（电解 5 号回钙循环）。",
+				link: { label: "看补料与首充", hash: `supply/环节/${BAST_STAGE}` }
 			}
 		],
 		parts: [
@@ -476,8 +503,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 			part("stock", "25", "子网 19 只，主网 6 只"),
 			part("out", "24"),
 			{ icon: "o_stank", name: "氢氟酸缓冲罐", qty: "≥ 64,000 L", note: "1 块正向流体探测覆盖板，32,000 L" },
-			{ icon: "o_stank", name: "供水总罐", qty: "≥ 128,000 L", note: "反向 64,000 L 与正向 112,000 L 各 1 块" },
-			{ icon: "o_fluiddetector", name: "流体探测覆盖板", qty: "6", note: "溶解罐 3 块，氢氟酸罐 1 块，供水总罐 2 块" },
+			{ icon: "o_fluiddetector", name: "流体探测覆盖板", qty: "4", note: "溶解罐 3 块，氢氟酸罐 1 块" },
 			{ icon: "o_controller", name: "机器控制覆盖板", qty: "3", note: "溶解罐、真空干燥炉、工业电解机 6 号" }
 		],
 		rules: [BAST_STAGE],
@@ -490,40 +516,53 @@ export const GUIDE_STEPS: GuideStep[] = [
 	{
 		id: "indium",
 		title: "提铟与电解",
-		goal: "洗净矿分三箱存放，方铅矿与闪锌矿按需取去提铟，铅锌溶液送电解。",
+		goal: "特殊处理子网双箱直收方铅矿与闪锌矿提铟，铅锌溶液送电解；洗净矿专存单箱留存锂云母。",
 		stages: ["洗净矿专存", INDIUM_STAGE, ELECTRO_STAGE],
 		manual: "第 2.2、2.3、2.4、3.2 节",
 		scenes: [
 			{
 				id: "chain",
 				label: "浸出到电解",
-				caption: "大化反 1 号浸出，2 号置换出铟粉，铅锌溶液送电解机 1 号。三台之间只有两根流体管。",
+				caption: "大化反 1 号由特殊处理子网双箱供料浸出，2 号主网取铝粉置换出铟粉，铅锌溶液送电解机 1 号。三台之间只有两根流体管。",
 				build: ({ db, graphs }) => indiumScene(stageRigs(db, graphs, INDIUM_STAGE), stageRigs(db, graphs, ELECTRO_STAGE))
 			},
 			{
 				id: "crates",
-				label: "洗净矿三箱",
-				caption: "3 只箱子各贴 1 只双向 ME存储总线和 1 只发信器。右侧只读口只开放方铅矿与闪锌矿，锂云母只存不取。",
+				label: "提铟双箱与锂云母留存",
+				caption:
+					"左侧为特殊处理子网（6 频道免控制器）：方铅矿与闪锌矿分箱锁定并配发信器，直供大化反 1 号子网 GT 2718。右侧为洗净矿专存（3 频道免控制器）：单箱留存锂云母，无主网只读口。",
 				build: () => crateScene()
 			}
 		],
 		tasks: [
 			{
 				id: "in-crates",
-				text: "洗净矿专存放 3 只锁定超级箱或量子箱",
-				detail: "方铅矿、闪锌矿、锂云母各 1 只，每只贴 1 只单物品白名单的双向 ME存储总线。",
-				link: { label: "看子图", hash: "unit/洗净矿专存" }
+				text: "搭特殊处理子网（6 频道免控制器），放 2 只锁定超级箱或量子箱",
+				detail: "方铅矿、闪锌矿各 1 只独立防互堵，各贴 1 只单物品白名单的双向 ME存储总线，石英纤维取电。",
+				link: { label: "看特殊处理", hash: `unit/${INDIUM_STAGE}` }
 			},
-			{ id: "in-alarm", text: "每只箱子配 1 只 ME标准发信器，80% 报警" },
-			{ id: "in-read", text: "装只读口，只选洗净的方铅矿矿石与洗净的闪锌矿矿石" },
+			{
+				id: "in-alarm",
+				text: "特殊处理子网 2 只箱子各配 1 只 ME标准发信器，80% 报警",
+				detail: "超量可门控直导基地或热力离心子网，严禁回灌分拣主网。"
+			},
+			{
+				id: "in-lepidolite",
+				text: "搭洗净矿专存（3 频道免控制器），单箱留存洗净的锂云母矿石",
+				detail: "1 空白 ME接口 + 1 双向 ME存储总线接 1 只锁定超级箱或量子箱 + 1 只 ME标准发信器（80% 报警），石英纤维取电；不再设主网只读口，供外部按需直取。",
+				link: { label: "看洗净矿专存", hash: "unit/洗净矿专存" }
+			},
 			{
 				id: "in-r1",
-				text: "大化反 1 号设 08 号电路，1 只主网 GT 2718 同时选两种矿",
-				detail: "每批方铅矿 27、闪锌矿 9、硫酸 36,000 L。硫酸输入仓 ≥ HV 64,000 L，铟富集溶液输出仓 ≥ EV 128,000 L。",
+				text: "大化反 1 号设 08 号电路，1 只子网 GT 2718 同时选两种矿",
+				detail: "接特殊处理子网，每批方铅矿 27、闪锌矿 9、硫酸 36,000 L。硫酸输入仓 ≥ HV 64,000 L，铟富集溶液输出仓 ≥ EV 128,000 L。",
 				link: { label: "看子图", hash: `unit/${INDIUM_STAGE}` }
 			},
-			{ id: "in-r2", text: "大化反 2 号设 09 号电路，主网 GT 2718 选铝粉", detail: "每批铝粉 36。铟富集溶液与铅锌溶液两仓都 ≥ EV 128,000 L。" },
-			{ id: "in-box", text: "末影粉末、火成岩、星尘直贴专用箱", detail: "主网只写 ME存储总线用 3 种精确白名单，不建子网。" },
+			{
+				id: "in-r2",
+				text: "大化反 2 号设 09 号电路，主网 GT 2718 选铝粉",
+				detail: "每批铝粉 36，铟粉经主网 GT 2710 回主网。铟富集溶液与铅锌溶液两仓都 ≥ EV 128,000 L。"
+			},
 			{
 				id: "in-e1",
 				text: "电解机 1 号只接铅锌溶液，固体产物经 GT 2710 回主网",
@@ -533,22 +572,23 @@ export const GUIDE_STEPS: GuideStep[] = [
 			{
 				id: "in-e2",
 				text: "电解机 2 号的 GT 2718 选 4 种粉，氧、氢、氯各锁 1 只输出仓",
-				detail: "独居石粉、方钍石粉、氧化铈（III）粉、氧化铕粉。关闭单配方锁定。启用选配铕精炼时能源仓用 1× LuV 或 2× IV，不要装 2× LuV。"
+				detail: "独居石粉、方钍石粉、氧化铈（III）粉、氧化铕粉。关闭单配方锁定；副产氧、氢、氯全部直排流体回收（不再拉回独居石处理）。启用选配铕精炼时能源仓用 1× LuV 或 2× IV，不要装 2× LuV。"
 			}
 		],
 		parts: [
-			{ icon: "o_schest", name: "超级箱或量子箱", qty: "3", note: "洗净矿专存" },
-			part("iface", "3", "洗净矿专存 2 个，电解 1 个"),
-			part("bus", "7", "主网只写 3 只、只读 1 只，箱子双向 3 只"),
-			part("ore", "2", "洗净矿专存、电解"),
-			part("emitter", "3"),
-			part("stock", "3", "主网 2 只（提铟），子网 1 只（电解 2 号）"),
+			{ icon: "o_schest", name: "超级箱或量子箱", qty: "3", note: "特殊处理 2 只（方铅、闪锌），洗净矿专存 1 只（锂云母）" },
+			part("iface", "3", "洗净矿专存 1 个，特殊处理 1 个，电解 1 个"),
+			part("bus", "6", "主网只写 3 只（洗净矿专存、特殊处理、电解），箱子双向 3 只"),
+			part("ore", "3", "洗净矿专存、特殊处理、电解"),
+			part("emitter", "3", "特殊处理 2 只，洗净矿专存 1 只"),
+			part("stock", "3", "主网 1 只（大化反 2 号铝粉），子网 2 只（大化反 1 号、电解 2 号）"),
 			part("out", "3", "大化反 2 号、电解 1/2 号"),
 			part("drive", "1", "电解"),
 			part("cell", "1", "电解"),
+			part("fiber", "3 段", "特殊处理、洗净矿专存、电解各 1 个子网"),
 			{ icon: "p_pink_core", name: "晶化粉红史莱姆末影流体导管", qty: "按距离", note: "铟富集溶液，也可用晶化合金" }
 		],
-		rules: ["洗净矿专存", ELECTRO_STAGE],
+		rules: ["洗净矿专存", INDIUM_STAGE, ELECTRO_STAGE],
 		links: [
 			{ label: "提铟工序", hash: `unit/${INDIUM_STAGE}` },
 			{ label: "电解工序", hash: `unit/${ELECTRO_STAGE}` }
@@ -571,7 +611,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 		tasks: [
 			{
 				id: "check-channels",
-				text: "核对频道：主网 54，独居石 19，氟碳镧铈矿 48，洗净矿专存 8",
+				text: "核对频道：主网 53，独居石 19，氟碳镧铈矿 48，特殊处理 6，洗净矿专存 3",
 				detail: "子网只经石英纤维取电，没有旁路并网。"
 			},
 			{
@@ -587,8 +627,14 @@ export const GUIDE_STEPS: GuideStep[] = [
 			},
 			{
 				id: "check-indium",
-				text: "试投方铅矿 27 与闪锌矿 8，确认大化反 1 号等待",
-				detail: "接好 36,000 L 硫酸，再补 1 份闪锌矿，应完成 1 批。锂云母库存不变。"
+				text: "试投方铅矿 27 与闪锌矿 8，确认进入特殊处理双箱且大化反 1 号等待",
+				detail: "接好 36,000 L 硫酸，再补 1 份闪锌矿，应完成 1 批。同时投 1 份洗净的锂云母矿石，确认进入洗净矿专存单箱且库存不变。"
+			},
+			{
+				id: "check-whitelist",
+				text: "试投末影粉末、火成岩、星尘各 1 份，确认直接归入成品归仓",
+				detail: "确认成品归仓第 2 只只写 ME存储总线（3 件实物白名单）生效，不留在投料缓冲箱。",
+				link: { label: "核对成品归仓", hash: "cards/成品归仓" }
 			},
 			{
 				id: "check-mono",
@@ -602,8 +648,8 @@ export const GUIDE_STEPS: GuideStep[] = [
 			},
 			{
 				id: "check-gates",
-				text: "测试氢氟酸、供水和硝酸铵粉三处门控",
-				detail: "氢氟酸 < 32,000 L 时电解机 6 号不运行。总罐 < 64,000 L 补水，≥ 112,000 L 溢流。硝酸铵粉 ≥ 256 时干燥炉暂停。"
+				text: "测试氢氟酸与硝酸铵粉两处门控",
+				detail: "氢氟酸 < 32,000 L 时电解机 6 号不运行；硝酸铵粉 ≥ 256 时真空干燥炉暂停。"
 			},
 			{ id: "check-oilsand", text: "试投 1 份粗油砂矿石，应只产 2,000 L 重油", detail: "精准采集的油砂矿块应留在投料缓冲箱。" },
 			{
@@ -612,7 +658,6 @@ export const GUIDE_STEPS: GuideStep[] = [
 				detail: "每批另得 1 份钍粉与 1 份铅粉。晶质铀矿粉应留在成品归仓供合成特种陶瓷粉，不再进入副粉离心。",
 				link: { label: "追踪沥青铀矿", hash: "ore/rawOrePitchblende" }
 			},
-			{ id: "check-hydrogen", text: "拉高制药储氢罐液位，确认溢流进流体回收（氢）" },
 			{ id: "check-alarm", text: "投料缓冲箱装到 50%，确认报警并停止投料" }
 		],
 		parts: [],
@@ -633,7 +678,7 @@ export const GUIDE_TROUBLES: { symptom: string; checks: string }[] = [
 	},
 	{
 		symptom: "多方块提示库存总线提取失败",
-		checks: "查所属网络的供电与频道，再查成品归仓和洗净矿专存的只读白名单，最后查试剂是否被基地其他产线抽空。"
+		checks: "查所属网络的供电与频道，再查成品归仓的只读白名单，最后查试剂是否被基地其他产线抽空。"
 	},
 	{
 		symptom: "子网物品积压不动",

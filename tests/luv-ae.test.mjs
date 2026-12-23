@@ -145,7 +145,7 @@ test("成品归仓精确排除 18 种中间粉，保留晶质铀矿粉、近名�
 });
 
 test("跨环节物品均走 AE 主网，常规分流和图纸不再绕行导管", () => {
-	const allowed = new Set(["主网分拣", "成品按需取用", "专存按需取用", "主网补库"]);
+	const allowed = new Set(["主网分拣", "成品按需取用", "主网补库"]);
 	for (const e of all) {
 		if (!e.fluid && e.source !== e.target) assert.ok(allowed.has(e.via), `${e.src} → ${e.dst} 走了${e.via}`);
 		if (e.target === stock) {
@@ -210,31 +210,31 @@ test("每道工序的固体投入均有实际来源，配方剂量与取料量�
 	}
 });
 
-test("13 条固体外供先补成品库存，两类库存均由 GT 2718 按需取料", () => {
+test("11 条固体常供先补成品库存，仅成品归仓由 GT 2718 按需取料，方铅/闪锌直分特殊处理", () => {
 	const feeds = tr.feeds.filter(e => !e.fluid);
-	assert.equal(feeds.length, 13);
-	assert.equal(draws.length, 16);
+	assert.equal(feeds.length, 11);
+	assert.equal(draws.length, 14);
 	for (const e of feeds) {
-		assert.deepEqual([e.via, e.source, e.dst, e.target], ["主网补库", "外部网络", stock, stock]);
+		assert.deepEqual([e.via, e.source, e.dst, e.target, e.mode], ["主网补库", "外部网络", stock, stock, "常供"]);
 		assert.equal(e.consumer, tr.nodes[e.consumerRef].host);
 		assert.equal(draws.filter(d => d.source === stock && d.id === e.id && d.dst === e.consumerRef && d.demand === e.demand).length, 1);
 	}
-	for (const [source, via, count, kinds] of [
-		[stock, "成品按需取用", 14, 11],
-		[washed, "专存按需取用", 2, 2]
-	]) {
-		const rows = draws.filter(e => e.source === source);
-		assert.equal(rows.length, count);
-		assert.equal(new Set(rows.map(e => e.id)).size, kinds);
-		assert.deepEqual(new Set(rows.map(e => e.name)), new Set(stages[source].network.readItems));
-		for (const e of rows) {
-			assert.deepEqual([e.src, e.via, e.bus, e.target], [source, via, 2718, tr.nodes[e.dst].host], e.name);
-			assert.equal(e.demand, steps.get(e.dst).inputs.find(m => m.id === e.id)?.qty, e.name);
-			assert.equal(routes.items[items.get(e.id)]?.to, source, e.name);
-		}
+	const stockDraws = draws.filter(e => e.source === stock);
+	assert.equal(stockDraws.length, 14);
+	assert.equal(new Set(stockDraws.map(e => e.id)).size, 11);
+	assert.deepEqual(new Set(stockDraws.map(e => e.name)), new Set(stages[stock].network.readItems));
+	for (const e of stockDraws) {
+		assert.deepEqual([e.src, e.via, e.bus, e.target], [stock, "成品按需取用", 2718, tr.nodes[e.dst].host], e.name);
+		assert.equal(e.demand, steps.get(e.dst).inputs.find(m => m.id === e.id)?.qty, e.name);
+		assert.equal(routes.items[items.get(e.id)]?.to, stock, e.name);
 	}
+	assert.equal(draws.filter(e => e.source === washed).length, 0);
+	assert.ok(!stages[washed].network.readItems?.length);
+	const indiumBulk = tr.bulk.find(e => e.source === "蒸馏水洗" && e.target === "特殊处理" && e.via === "主网分拣");
+	assert.deepEqual(indiumBulk?.items.map(i => routes.items[i].id).sort(), [gt(6830), gt(6839)].sort());
+	const leachSolids = steps.get("indium:39083").inputs.filter(m => !m.fluid);
 	assert.deepEqual(
-		new Map(draws.filter(e => e.source === washed).map(e => [e.id, e.demand])),
+		new Map(leachSolids.map(m => [m.id, m.qty])),
 		new Map([
 			[gt(6830), 27],
 			[gt(6839), 9]
@@ -293,45 +293,80 @@ test("四种粉只匹配电解，普通线和独居石线的同种粉使用同�
 	assert.ok(routes.raw.find(o => o.tag === "rawOreThorianite").path.includes("电解"));
 });
 
-test("流体专管包含常规回收、独立氦-3 输出与制药储氢罐溢流回收", () => {
+test("流体专管遵循仅留闭环与专属液原则，全线单源输入、无余量回收且外供仅常供配 6 项首充", () => {
 	const pipes = all.filter(e => e.fluid);
-	assert.equal(pipes.length, 117);
+	assert.equal(pipes.length, 93);
+	assert.equal(tr.pipes.length, 0);
+	assert.equal(tr.edges.filter(e => e.fluid).length, 62);
+	assert.equal(tr.feeds.filter(e => e.fluid).length, 31);
+	assert.ok(all.every(e => !e.recover));
 	for (const e of pipes) assert.equal(e.via, "独立管道", e.id);
 	assert.equal(tr.bulk.filter(e => e.via === "独立管道").flatMap(e => e.items).length, 9);
 	assert.ok(pipes.some(e => e.id === "fluid:chloromethane" && e.source === "副粉离心" && e.target === "电解"));
 	assert.ok(pipes.some(e => e.id === "fluid:leadzincsolution" && e.source === "特殊处理" && e.target === "电解"));
 
-	// P0-1: 制药储氢罐必须接溢流管至流体回收（氢），且在氟石氢洗子图中作为跨环节边界呈现
-	assert.equal(tr.pipes.length, 2);
-	const overflow = tr.pipes.find(e => e.src === "制药储氢罐" && e.dst === "流体回收" && e.id === "fluid:hydrogen");
-	assert.ok(overflow, "缺少制药储氢罐 → 流体回收（氢）溢流管道");
-	assert.deepEqual([overflow.source, overflow.target, overflow.mode, overflow.recover], ["过硫酸钠浸洗", "流体回收", "余量回收", true]);
+	// 全线单源流体输入不变量：每道工序每种流体输入严格只有 1 条来源
+	for (const [ref, step] of steps) {
+		for (const input of step.inputs.filter(m => m.fluid)) {
+			assert.equal(pipes.filter(e => e.dst === ref && e.id === input.id).length, 1, `${ref} · ${input.name}`);
+		}
+	}
 
+	// 过硫酸钠浸洗与氟石氢洗：取消制药储氢罐，副产氢直排流体回收，氟石氢洗由外部网络常供直拉
+	const hasPipe = (model, src, dst, label) => model.edges.some(e => e.src === src && e.dst === dst && e.kind === "pipe" && e.label === label);
 	const psModel = buildUnitGraph(db, graphs.过硫酸钠浸洗, "过硫酸钠浸洗");
-	const localTank = psModel.nodes.find(n => n.id === "制药储氢罐");
-	assert.equal(localTank?.role, "store");
-	assert.equal(localTank?.url, "unit/过硫酸钠浸洗/药剂自补");
-	assert.ok(
-		psModel.edges.some(e => e.src === "制药储氢罐" && e.dst === "out:氟石氢洗-工业化学浸洗机-1号" && e.kind === "pipe" && e.label === "氢")
-	);
-	assert.ok(
-		psModel.edges.some(
-			e => e.src === "制药储氢罐" && e.dst === "out:流体回收" && e.kind === "pipe" && e.label === "氢" && e.detail.includes("2,000 L")
-		)
-	);
+	assert.ok(!psModel.nodes.some(n => n.id.includes("制药储氢罐")));
+	assert.ok(hasPipe(psModel, "过硫酸钠浸洗-工业电解机-1号", "out:流体回收", "氢"));
+	assert.ok(hasPipe(psModel, "过硫酸钠浸洗-工业电解机-2号", "out:流体回收", "氢"));
+	assert.ok(hasPipe(psModel, "过硫酸钠浸洗-工业电解机-1号", "过硫酸钠浸洗-大型化学反应釜-1号", "氧"));
+	assert.ok(hasPipe(psModel, "过硫酸钠浸洗-大型化学反应釜-2号", "过硫酸钠浸洗-大型化学反应釜-1号", "水"));
+	assert.ok(!pipes.some(e => e.source === "过硫酸钠浸洗" && e.target === "氟石氢洗"));
 
 	const flModel = buildUnitGraph(db, graphs.氟石氢洗, "氟石氢洗");
-	assert.ok(!flModel.nodes.some(n => n.id === "制药储氢罐"), "氟石氢洗子图不应把制药储氢罐渲染成本地储罐");
-	const extTank = flModel.nodes.find(n => n.id === "in:制药储氢罐");
-	assert.equal(extTank?.role, "port");
-	assert.equal(extTank?.url, "unit/过硫酸钠浸洗/药剂自补");
-	assert.ok(flModel.edges.some(e => e.src === "in:制药储氢罐" && e.dst === "氟石氢洗-工业化学浸洗机-1号" && e.kind === "pipe" && e.label === "氢"));
+	assert.ok(!flModel.nodes.some(n => n.id.includes("制药储氢罐")));
+	assert.ok(hasPipe(flModel, "in:外部网络", "氟石氢洗-工业化学浸洗机-1号", "氢"));
+
+	// 电解 → 独居石处理断管，氯/氢直排流体回收；独居石高炉氯与大化反-2号氢由外部网络常供
+	assert.ok(!pipes.some(e => e.source === "电解" && e.target === "独居石处理"));
+	const monoCh3cl = tr.edges.filter(e => e.src === "mono:23128" && e.fluid).map(e => [e.dst, e.id, e.qty]);
+	assert.deepEqual(monoCh3cl, [
+		["流体回收", "fluid:chlorine", 1000],
+		["流体回收", "fluid:hydrogen", 3000]
+	]);
+	assert.ok(tr.feeds.some(e => e.dst === "mono:24160" && e.id === "fluid:chlorine" && e.mode === "常供"));
+	assert.ok(tr.feeds.some(e => e.dst === "mono:38498" && e.id === "fluid:hydrogen" && e.mode === "常供"));
+
+	// 氟碳镧铈：干燥炉水直排流体回收，无外部氢氟酸常供（首充氟硅酸钠后由通氟氧化自产闭环）
+	const dryerWater = tr.edges.filter(e => e.src === "bast:51493" && e.fluid).map(e => [e.dst, e.id, e.qty]);
+	assert.deepEqual(dryerWater, [["流体回收", "fluid:water", 2000]]);
+	assert.ok(!tr.feeds.some(e => e.target === "氟碳镧铈矿处理" && e.id === "fluid:hydrofluoricacid_gt5u"));
 
 	const home = buildHomeGraph(db, graphs.home);
 	assert.ok(home.edges.some(e => e.src === "过硫酸钠浸洗" && e.dst === "流体回收" && e.kind === "pipe" && e.label.includes("氢")));
-	assert.ok(dataFile("fluid-pipes.csv").includes("制药储氢罐,制药副产氢缓冲,氢,hydrogen,,流体回收（氢）"));
-	assert.ok(dataFile("transport.csv").includes("制药储氢罐") && dataFile("transport.csv").includes("流体回收"));
-	assert.ok(dataFile("retrofit.md").includes("制药储氢罐") && dataFile("retrofit.md").includes("流体回收（氢）"));
+	assert.ok(home.edges.some(e => e.src === "外部网络" && e.dst === "氟石氢洗" && e.kind === "pipe" && e.label.includes("氢")));
+	assert.ok(!home.edges.some(e => e.src === "过硫酸钠浸洗" && e.dst === "氟石氢洗"));
+	assert.ok(!home.edges.some(e => e.src === "电解" && e.dst === "独居石处理"));
+
+	// 外部供给表仅留“常供”模式，6 项一次性首充闭环物不进入常供线
+	assert.deepEqual(db.supply.modes, { 常供: "按消耗供给" });
+	assert.equal(db.supply.materials.length, 22);
+	assert.equal(db.supply.edges.length, 42);
+	assert.ok(db.supply.edges.every(e => e.mode === "常供"));
+	assert.ok(tr.feeds.every(e => e.mode === "常供"));
+	assert.deepEqual(
+		db.supply.priming.map(p => [p.ref, p.id, p.fluid]),
+		[
+			["ps:39156", "fluid:water", true],
+			["mono:38498", "fluid:ammonium chloride", true],
+			["mono:38499", gt(2070), false],
+			["bast:39742", "fluid:sodiumfluorosilicate", true],
+			["bast:38498", "fluid:ammonium chloride", true],
+			["bast:24163", gt(2026), false]
+		]
+	);
+	for (const p of db.supply.priming) {
+		assert.ok(!tr.feeds.some(f => f.id === p.id && (f.dst === p.ref || f.consumerRef === p.ref)), `${p.ref} · ${p.name}`);
+	}
 });
 
 test("同配置并机合一，复用配方仍在同一组，异用途设备独立", () => {
@@ -501,7 +536,7 @@ test("独居石子网汇集 5 种来料和 6 种中间品，按设备分流并�
 		nodes.filter(n => n.id === "subnet").map(n => n.role),
 		["hub"]
 	);
-	assert.deepEqual([tr.edges.length, tr.pipes.length, tr.feeds.length, tr.bulk.length], [181, 2, 50, 35]);
+	assert.deepEqual([tr.edges.length, tr.pipes.length, tr.feeds.length, tr.bulk.length], [163, 0, 42, 35]);
 	const { incoming, internal, outgoing } = monaziteTransfers();
 	assert.deepEqual([incoming.length, internal.length, outgoing.length], [5, 6, 10]);
 	const itemEdges = edges.filter(e => e.kind === "item");
@@ -662,7 +697,7 @@ test("氯化铈粉经独居石子网回送同机，独立流体回路及主网�
 	const loops = graph.nodes.flatMap(n => n.loops ?? []);
 	assert.deepEqual(loops.map(e => e.label).sort(), ["氨", "氯化铵", "氢氯酸", "硝酸铵溶液"].sort());
 	assert.ok(loops.every(e => e.kind === "pipe"));
-	assert.equal(graph.edges.filter(e => e.kind === "pipe").length, 25);
+	assert.equal(graph.edges.filter(e => e.kind === "pipe").length, 22);
 	assert.equal(graph.edges.filter(e => e.kind === "draw" && e.src === `in:${hub}`).length, 4);
 });
 
@@ -671,7 +706,7 @@ test("ME 接口合线不影响主网取料、流体专管与回主网分拣", ()
 	const pipes = edges.filter(e => e.kind === "pipe");
 	const pulls = edges.filter(e => e.kind === "draw" && e.src === `in:${hub}`);
 	const returns = edges.filter(e => e.kind === "item" && e.dst === `out:${hub}`);
-	assert.deepEqual([pipes.length, pulls.length, returns.length], [127, 14, 15]);
+	assert.deepEqual([pipes.length, pulls.length, returns.length], [100, 13, 15]);
 	for (const e of [...pipes, ...pulls, ...returns]) assert.ok(e.label.trim() && e.detail.trim(), `${e.src} → ${e.dst}`);
 	for (const e of draws) {
 		const wire = pulls.find(w => w.dst === tr.nodes[e.dst].device);
@@ -720,7 +755,7 @@ test("施工清单、下载配置与网页图纸一致", () => {
 		if (info.network.parallel) assert.ok(settings.includes(info.network.machine));
 	}
 	const devices = new Set(draws.map(e => tr.nodes[e.dst].device));
-	assert.equal(devices.size, 14);
+	assert.equal(devices.size, 13);
 	const rows = settings.split(/\r?\n/).filter(row => row.includes("GT 2718"));
 	assert.equal(rows.length, devices.size);
 	for (const e of draws) {
@@ -861,7 +896,7 @@ test("沥青铀矿经主网回流副粉离心二次离心，晶质铀矿粉保�
 	assert.ok(centLayout.edges.every(e => e.src !== e.dst && e.kind !== "direct"));
 });
 
-test("油砂仅收粗油砂矿石排除矿块冲突；洗净矿专存保留洗净的锂云母矿石并三箱隔离", () => {
+test("油砂仅收粗油砂矿石排除矿块冲突；洗净矿专存单箱留存锂云母，特殊处理双箱子网直收方铅/闪锌，3 件无矿典实物归成品归仓", () => {
 	// P0-2: 油砂仅收 ^rawOreOilsands$
 	assert.equal(stages.油砂处理.rule, "^rawOreOilsands$");
 	assert.deepEqual(matches("rawOreOilsands"), ["油砂处理"]);
@@ -885,22 +920,61 @@ test("油砂仅收粗油砂矿石排除矿块冲突；洗净矿专存保留洗�
 	assert.equal(oilPipeRows.length, 1);
 	assert.ok(oilPipeRows[0].includes("liquid_heavy_oil,2000"));
 
-	// P0-3 (Option 2A): 洗净矿专存保留洗净的锂云母矿石，三箱物理隔离 + 3× ME标准发信器 + 防回灌警告
-	assert.equal(stages[washed].rule, "^crushedPurified(?:Galena|Sphalerite|Lepidolite)$");
+	// Plan A: 洗净矿专存单箱留存锂云母（无只读口），特殊处理双箱子网直收方铅/闪锌，HEE 3 件实物归成品归仓
+	assert.equal(stages[washed].rule, "^crushedPurifiedLepidolite$");
+	assert.equal(stages.特殊处理.rule, "^crushedPurified(?:Galena|Sphalerite)$");
+	assert.deepEqual(stages[washed].samples, []);
+	assert.deepEqual(stages.特殊处理.samples, []);
 	assert.deepEqual(matches("crushedPurifiedLepidolite"), [washed]);
-	assert.deepEqual(stages[washed].network.readItems, ["洗净的方铅矿矿石", "洗净的闪锌矿矿石"]);
-	assert.ok(
-		stages[washed].network.note.includes("3 只") &&
-			stages[washed].network.note.includes("ME标准发信器") &&
-			stages[washed].network.note.includes("严禁回灌主网")
+	assert.deepEqual(matches("crushedPurifiedGalena"), ["特殊处理"]);
+	assert.deepEqual(matches("crushedPurifiedSphalerite"), ["特殊处理"]);
+	assert.equal(routes.stats.matches[washed], 1);
+	assert.equal(routes.stats.matches.特殊处理, 2);
+	assert.equal(stages[washed].network.mainChannels, 1);
+	assert.ok(!stages[washed].network.readItems?.length);
+	for (const token of ["1 只", "3 频道", "不再设"]) assert.ok(stages[washed].network.note.includes(token), token);
+	assert.equal(stages.特殊处理.network.mainChannels, 3);
+	for (const token of ["2 只独立锁定超级箱/量子箱", "ME标准发信器", "严禁回灌主网", "6 频道"]) {
+		assert.ok(stages.特殊处理.network.note.includes(token), token);
+	}
+	assert.equal(stages[stock].network.mainChannels, 3);
+	assert.equal(stages[stock].method, "矿典正则匹配 + 3 件实物白名单");
+	const heeIds = ["HardcoreEnderExpansion:end_powder:0", "HardcoreEnderExpansion:igneous_rock:0", "HardcoreEnderExpansion:stardust:0"];
+	assert.deepEqual(stages[stock].samples, [
+		"末影粉末（HardcoreEnderExpansion:end_powder:0）",
+		"火成岩（HardcoreEnderExpansion:igneous_rock:0）",
+		"星尘（HardcoreEnderExpansion:stardust:0）"
+	]);
+	const crushToStock = tr.bulk.find(e => e.source === "初段粉碎" && e.target === stock);
+	assert.equal(crushToStock?.items.length, 293);
+	for (const id of heeIds) {
+		const idx = items.get(id);
+		assert.equal(routes.items[idx]?.to, stock, id);
+		assert.ok(crushToStock.items.includes(idx), id);
+	}
+	assert.ok(!tr.bulk.some(e => e.source === "初段粉碎" && e.target === "特殊处理"));
+	const washToStore = tr.bulk.find(e => e.source === "蒸馏水洗" && e.target === washed);
+	assert.deepEqual(
+		washToStore?.items.map(i => routes.items[i].tag),
+		["crushedPurifiedLepidolite"]
 	);
-	assert.ok(dataFile("filters.txt").includes("3 只独立锁定超级箱/量子箱") && dataFile("filters.txt").includes("洗净的锂云母矿石"));
+	const pathOf = tag => routes.raw.find(r => r.tag === tag).path.filter(p => p !== hub);
+	assert.deepEqual(pathOf("rawOreGalena"), ["初段粉碎", "蒸馏水洗", "特殊处理", "电解", stock]);
+	assert.deepEqual(pathOf("rawOreSphalerite"), ["初段粉碎", "蒸馏水洗", "特殊处理", "电解", stock]);
+	assert.deepEqual(pathOf("rawOreLepidolite"), ["初段粉碎", "蒸馏水洗", washed]);
+
+	const cards = dataFile("filters.txt");
+	for (const token of ["洗净矿专存子网 · 单箱留存", "特殊处理子网 · 双箱隔离", "成品归仓 · 第 2 只主网只写存储总线", "洗净的锂云母矿石"]) {
+		assert.ok(cards.includes(token), token);
+	}
 	const overview = load("overview");
 	const washCard = overview.components.find(c => c.id === "washstore");
-	assert.ok(washCard?.sublabel.includes("三箱隔离") && washCard.sublabel.includes("锂云母"));
+	const specialCard = overview.components.find(c => c.id === "special");
+	assert.ok(washCard?.sublabel.includes("单箱留存") && washCard.sublabel.includes("锂云母"));
+	assert.ok(specialCard?.sublabel.includes("双箱隔离") && specialCard.sublabel.includes("提铟"));
 });
 
-test("能源仓、流体仓、10∶1 溶解联锁、HF/汇水缓冲、外供归属与页面深链准确一致", () => {
+test("能源仓、流体仓、10∶1 溶解联锁、HF 缓冲、外供归属与页面深链准确一致", () => {
 	// P0-7: 铕精炼能源仓下限与 2× LuV 警告
 	assert.equal(steps.get("mono:38499").setup.eut, 8400);
 	assert.ok(steps.get("mono:38499").setup.minEnergy.includes("1× LuV 或 2× IV"));
@@ -931,14 +1005,16 @@ test("能源仓、流体仓、10∶1 溶解联锁、HF/汇水缓冲、外供归�
 	assert.ok(bastDissolve.fluidHatches.includes("HV(64k)+LV(16k)") && bastDissolve.fluidHatches.includes("ULV(8k)"));
 	assert.ok(
 		bastDissolve.note.includes("64000/16000/8000") &&
-			bastDissolve.note.includes("128,000 L") &&
-			bastDissolve.note.includes("勿接设备活跃探测覆盖板")
+			bastDissolve.note.includes("外部网络常供直拉") &&
+			bastDissolve.note.includes("勿接设备活跃探测覆盖板") &&
+			!bastDissolve.note.includes("128,000 L")
 	);
 
-	// P1-3: 氟碳镧铈 HF 缓冲罐 ≥64k / 32k 门控与汇水缓冲罐 ≥128k / <64k / ≥112k
+	// P1-3: 氟碳镧铈 HF 缓冲罐 ≥64k / 32k 门控；真空干燥炉水直排流体回收
 	assert.ok(steps.get("bast:23228").setup.note.includes("64,000 L") && steps.get("bast:23228").setup.note.includes("32,000 L"));
 	const dryerNote = steps.get("bast:51493").setup.note;
-	for (const token of ["128,000 L", "<64,000 L", "≥112,000 L", "256"]) assert.ok(dryerNote.includes(token), token);
+	for (const token of ["256", "直排流体回收", "不再回送溶解罐"]) assert.ok(dryerNote.includes(token), token);
+	assert.ok(!dryerNote.includes("128,000 L"));
 
 	// P1-9: 氢氟酸 L21293 外供归属物理宿主氟石氢洗，以及 ps.net 规范中文键
 	const hf21293 = db.supply.edges.find(e => e.id === "fluid:hydrofluoricacid_gt5u" && e.line === 21293);
@@ -956,12 +1032,13 @@ test("能源仓、流体仓、10∶1 溶解联锁、HF/汇水缓冲、外供归�
 	const overviewHtml = dataFile("overview.html");
 	assert.ok(overview.components.find(c => c.id === "branch")?.sublabel.includes("稀土双独立子网"));
 	assert.ok(overview.components.find(c => c.id === "dissolve")?.sublabel.includes("10∶1 联锁"));
-	for (const token of ["三箱隔离", "稀土双独立子网", "10∶1 联锁"]) assert.ok(overviewHtml.includes(token), token);
+	for (const token of ["单箱留存", "双箱隔离", "稀土双独立子网", "10∶1 联锁"]) assert.ok(overviewHtml.includes(token), token);
 
 	// 借用工序深链指向物理宿主与页面交互守卫
 	assert.equal(deviceUrl(db, "mono:21293"), "unit/氟石氢洗/工序/mono:21293");
 	assert.equal(endpointUrl(db, "mono:21293"), "unit/氟石氢洗/工序/mono:21293");
-	assert.equal(endpointUrl(db, "制药储氢罐"), "unit/过硫酸钠浸洗/药剂自补");
+	assert.equal(endpointUrl(db, "制药储氢罐"), "");
+	assert.equal(endpointUrl(db, "特殊处理"), "unit/特殊处理");
 
 	const bpSource = readFileSync(new URL("../src/components/works/luv-ae/BlueprintGraph.svelte", import.meta.url), "utf8");
 	const explorerSource = readFileSync(new URL("../src/components/works/luv-ae/LuvAeExplorer.svelte", import.meta.url), "utf8");
@@ -1199,6 +1276,8 @@ test("全量数据、施工手册与前端源码无禁用旧译名、旧机器�
 		"排除 17 种"
 	];
 	const oldMachines = ["GT 564", "GT 622", "进阶电磁离析机"];
+	const retiredData = ["制药储氢罐", "汇水总罐", "供水总罐", "汇水罐", "余量回收", "专存按需取用", "三箱隔离"];
+	const retiredUi = ["制药储氢罐", "汇水总罐", "供水总罐", "专存按需取用", "三箱隔离"];
 
 	const assertClean = (label, text, terms) => {
 		for (const term of terms) {
@@ -1213,7 +1292,7 @@ test("全量数据、施工手册与前端源码无禁用旧译名、旧机器�
 	assertClean("retrofit.md", retrofit, banned);
 	assertClean("retrofit.md（正文）", appendixSplit[0], oldMachines);
 
-	// 2. 其他 11 个公开文本/JSON/CSV 产物（严格禁止禁用词与旧机器编号）
+	// 2. 其他 11 个公开文本/JSON/CSV 产物（严格禁止禁用词、旧机器编号与已退役结构术语）
 	for (const name of [
 		"filters.txt",
 		"overview.json",
@@ -1227,7 +1306,7 @@ test("全量数据、施工手册与前端源码无禁用旧译名、旧机器�
 		"transport.csv",
 		"supply.csv"
 	]) {
-		assertClean(name, dataFile(name), [...banned, ...oldMachines]);
+		assertClean(name, dataFile(name), [...banned, ...oldMachines, ...retiredData]);
 	}
 
 	// 3. item-names.csv 跳过第 2 列“原工序用名”，校验其余列
@@ -1240,7 +1319,7 @@ test("全量数据、施工手册与前端源码无禁用旧译名、旧机器�
 		.join("\n");
 	assertClean("item-names.csv（非旧名列）", itemNamesWithoutLegacyCol, [...banned, ...oldMachines]);
 
-	// 4. topology.json 排除搜索旧名表 routes.aliases；结构化数据禁止 meta=564/622
+	// 4. topology.json 排除搜索旧名表 routes.aliases；结构化数据禁止 meta=564/622 与已退役结构术语
 	const topologyAuthorText = JSON.stringify({
 		stages: db.stages,
 		mono: db.mono,
@@ -1250,7 +1329,7 @@ test("全量数据、施工手册与前端源码无禁用旧译名、旧机器�
 		supply: db.supply,
 		transport: db.transport
 	});
-	assertClean("topology.json（正文结构）", topologyAuthorText, [...banned, ...oldMachines]);
+	assertClean("topology.json（正文结构）", topologyAuthorText, [...banned, ...oldMachines, ...retiredData]);
 	for (const [ref, step] of steps) {
 		assert.notEqual(step.setup?.meta, 564, ref);
 		assert.notEqual(step.setup?.meta, 622, ref);
@@ -1273,6 +1352,7 @@ test("全量数据、施工手册与前端源码无禁用旧译名、旧机器�
 			.map(file => [`src/components/works/luv-ae/${file}`, new URL(file, compDir)])
 	];
 	for (const [label, url] of srcFiles) {
-		assertClean(label, readFileSync(url, "utf8"), [...banned, ...oldMachines]);
+		const retired = label.startsWith("src/components/") ? retiredData : retiredUi;
+		assertClean(label, readFileSync(url, "utf8"), [...banned, ...oldMachines, ...retired]);
 	}
 });

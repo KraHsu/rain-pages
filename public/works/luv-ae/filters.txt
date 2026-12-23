@@ -3,7 +3,7 @@
 实物白名单使用 GTNH 2.9.0 简体中文显示名。矿典表达式仍按英文矿典名匹配。
 
 所有入口优先级保持默认 0，存储总线设为只写。编辑矿典过滤卡前必须先断开该 ME存储总线（语法错误或留空会退化为全部接收）。
-特殊处理的 3 件实物由主网只写精确白名单直贴专用箱；成品归仓与洗净矿专存另设只读口按需取料，精确选物见文末。异常检查留在投料缓冲箱，不挂无过滤存储总线。禁止为满仓物品设置第二条去向。
+成品归仓除矿典过滤卡外，同侧空白 ME接口另挂第 2 只主网只写 ME存储总线（优先级 0，精确实物白名单收末影粉末、火成岩、星尘 3 件无矿典实物）；仅成品归仓另设只读口按需取料，精确选物见文末。特殊处理直接按矿典过滤卡收洗净的方铅矿矿石与洗净的闪锌矿矿石；洗净矿专存仅留存洗净的锂云母矿石。异常检查留在投料缓冲箱，不挂无过滤存储总线。禁止为满仓物品设置第二条去向。
 
 初段粉碎  ·  矿典正则匹配
 ^(?:ore(?!Any|.*Oilsands$|Runite$|Debris$|HeeInstabilityOrb$)|rawOre(?!Any|(?:Ammonia|CarbonDioxide|Hydrogen|Methane|Nitrogen|Oilsands|Oxygen|Runite|SulfurDioxide)$))[A-Z][A-Za-z0-9_-]*$
@@ -42,17 +42,19 @@
 ^dustPure(?!Any|(?:Runite)$)[A-Z][A-Za-z0-9_-]*$|^dustImpure(?!Any|(?:LanthanumChloride|Runite)$)[A-Z][A-Za-z0-9_-]*$|^(?:dustSaturatedMonaziteRareEarth|dustHafnia-ZirconiaBlend|dustPitchblende)$
 
 洗净矿专存  ·  矿典正则匹配
-^crushedPurified(?:Galena|Sphalerite|Lepidolite)$
+^crushedPurifiedLepidolite$
 
-成品归仓  ·  矿典正则匹配
+成品归仓  ·  矿典正则匹配 + 3 件实物白名单
 ^(dustImpureLanthanumChloride|(gem|nugget|dust(?!Pure|Impure|(AcidicMonazitePowder|Cerium(\(III\)Oxide|Dioxide)|EuropiumOxide|Hafnia-ZirconiaBlend|Monazite(Sulfate|RareEarthHydroxideConcentrate)?|(Neutralized)?(MonaziteRareEarth|Uranium)Filtrate|Pitchblende|SamaricResidue|SaturatedMonaziteRareEarth|Thorianite|Thorium-Phosphate(Cake|Concentrate))$))[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
-
-异常检查  ·  源端缓冲，不挂兜底总线
-
-特殊处理  ·  实物白名单
+成品归仓 · 第 2 只主网只写存储总线（优先级 0，3 件无矿典实物白名单，贴同侧写入口 ME接口）
 末影粉末（HardcoreEnderExpansion:end_powder:0）
 火成岩（HardcoreEnderExpansion:igneous_rock:0）
 星尘（HardcoreEnderExpansion:stardust:0）
+
+异常检查  ·  源端缓冲，不挂兜底总线
+
+特殊处理  ·  矿典正则匹配
+^crushedPurified(?:Galena|Sphalerite)$
 
 电解  ·  矿典正则匹配
 ^(?:dustCerium\(III\)Oxide|dustEuropiumOxide|dustMonazite|dustThorianite)$
@@ -61,9 +63,13 @@
 硫粉、氢氧化钠粉、硝石粉、盐、碳粉、铕粉、钙粉、铜粉、生硅粉、铝粉、氧化铕（III）粉
 建议成品网另配优先级 +10 抽屉控制器（11 只锁定试剂保底抽屉：钙粉 ≥16 等）与优先级 +20 量子箱/超级箱（石头粉）。晶质铀矿粉保留在成品归仓，用于合成特种陶瓷粉，不进入副粉离心。
 
-洗净矿专存 · 另设主网只读口，精确选物
+洗净矿专存子网 · 单箱留存（3 频道免控制器，石英纤维供电，无主网只读口）
+洗净的锂云母矿石
+1 只空白 ME接口 + 1 只双向 ME存储总线接 1 只独立锁定超级箱/量子箱 + 1 只 ME标准发信器（80% 报警）。
+
+特殊处理子网 · 双箱隔离与提铟 1 号釜子网 GT 2718（6 频道免控制器，含终端 7 频道，石英纤维供电）
 洗净的方铅矿矿石、洗净的闪锌矿矿石
-子网用 3 只独立锁定超级箱/量子箱（洗净的方铅矿矿石、洗净的闪锌矿矿石、洗净的锂云母矿石各 1 只）+ 3 只 ME标准发信器（80% 报警），8 频道免控制器，石英纤维隔离供电。
+1 只空白 ME接口 + 2 只双向 ME存储总线（单品过滤接 2 只独立锁定超级箱/量子箱，防互堵）+ 2 只 ME标准发信器（80% 报警；单矿过量可外引至基地或热力离心子网，严禁回灌主网）+ 1 只子网 GT 2718（贴特殊处理-大型化学反应釜-1号，按 27∶9 供料）。大化反-2号仍直挂主网 GT 2718（铝粉 ×36）与主网 GT 2710（铟粉）。
 
 筛矿子网 · 工业筛选机 1/2 号复用白名单（子网手动 GT 2718，与常规 51 种洗净矿分总线）
 筛矿-工业筛选机-1号 · 子网 GT 2718（配稀释独居石稀土泥浆专管）

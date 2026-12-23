@@ -50,6 +50,9 @@ test("子网总线数量与手册一致", () => {
 	assert.equal(buses("氟碳镧铈矿处理", "meOut"), 24);
 	assert.equal(buses("氟碳镧铈矿处理", "meIn", "子网"), 19);
 	assert.equal(buses("氟碳镧铈矿处理", "meIn", "主网"), 6);
+	assert.equal(buses("特殊处理", "meIn", "子网"), 1);
+	assert.equal(buses("特殊处理", "meIn", "主网"), 1);
+	assert.equal(buses("特殊处理", "meOut"), 1);
 });
 
 test("场景与清单引用的贴图都存在，贴图目录保持轻量", () => {
@@ -170,13 +173,26 @@ test("教程覆盖全部环节，任务编号唯一，链接与规则有效", ()
 
 test("流体接线表逐行解析，教程各步合计覆盖全部设备管道", () => {
 	const pipes = parsePipes(read("fluid-pipes.csv"));
-	assert.equal(pipes.length, 126);
+	assert.equal(pipes.length, 102);
 	const shown = new Set(GUIDE_STEPS.flatMap(s => pipesOf(s, pipes)));
-	for (const pipe of pipes) if (!shown.has(pipe)) assert.equal(pipe.from, "制药储氢罐", `${pipe.from} → ${pipe.to}`);
+	assert.equal(shown.size, pipes.length);
+	for (const pipe of pipes) assert.ok(shown.has(pipe), `${pipe.from} → ${pipe.to}`);
 });
 
 test("教程与 3D 源码不含禁用旧译名", () => {
-	const banned = ["ME 工作台", "ME 电平发信器", "ME 输出总线", "仅写", "去漆", "矿典卡", "沉积粉", "过硫酸钠浸洗机", "水密钢", "。。"];
+	const banned = [
+		"ME 工作台",
+		"ME 电平发信器",
+		"ME 输出总线",
+		"仅写",
+		"去漆",
+		"矿典卡",
+		"沉积粉",
+		"过硫酸钠浸洗机",
+		"水密钢",
+		"制药储氢罐",
+		"。。"
+	];
 	for (const file of ["luv-ae-3d.ts", "luv-ae-guide.ts", "luv-ae-mesh.ts", "luv-ae-scenes.ts", "luv-ae-three.ts"]) {
 		const text = readFileSync(new URL(`../src/lib/${file}`, import.meta.url), "utf8");
 		for (const word of banned) assert.ok(!text.includes(word), `${file}: ${word}`);

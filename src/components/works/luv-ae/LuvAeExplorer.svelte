@@ -425,7 +425,8 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									class="link"
 									href="#cards/油砂处理"
 									>油砂处理</a
-								>仅接粗油砂矿石；<a class="link" href="#cards/洗净矿专存">洗净矿专存</a>保留洗净的方铅矿、闪锌矿与锂云母矿石（3 组独立缓冲箱防互挤）。
+								>仅接粗油砂矿石；<a class="link" href="#cards/特殊处理">特殊处理</a>过滤洗净的方铅矿与闪锌矿矿石入 2 只独立箱供提铟；<a class="link" href="#cards/洗净矿专存">洗净矿专存</a>仅保留洗净的锂云母矿石；<a class="link" href="#cards/成品归仓">成品归仓</a>同写入口另挂第 2 只只写
+								ME存储总线收末影粉末、火成岩与星尘。
 							</p>
 							<nav aria-label="矿典过滤卡索引" class="flex flex-wrap gap-1.5 pb-3 border-b border-dashed border-shadow">
 								{#each cardOrder as stageName (stageName)}
@@ -445,7 +446,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									<p class="text-xs text-secondary">{displayName(info.hint)}</p>
 									{@render sharedRuleNote(stageName)}
 									{#if stageName === STOCK_STAGE}
-										<p class="text-xs text-secondary">表达式已明确排除 18 种需跨环节加工或二次离心的中间粉（含沥青铀矿）；晶质铀矿粉保留归仓，供后续合成特种陶瓷粉。</p>
+										<p class="text-xs text-secondary">表达式已明确排除 18 种需跨环节加工或二次离心的中间粉（含沥青铀矿）；晶质铀矿粉保留归仓，供后续合成特种陶瓷粉。另在同写入口 ME接口挂第 2 只只写 ME存储总线收 3 件无矿典物品。</p>
 									{/if}
 
 									{#if info.network.itemSubnet}
@@ -456,7 +457,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 											</div>
 										</details>
 									{/if}
-									{#if info.network.readItems}
+									{#if info.network.readItems?.length}
 										<p class="text-xs leading-relaxed text-accent">独立只读 ME存储总线 · {info.network.readItems.map(displayName).join("、")}</p>
 									{/if}
 									{#if info.rule}
@@ -467,13 +468,21 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 											</div>
 											<pre class="font-mono text-xs text-info whitespace-pre-wrap break-all leading-relaxed">{info.rule}</pre>
 										</div>
-									{:else if info.samples.length > 0}
-										<div class="flex flex-wrap gap-1.5">
-											{#each info.samples as sample}
-												<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-block">{displayName(sample)}</span>
-											{/each}
+									{/if}
+									{#if info.samples.length > 0}
+										<div class="p-3 border border-shadow bg-block/50 flex flex-col gap-1.5">
+											<span class="text-xs font-mono text-secondary">{info.rule ? "附加实物白名单 · 第 2 只主网只写 ME存储总线（同贴成品归仓写入口 ME接口，优先级 0）" : "实物白名单"}</span>
+											{#if info.rule}
+												<p class="text-xs text-secondary leading-relaxed">以下物品没有矿典标签，矿典过滤卡无法匹配；需在同一空白写入口 ME接口旁加挂第 2 只主网只写 ME存储总线做精确实物白名单。</p>
+											{/if}
+											<div class="flex flex-wrap gap-1.5">
+												{#each info.samples as sample}
+													<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{displayName(sample)}</span>
+												{/each}
+											</div>
 										</div>
-									{:else}
+									{/if}
+									{#if !info.rule && !info.samples.length}
 										<p class="text-xs text-secondary p-2.5 border-l-2 border-accent bg-block/50">源端留存。不要接无过滤的 ME存储总线。</p>
 									{/if}
 								</article>
@@ -490,7 +499,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							<h3 class="text-base font-bold">原料索引</h3>
 							<span class="px-2 py-0.5 text-xs font-mono border border-accent/40 bg-accent/15 text-accent"> {db.supply.materials.length} 种 </span>
 						</div>
-						<p class="text-xs text-secondary leading-relaxed">点原料筛选去向，点接收工序查看配方。数量为单批总投入，回收后只需补足缺口。</p>
+						<p class="text-xs text-secondary leading-relaxed">点原料筛选去向，点接收工序查看配方。列表中均为外部网络常供输入，数量为单批总投入；一次性首充闭环物不从外部拉取。</p>
 
 						{#each ["固体", "液体", "气体"] as form}
 							{@const mats = db.supply.materials.filter(m => m.form === form)}
@@ -523,7 +532,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						<h4 class="text-xs font-mono font-bold text-secondary">流体管道</h4>
 						<p class="text-xs text-secondary leading-relaxed">输出仓 → 对应流体的缓冲罐 → 目标输入仓。每种流体单独输送，回流管设单向。氯甲烷每批产 400 L，攒满 1,000 L 再电解。</p>
 						<h4 class="text-xs font-mono font-bold text-secondary">物品分拣</h4>
-						<p class="text-xs text-secondary leading-relaxed">跨环节物品统一经分拣主网，同种粉去向固定。成品与洗净矿通过单独的只读 ME存储总线供料。物品导管限环节内部使用，满仓在源端等待。</p>
+						<p class="text-xs text-secondary leading-relaxed">跨环节物品统一经分拣主网，同种粉去向固定。成品归仓通过单独的只读 ME存储总线向主网开放 11 种配方固体。物品导管限环节内部使用，满仓在源端等待。</p>
 						<div class="flex flex-wrap gap-1.5">
 							<a href="#cards" class="btn-tag text-xs font-mono">复用矿典过滤卡</a>
 							<a href="#supply" class="btn-tag text-xs font-mono">所有外供</a>
@@ -614,7 +623,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 										<dt class="font-mono text-secondary">并行</dt>
 										<dd>{net.parallel.join("、")} 号</dd>
 									{/if}
-									{#if net.readItems}
+									{#if net.readItems?.length}
 										<dt class="font-mono text-secondary">只读口</dt>
 										<dd>{net.readItems.map(displayName).join("、")}</dd>
 									{/if}
@@ -710,7 +719,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						<div class="pt-3 border-t border-dashed border-shadow flex flex-col gap-2">
 							<details>
 								<summary class="cursor-pointer text-xs font-mono text-link">{currentStageInfo.method}</summary>
-								<div class="mt-2">
+								<div class="mt-2 flex flex-col gap-2">
 									{#if currentStageInfo.rule}
 										<div class="p-2.5 border border-shadow bg-code-bg flex flex-col gap-2">
 											<div class="flex items-center justify-between text-xs font-mono">
@@ -719,13 +728,20 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 											</div>
 											<pre class="font-mono text-xs text-info whitespace-pre-wrap break-all">{currentStageInfo.rule}</pre>
 										</div>
-									{:else if currentStageInfo.samples.length > 0}
-										<div class="flex flex-wrap gap-1.5">
-											{#each currentStageInfo.samples as s}
-												<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{displayName(s)}</span>
-											{/each}
+									{/if}
+									{#if currentStageInfo.samples.length > 0}
+										<div class="flex flex-col gap-1.5">
+											{#if currentStageInfo.rule}
+												<span class="text-xs text-secondary">附加无矿典实物白名单（第 2 只主网只写 ME存储总线，同贴写入口 ME接口）：</span>
+											{/if}
+											<div class="flex flex-wrap gap-1.5">
+												{#each currentStageInfo.samples as s}
+													<span class="px-2 py-0.5 text-xs font-mono border border-shadow bg-background">{displayName(s)}</span>
+												{/each}
+											</div>
 										</div>
-									{:else}
+									{/if}
+									{#if !currentStageInfo.rule && !currentStageInfo.samples.length}
 										<p class="text-xs text-secondary">源端留存。不要接无过滤的 ME存储总线。</p>
 									{/if}
 								</div>
@@ -733,7 +749,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 
 							{#if inspectorStage === PS_STAGE}
 								<a href={`#${PS_REAGENT_PATH}`} class="btn-solid justify-center text-xs mt-1"> 打开药剂自补子图 → </a>
-								<p class="text-xs text-secondary">水电解与制药电解的副产氢汇入制药储氢罐，优先供氟石氢洗，满罐后溢流至流体回收（氢），避免储氢顶满停机。</p>
+								<p class="text-xs text-secondary">电解制氧的氧 100% 内供制酸，中和水首充 36,000 L 后 1/2 号釜闭环循环；两台电解机副产氢全部直排流体回收（氢）。</p>
 							{/if}
 						</div>
 					{/if}
