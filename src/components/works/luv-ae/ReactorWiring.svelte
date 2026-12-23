@@ -8,7 +8,7 @@ const number = (value: number) => String(value).padStart(2, "0");
 <section class="flex flex-col gap-2 text-xs leading-relaxed" aria-label="整机输入分组">
 	<header class="flex flex-wrap items-center justify-between gap-2">
 		<h4 class="font-bold">输入仓与输入总线</h4>
-		<strong class="font-mono text-accent">{plan.controller == null ? "控制器电路留空" : `控制器常驻 ${number(plan.controller)} 号`}</strong>
+		<strong class="font-mono text-accent">{plan.controller == null ? "控制器电路留空" : `全机 ${number(plan.controller)} 号（2718 虚拟 / 控制器实体）`}</strong>
 	</header>
 	<ul class="flex flex-col gap-1.5">
 		{#each plan.groups as group}
@@ -16,7 +16,7 @@ const number = (value: number) => String(value).padStart(2, "0");
 				<div class="flex items-center flex-wrap gap-x-2">
 					<strong class="flex items-center gap-1.5"><span class="swatch" aria-hidden="true"></span>{group.paint}</strong>
 					{#if group.circuit}
-						<strong>电路槽 {number(group.circuit)} 号</strong>
+						<strong>虚拟电路 {number(group.circuit)} 号</strong>
 					{/if}
 					{#if group.optional}
 						<strong class="text-warning">选配 · 默认不选料</strong>

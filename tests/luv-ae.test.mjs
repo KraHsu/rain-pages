@@ -1254,6 +1254,148 @@ test("多电路共机按染色总线和输入仓分组，控制器电路对所�
 	}
 });
 
+test("全站 19 台需编程电路设备指引完整，无大化反关闭输入分离误写，铀滤渣粉路由不变", () => {
+	// 1. 独居石处理-大型化学反应釜-2号 01 号电路（子网 2718 虚拟槽 / 控制器实体电路二选一）
+	const r2 = stages.独居石处理.network.reactors[1];
+	assert.equal(r2.device, "独居石处理-大型化学反应釜-2号");
+	assert.equal(r2.controller, 1);
+	assert.equal(r2.groups[0].circuit, 1);
+	assert.ok(r2.notes[0].includes("01 号") && r2.notes[0].includes("虚拟电路格") && r2.notes[0].includes("实体编程电路"));
+	for (const ref of ["mono:39533", "mono:38493"]) {
+		const setup = steps.get(ref).setup;
+		assert.equal(setup.circuit, 1, ref);
+		assert.equal(setup.circuitHint, "01 号（子网 2718 虚拟 / 控制器实体）", ref);
+		for (const token of ["01 号", "虚拟电路格", "实体", "二选一"]) assert.ok(setup.note.includes(token), `${ref}: ${token}`);
+	}
+	for (const ref of ["mono:38498", "mono:38499"]) {
+		const setup = steps.get(ref).setup;
+		assert.equal(setup.circuitHint, "无需另设 · 兼容 01 号", ref);
+		assert.ok(setup.note.includes("无输入分离开关"), ref);
+	}
+
+	// 2. 其余 9 台单电路 GT 2718 工序与 8 台纯流体无输入总线工序备注齐全
+	for (const [ref, circuit] of [
+		["ps:39156", 7],
+		["ps:39169", 9],
+		["mono:26094", 9],
+		["bast:24162", 1],
+		["bast:40136", 7],
+		["bast:38503", 1],
+		["bast:38493", 1],
+		["indium:39083", 8],
+		["indium:39212", 9]
+	]) {
+		const setup = steps.get(ref).setup;
+		assert.equal(setup.circuit, circuit, ref);
+		assert.ok(setup.note.includes("虚拟电路格") && setup.note.includes("实体编程电路"), ref);
+	}
+	for (const [ref, circuit] of [
+		["ps:23053", 1],
+		["bast:109674", 1],
+		["bast:39742", 6],
+		["bast:24161", 1],
+		["bast:39321", 1],
+		["bast:85878", 21],
+		["bast:51493", 8],
+		["bast:39533", 1]
+	]) {
+		const setup = steps.get(ref).setup;
+		assert.equal(setup.circuit, circuit, ref);
+		for (const token of ["纯流体无输入总线", "控制器物品格", "实体", "GT 70"]) assert.ok(setup.note.includes(token), `${ref}: ${token}`);
+	}
+
+	// 3. 禁止对大型化学反应釜误写“关闭输入分离”，同时保留工业高炉与工业搅拌机关闭输入分离要求
+	for (const [ref, step] of steps) {
+		if (step.setup?.machine === "大型化学反应釜") {
+			assert.doesNotMatch(step.setup.note ?? "", /关闭\s*`?输入分离/, ref);
+			assert.doesNotMatch(step.setup.fluidHatches ?? "", /关闭\s*`?输入分离/, ref);
+		}
+	}
+	for (const plan of Object.values(stages).flatMap(s => s.network.reactors ?? [])) {
+		for (const note of plan.notes) assert.doesNotMatch(note, /关闭\s*`?输入分离/, plan.device);
+	}
+	for (const ref of ["mono:39885", "mono:24158", "mono:24159", "bast:24163", "bast:24159"]) {
+		assert.ok(steps.get(ref).setup.note.includes("关闭输入分离"), ref);
+	}
+	assert.ok(steps.get("bast:38506").setup.note.includes("无输入分离开关"));
+	for (const csv of ["monazite.csv", "bastnasite.csv", "process-settings.csv"]) {
+		for (const row of dataFile(csv).split(/\r?\n/)) {
+			if (row.includes(",大型化学反应釜,")) assert.doesNotMatch(row, /关闭\s*`?输入分离/, `${csv}: ${row}`);
+		}
+	}
+	const lcrWrongSep = /(?:大化反|大型化学反应釜)[^。\n；;"}\]]*关闭\s*`?输入分离/;
+	const topologyAuthorText = JSON.stringify({
+		stages: db.stages,
+		mono: db.mono,
+		bast: db.bast,
+		ps: db.ps,
+		indium: db.indium,
+		supply: db.supply,
+		transport: db.transport
+	});
+	assert.doesNotMatch(topologyAuthorText, lcrWrongSep, "topology.json");
+	for (const name of ["monazite.csv", "bastnasite.csv", "process-settings.csv", "filters.txt", "retrofit.md"]) {
+		assert.doesNotMatch(dataFile(name), lcrWrongSep, name);
+	}
+	const libDir = new URL("../src/lib/", import.meta.url);
+	const compDir = new URL("../src/components/works/luv-ae/", import.meta.url);
+	for (const [label, url] of [
+		...readdirSync(libDir)
+			.filter(file => file.startsWith("luv-ae") && file.endsWith(".ts"))
+			.map(file => [`src/lib/${file}`, new URL(file, libDir)]),
+		...readdirSync(compDir)
+			.filter(file => file.endsWith(".svelte"))
+			.map(file => [`src/components/works/luv-ae/${file}`, new URL(file, compDir)])
+	]) {
+		assert.doesNotMatch(readFileSync(url, "utf8"), lcrWrongSep, label);
+	}
+
+	// 4. retrofit.md 含 3.3 全站 19 台需编程电路设备速查表及全部 19 台设备
+	const circuitSection = dataFile("retrofit.md").split("### 3.3 全站 19 台需编程电路设备速查表")[1]?.split("\n---")[0];
+	assert.ok(circuitSection, "retrofit.md 缺少 3.3 全站 19 台需编程电路设备速查表");
+	const tableRows = circuitSection.split(/\r?\n/).filter(row => /^\| [ABC] · /.test(row));
+	assert.equal(tableRows.length, 19);
+	for (const [stage, device, circuit] of [
+		["独居石处理", "大型化学反应釜-1号", "`14` / `12`"],
+		["过硫酸钠浸洗", "大型化学反应釜-1号", "07 号"],
+		["过硫酸钠浸洗", "大型化学反应釜-2号", "09 号"],
+		["特殊处理", "大型化学反应釜-1号", "08 号"],
+		["特殊处理", "大型化学反应釜-2号", "09 号"],
+		["独居石处理", "溶解罐-1号", "09 号"],
+		["独居石处理", "大型化学反应釜-2号", "01 号"],
+		["氟碳镧铈矿处理", "工业高炉-2号", "01 号"],
+		["氟碳镧铈矿处理", "工业搅拌机-2号", "07 号"],
+		["氟碳镧铈矿处理", "大型化学反应釜-4号", "01 号"],
+		["氟碳镧铈矿处理", "大型化学反应釜-8号", "01 号"],
+		["过硫酸钠浸洗", "工业电解机-1号", "01 号"],
+		["氟碳镧铈矿处理", "石油裂化机-1号", "01 号"],
+		["氟碳镧铈矿处理", "工业搅拌机-1号", "06 号"],
+		["氟碳镧铈矿处理", "工业高炉-1号", "01 号"],
+		["氟碳镧铈矿处理", "大型化学反应釜-11号", "01 号"],
+		["氟碳镧铈矿处理", "埃克森美孚化工厂-1号", "21 号"],
+		["氟碳镧铈矿处理", "真空干燥炉-1号", "08 号"],
+		["氟碳镧铈矿处理", "大型化学反应釜-12号", "01 号"]
+	]) {
+		assert.ok(
+			tableRows.some(row => row.includes(`\`${stage}\``) && row.includes(`\`${device}\``) && row.includes(circuit)),
+			`${stage}-${device} (${circuit})`
+		);
+	}
+
+	// 5. 铀滤渣粉过滤卡与路由完全保持不变
+	assert.equal(stages.氟石氢洗.rule, "^crushed(?:FluoriteF)$|^(?:dustUraniumFiltrate)$");
+	assert.deepEqual(matches("dustUraniumFiltrate"), ["氟石氢洗"]);
+	assert.equal(tr.nodes["mono:21293"].host, "氟石氢洗");
+	assert.equal(tr.nodes["mono:21293"].device, "氟石氢洗-工业化学浸洗机-1号");
+	assert.deepEqual(
+		tr.edges.filter(e => e.id === bw(11039)).map(e => [e.src, e.dst, e.target, e.via]),
+		[
+			["mono:26148", "mono:21293", "氟石氢洗", "主网分拣"],
+			["mono:26148", "mono:21293", "氟石氢洗", "主网分拣"]
+		]
+	);
+});
+
 test("全量数据、施工手册与前端源码无禁用旧译名、旧机器编号残留与笔误", () => {
 	const banned = [
 		"ME 工作台",

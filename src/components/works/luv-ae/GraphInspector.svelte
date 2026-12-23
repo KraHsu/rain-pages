@@ -267,7 +267,13 @@ function outputsOf(ref: string): TransportEdge[][] {
 						{/if}
 						<p>全部固体用 1 只输出总线（ME）（GT 2710）回子网：关闭缓存模式（Cache Mode）、Shift + 螺丝刀开启检查模式（Check Mode），控制器开启虚空保护（防溢出）。</p>
 						{#if busInputs.length && localInput && !reactorEntry}
-							<p>主网与子网各用 1 只存储输入总线（ME）（GT 2718），保持 Fluix默认色不染色，关闭输入分离，两边选料不要重复。</p>
+							<p>
+								{#if record.machine === "大型化学反应釜"}
+									主网与子网各用 1 只存储输入总线（ME）（GT 2718），大化反无输入分离开关，保持两只总线同为 Fluix默认色不染色即默认合料，两边选料不要重复。
+								{:else}
+									主网与子网各用 1 只存储输入总线（ME）（GT 2718），保持 Fluix默认色不染色，关闭输入分离，两边选料不要重复。
+								{/if}
+							</p>
 						{/if}
 					{/if}
 				</div>
@@ -410,7 +416,7 @@ function outputsOf(ref: string): TransportEdge[][] {
 				{:else if subnetStage === BAST_STAGE}
 					<div>
 						<strong>氟碳镧铈子网关键防堵要点</strong>
-						<p>工业高炉 3 号（子网氟化钐精粉 + 主网钙粉）、大型化学反应釜 6 号（子网氮化钐-铽混合物粉 + 主网铜粉）与工业高炉 4 号（子网草酸铈粉 + 主网碳粉）均须关闭输入分离，保持主网与子网两只 GT 2718 同为 Fluix默认色且选料不重复。</p>
+						<p>工业高炉 3 号（子网氟化钐精粉 + 主网钙粉）与工业高炉 4 号（子网草酸铈粉 + 主网碳粉）须关闭输入分离；大型化学反应釜 6 号（子网氮化钐-铽混合物粉 + 主网铜粉）无输入分离开关。三台均保持主网与子网两只 GT 2718 同为 Fluix默认色且选料不重复。</p>
 						<p class="mt-1 text-secondary">硝酸铵粉配 ME标准发信器门控（≥ 256 份暂停真空干燥炉 1 号或埃克森美孚化工厂 1 号），12 种成品与副产直经只写 ME存储总线（优先级 +10）回送分拣主网。</p>
 					</div>
 				{/if}

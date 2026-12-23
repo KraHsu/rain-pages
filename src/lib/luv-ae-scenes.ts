@@ -8,6 +8,7 @@ import {
 	mergeScenes,
 	placeHatches,
 	serviceHatches,
+	structureDef,
 	structureOf,
 	structureSize,
 	type BlockId,
@@ -44,6 +45,7 @@ export interface DeviceRig {
 	machine: string;
 	structure: StructureId;
 	hatches: HatchSpec[];
+	controllerDetail?: string;
 }
 
 /** Exhaust fluids that the blast furnace releases through its muffler layer only. */
@@ -98,6 +100,7 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 	const outbound = solids.filter(e => owned.has(e.src));
 	const direct = (e: (typeof solids)[number]) => e.via === "子网物品" && !stage.network.itemSubnet;
 	const add = (spec: HatchSpec) => rig.hatches.push(spec);
+	const pad2 = (n: number) => String(n).padStart(2, "0");
 
 	// Solid inputs. Automatic pull buses serve bulk ores; anything listed by name uses a manual stocking bus.
 	if (node.general && storage.includes("GT 2711")) add({ kind: "meIn", name: "进阶存储输入总线（ME）（GT 2711）", label: "自动拉取本环节物料" });
@@ -109,7 +112,7 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 				kind: manual ? "meIn" : "itemIn",
 				name: manual ? `${group.bus.startsWith("主网") ? "主网" : "子网"}${HATCHES.meIn.name}` : "输入总线（ULV）（GT 70）",
 				label: [
-					group.circuit ? `虚拟电路 ${group.circuit} 号` : "",
+					group.circuit ? `虚拟电路 ${pad2(group.circuit)} 号` : "",
 					group.items?.length ? list(group.items) : "实物槽留空",
 					group.optional ? "选配" : ""
 				]
@@ -163,11 +166,36 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 		const top = structure === "ebf" && EXHAUST.has(fluid);
 		add({ kind: "fluidOut", name: tanks ? `输出仓（${tanks.out}）` : undefined, label: `${displayName(fluid)}${top ? " · 顶层" : ""}`, top });
 	}
+
+	// Circuit guidance for all 19 multiblocks that require a programmed circuit.
+	const meta = structureDef(structure).meta;
+	if (plan?.controller === null) {
+		rig.controllerDetail = `GT ${meta} · 控制器格留空（电路设在红 14 / 蓝 12 输入总线虚拟槽）`;
+	} else {
+		const stepCircuit = [
+			...db.mono.steps.map(s => [`mono:${s.line}`, s.setup?.circuit] as const),
+			...db.bast.steps.map(s => [`bast:${s.line}`, s.setup?.circuit] as const),
+			...db.ps.steps.map(s => [`ps:${s.line}`, s.setup?.circuit] as const),
+			...db.indium.steps.map(s => [`indium:${s.line}`, s.setup?.circuit] as const)
+		].find(([ref, c]) => owned.has(ref) && c != null)?.[1];
+		const circuit = plan?.controller ?? stepCircuit ?? undefined;
+		if (circuit != null) {
+			const nn = pad2(circuit);
+			const meIn = rig.hatches.find(h => h.kind === "meIn" && !h.label?.includes("选配")) ?? rig.hatches.find(h => h.kind === "meIn");
+			const hasInputBus = rig.hatches.some(h => h.kind === "meIn" || h.kind === "itemIn");
+			if (meIn) {
+				if (!meIn.label?.includes("虚拟电路")) meIn.label = meIn.label ? `虚拟电路 ${nn} 号 · ${meIn.label}` : `虚拟电路 ${nn} 号`;
+				rig.controllerDetail = `GT ${meta} · 设 ${nn} 号电路（推荐在 GT 2718 虚拟电路格设，或控制器格放实体编程电路）`;
+			} else if (!hasInputBus) {
+				rig.controllerDetail = `GT ${meta} · 控制器物品格放实体编程电路 ${nn} 号（或另挂输入总线（ULV）（GT 70）设虚拟电路）`;
+			}
+		}
+	}
 	return rig;
 }
 
 export function rigScene(rig: DeviceRig): Scene {
-	return machineScene(rig.structure, { hatches: rig.hatches });
+	return machineScene(rig.structure, { hatches: rig.hatches, controllerDetail: rig.controllerDetail });
 }
 
 /** The same machine inside a larger scene, where its casing is not worth listing block by block. */

@@ -682,6 +682,8 @@ export function serviceHatches(id: StructureId): HatchSpec[] {
 export interface MachineOptions {
 	origin?: Vec3;
 	hatches?: HatchSpec[];
+	/** Overrides the controller's detail line when drawing a standalone machine. */
+	controllerDetail?: string;
 	/** Prefix for part keys, so that two machines of one kind stay separate. */
 	prefix?: string;
 	/** Collapse every voxel into one part, for overview scenes. */
@@ -693,7 +695,7 @@ export interface MachineOptions {
 const TURBINE_RING: Record<string, number> = { "-1,1": 1, "0,1": 2, "1,1": 3, "-1,0": 4, "1,0": 6, "-1,-1": 7, "0,-1": 8, "1,-1": 9 };
 
 export function machineScene(id: StructureId, options: MachineOptions = {}): Scene {
-	const { origin = [0, 0, 0], hatches = [], prefix = "", single, body } = options;
+	const { origin = [0, 0, 0], hatches = [], controllerDetail, prefix = "", single, body } = options;
 	const def = structureDef(id);
 	const { placed } = placeHatches(id, [...hatches, ...serviceHatches(id)]);
 	const hatchAt = new Map(placed.map(h => [keyOf(h.pos), h]));
@@ -720,7 +722,7 @@ export function machineScene(id: StructureId, options: MachineOptions = {}): Sce
 		if (ch === "~") {
 			add(
 				{ at: pos, block: def.casing, decal: { face: "front", tex: def.face }, part: "controller" },
-				{ name: `${def.name}控制器`, detail: `GT ${def.meta}`, icon: def.face[0] }
+				{ name: `${def.name}控制器`, detail: controllerDetail ?? `GT ${def.meta}`, icon: def.face[0] }
 			);
 			continue;
 		}

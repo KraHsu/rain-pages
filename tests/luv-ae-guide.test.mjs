@@ -55,6 +55,69 @@ test("子网总线数量与手册一致", () => {
 	assert.equal(buses("特殊处理", "meOut"), 1);
 });
 
+test("全站 19 台需编程电路多方块在 3D 清单中均准确标出电路号与设号方式", () => {
+	const byDevice = new Map(stages.flatMap(rigsOf).map(r => [r.device, r]));
+	const painted = "独居石处理-大型化学反应釜-1号";
+	const busSingle = [
+		["独居石处理-大型化学反应釜-2号", "01"],
+		["过硫酸钠浸洗-大型化学反应釜-1号", "07"],
+		["过硫酸钠浸洗-大型化学反应釜-2号", "09"],
+		["独居石处理-溶解罐-1号", "09"],
+		["氟碳镧铈矿处理-工业高炉-2号", "01"],
+		["氟碳镧铈矿处理-工业搅拌机-2号", "07"],
+		["氟碳镧铈矿处理-大型化学反应釜-4号", "01"],
+		["氟碳镧铈矿处理-大型化学反应釜-8号", "01"],
+		["特殊处理-大型化学反应釜-1号", "08"],
+		["特殊处理-大型化学反应釜-2号", "09"]
+	];
+	const pureFluid = [
+		["过硫酸钠浸洗-工业电解机-1号", "01"],
+		["氟碳镧铈矿处理-石油裂化机-1号", "01"],
+		["氟碳镧铈矿处理-工业搅拌机-1号", "06"],
+		["氟碳镧铈矿处理-工业高炉-1号", "01"],
+		["氟碳镧铈矿处理-大型化学反应釜-11号", "01"],
+		["氟碳镧铈矿处理-埃克森美孚化工厂-1号", "21"],
+		["氟碳镧铈矿处理-真空干燥炉-1号", "08"],
+		["氟碳镧铈矿处理-大型化学反应釜-12号", "01"]
+	];
+	const expected = [painted, ...busSingle.map(([d]) => d), ...pureFluid.map(([d]) => d)];
+	assert.equal(expected.length, 19);
+	const withCircuit = [...byDevice.values()].filter(r => r.controllerDetail).map(r => r.device);
+	assert.deepEqual(withCircuit.sort(), [...expected].sort());
+
+	// 1 台喷色多电路
+	const paintedScene = rigScene(byDevice.get(painted));
+	const paintedCtrl = paintedScene.parts.find(p => p.key === "controller");
+	assert.ok(paintedCtrl?.detail?.includes("控制器格留空") && paintedCtrl.detail.includes("红 14") && paintedCtrl.detail.includes("蓝 12"));
+	assert.ok(paintedScene.parts.some(p => p.paint === "红色" && p.detail?.includes("虚拟电路 14 号")));
+	assert.ok(paintedScene.parts.some(p => p.paint === "蓝色" && p.detail?.includes("虚拟电路 12 号")));
+
+	// 10 台带 GT 2718 单电路（含独居石处理-大型化学反应釜-2号）
+	for (const [device, nn] of busSingle) {
+		const scene = rigScene(byDevice.get(device));
+		const ctrl = scene.parts.find(p => p.key === "controller");
+		assert.ok(
+			ctrl?.detail?.includes(`设 ${nn} 号电路`) && ctrl.detail.includes("GT 2718 虚拟电路格") && ctrl.detail.includes("实体编程电路"),
+			device
+		);
+		const bus = scene.parts.find(p => p.key.startsWith("hatch:") && p.detail?.includes(`虚拟电路 ${nn} 号`));
+		assert.ok(bus?.name.includes("GT 2718"), device);
+		assert.equal(bus.detail.indexOf("虚拟电路"), bus.detail.lastIndexOf("虚拟电路"), device);
+	}
+	const r2Bus = rigScene(byDevice.get("独居石处理-大型化学反应釜-2号")).parts.find(
+		p => p.key.startsWith("hatch:") && p.detail?.includes("虚拟电路 01 号")
+	);
+	assert.ok(r2Bus?.name.startsWith("子网") && r2Bus.detail.includes("二氧化铈粉"));
+
+	// 8 台纯流体无输入总线单电路
+	for (const [device, nn] of pureFluid) {
+		const rig = byDevice.get(device);
+		assert.ok(!rig.hatches.some(h => h.kind === "meIn" || h.kind === "itemIn"), device);
+		const ctrl = rigScene(rig).parts.find(p => p.key === "controller");
+		assert.ok(ctrl?.detail?.includes(`控制器物品格放实体编程电路 ${nn} 号`) && ctrl.detail.includes("GT 70"), device);
+	}
+});
+
 test("场景与清单引用的贴图都存在，贴图目录保持轻量", () => {
 	const used = new Set([
 		...Object.values(BLOCKS).flatMap(b => [b.tex, b.top, b.front]),

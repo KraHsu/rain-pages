@@ -359,7 +359,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 												if (route.param2 === "接线" && route.param3 === String(i + 1) && window.matchMedia("(max-width: 1023px)").matches) tick().then(() => asideEl?.scrollIntoView({ block: "start" }));
 											}}
 										>
-											大型化学反应釜 {i + 1} 号 · {plan.controller == null ? "红 14 / 蓝 12" : "常驻 01"}
+											大型化学反应釜 {i + 1} 号 · {plan.controller == null ? "红 14 / 蓝 12" : "01 号电路"}
 										</a>
 									{/each}
 								</div>
