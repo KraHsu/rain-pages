@@ -69,8 +69,8 @@ const DISSOLVER_TANKS: Record<string, { water: [string, number][]; slurry: [stri
 	}
 };
 
-/** Ore feeds picked by name although the stage has no automatic bus. */
-const BULK_ITEMS: Record<string, string[]> = { 氟石氢洗: ["粉碎的氟石（F）矿石"], 油砂处理: ["粗油砂矿石"] };
+/** Ore feeds picked by name on a manual stocking bus alongside or without an automatic bus. */
+const BULK_ITEMS: Record<string, string[]> = { 氟石氢洗: ["粉碎的氟石（F）矿石"], 油砂处理: ["粗油砂矿石"], 副粉离心: ["沥青铀矿"] };
 
 const list = (names: Iterable<string>) => [...new Set(names)].map(displayName).join("、");
 

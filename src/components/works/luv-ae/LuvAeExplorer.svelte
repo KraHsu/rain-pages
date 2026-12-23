@@ -421,7 +421,11 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									class="link"
 									href="#cards/末段粉碎"
 									>末段粉碎</a
-								>后由<a class="link" href="#cards/副粉离心">副粉离心</a>收尾；粗铀-238 走常规主线；<a class="link" href="#cards/油砂处理">油砂处理</a>仅接粗油砂矿石；<a class="link" href="#cards/洗净矿专存">洗净矿专存</a>保留洗净的方铅矿、闪锌矿与锂云母矿石（3 组独立缓冲箱防互挤）。
+								>后由<a class="link" href="#cards/副粉离心">副粉离心</a>处理，其中沥青铀矿再经主网回流<a class="link" href="#cards/副粉离心">副粉离心</a>二次离心产晶质铀矿粉（×5/批），晶质铀矿粉保留在<a class="link" href="#cards/成品归仓">成品归仓</a>供合成特种陶瓷粉；粗铀-238 走常规主线；<a
+									class="link"
+									href="#cards/油砂处理"
+									>油砂处理</a
+								>仅接粗油砂矿石；<a class="link" href="#cards/洗净矿专存">洗净矿专存</a>保留洗净的方铅矿、闪锌矿与锂云母矿石（3 组独立缓冲箱防互挤）。
 							</p>
 							<nav aria-label="矿典过滤卡索引" class="flex flex-wrap gap-1.5 pb-3 border-b border-dashed border-shadow">
 								{#each cardOrder as stageName (stageName)}
@@ -441,7 +445,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									<p class="text-xs text-secondary">{displayName(info.hint)}</p>
 									{@render sharedRuleNote(stageName)}
 									{#if stageName === STOCK_STAGE}
-										<p class="text-xs text-secondary">表达式已明确排除需跨环节加工的复用中间品。</p>
+										<p class="text-xs text-secondary">表达式已明确排除 18 种需跨环节加工或二次离心的中间粉（含沥青铀矿）；晶质铀矿粉保留归仓，供后续合成特种陶瓷粉。</p>
 									{/if}
 
 									{#if info.network.itemSubnet}

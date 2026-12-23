@@ -263,7 +263,13 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 		const bOut = isExternal(b);
 		if (aOut && bOut) continue;
 		if (!aOut && !bOut) {
-			for (const x of localIds(a)) for (const y of localIds(b)) add(x, y, kind, e.label, e.detail, false);
+			if (kind === "item" && hasInterface && (b.id === "interface" || (a.id === stage && b.id === stage))) {
+				for (const x of localIds(a)) add(x, OUT + HUB_NAME, kind, e.label, `${e.detail}\n经主网分拣 → ${stage}`, true);
+				add(IN + HUB_NAME, "interface", kind, e.label, `${e.detail}\n来自 ${stage}，经主网分拣`, true);
+				if (b.id !== "interface") for (const y of localIds(b)) add("interface", y, kind, e.label, e.detail, false);
+			} else {
+				for (const x of localIds(a)) for (const y of localIds(b)) add(x, y, kind, e.label, e.detail, false);
+			}
 		} else if (!aOut) {
 			const macro = macroOf(b);
 			if (kind === "item") {

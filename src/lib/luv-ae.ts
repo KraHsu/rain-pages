@@ -112,7 +112,7 @@ export interface RouteItemOutput {
 	item: number;
 	n: number;
 	chance: number;
-	tank?: boolean;
+	tank?: boolean | string;
 	continuation?: string;
 }
 
@@ -521,6 +521,86 @@ export function getRareSection(step: RareEarthStep, flow: RareEarthFlow): string
 	if (flow.main.includes(step.line)) return "主线";
 	if (step.group.includes("回用") || step.group.includes("补给") || step.task === "电解氯甲烷") return "药剂与回用";
 	return "副产回收";
+}
+
+export interface OreYieldEntry {
+	item: number;
+	id: string;
+	name: string;
+	tag?: string;
+	to: string;
+	qty: number;
+	fluid: boolean;
+	continuation?: string;
+}
+
+/**
+ * Expected terminal outputs for `amount` units of a starting item in `routes.items`.
+ * Walks every non-cyclic recipe step (including multi-pass stages like `副粉离心`),
+ * scaling each output by `qty / batch * n * (chance / 10000)`.
+ * Stops at terminal items, fluid/tank outputs, and rare-earth special-line handoffs.
+ */
+export function calculateOreYield(routes: TopologyData["routes"], startItem: number, amount = 100): OreYieldEntry[] {
+	const items = routes.items;
+	const root = items[startItem];
+	if (!root?.outputs.length || amount <= 0) return [];
+
+	const totals = new Map<string, OreYieldEntry>();
+	const addYield = (itemIndex: number, qty: number, fluid: boolean, continuation?: string) => {
+		const target = items[itemIndex];
+		if (!target || qty <= 0) return;
+		const key = `${itemIndex}|${continuation ?? ""}`;
+		const hit = totals.get(key);
+		if (hit) hit.qty += qty;
+		else
+			totals.set(key, {
+				item: itemIndex,
+				id: target.id,
+				name: target.name,
+				tag: target.tag,
+				to: target.to,
+				qty,
+				fluid,
+				continuation
+			});
+	};
+
+	const walk = (itemId: number, qty: number, stack: Set<number>) => {
+		const item = items[itemId];
+		if (!item || qty <= 0) return;
+		if (!item.outputs.length || stack.has(itemId)) {
+			addYield(itemId, qty, item.id.startsWith("fluid:"));
+			return;
+		}
+		const batches = qty / (item.batch || 1);
+		const stopAtRare = Boolean(RARE_LINES[item.to]);
+		const nextStack = new Set(stack);
+		nextStack.add(itemId);
+		for (const out of item.outputs) {
+			const outItem = items[out.item];
+			if (!outItem) continue;
+			const outQty = batches * out.n * (out.chance / 10000);
+			if (outQty <= 0) continue;
+			const isFluid = Boolean(out.tank) || outItem.id.startsWith("fluid:");
+			if (out.continuation || isFluid || !outItem.outputs.length || stopAtRare) {
+				addYield(out.item, outQty, isFluid, out.continuation);
+			} else {
+				walk(out.item, outQty, nextStack);
+			}
+		}
+	};
+
+	walk(startItem, amount, new Set());
+	return Array.from(totals.values())
+		.map(entry => ({ ...entry, qty: Math.round(entry.qty * 10000) / 10000 }))
+		.sort((a, b) => Number(Boolean(a.continuation)) - Number(Boolean(b.continuation)) || Number(a.fluid) - Number(b.fluid) || b.qty - a.qty);
+}
+
+/** Format an expected yield quantity cleanly (integers stay exact; fractions round to at most 2 decimals). */
+export function formatYieldQty(n: number): string {
+	const rounded = Math.round(n * 100) / 100;
+	if (Number.isInteger(rounded)) return formatCount(rounded);
+	return rounded.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
 
 export interface ParsedRoute {

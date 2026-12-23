@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { deviceUrl, displayName, endpointUrl, formatCircuit, itemSearchScore } from "../src/lib/luv-ae.ts";
+import { calculateOreYield, deviceUrl, displayName, endpointUrl, formatCircuit, itemSearchScore } from "../src/lib/luv-ae.ts";
 import { buildHomeGraph, buildUnitGraph, graphEdgesWithLoops, layoutGraph } from "../src/lib/luv-ae-graph.ts";
 
 const dataFile = name => readFileSync(new URL(`../public/works/luv-ae/${name}`, import.meta.url), "utf8");
@@ -79,7 +79,7 @@ test("搜索兼容旧名与 PUA 鈇字形，精确的游戏名、矿典和 ID �
 	assert.equal(itemSearchScore(routes, flerovium, "鈇"), 1);
 });
 
-test("成品归仓精确排除 17 种中间粉，保留近名粉和含杂氯化镧粉例外", () => {
+test("成品归仓精确排除 18 种中间粉，保留晶质铀矿粉、近名粉和含杂氯化镧粉例外", () => {
 	const rule = new RegExp(stages[stock].rule);
 	const excluded = new Set([
 		"AcidicMonazitePowder",
@@ -93,6 +93,7 @@ test("成品归仓精确排除 17 种中间粉，保留近名粉和含杂氯化�
 		"MonaziteRareEarthHydroxideConcentrate",
 		"NeutralizedMonaziteRareEarthFiltrate",
 		"NeutralizedUraniumFiltrate",
+		"Pitchblende",
 		"SamaricResidue",
 		"SaturatedMonaziteRareEarth",
 		"Thorianite",
@@ -100,7 +101,7 @@ test("成品归仓精确排除 17 种中间粉，保留近名粉和含杂氯化�
 		"Thorium-PhosphateConcentrate",
 		"UraniumFiltrate"
 	]);
-	assert.equal(excluded.size, 17);
+	assert.equal(excluded.size, 18);
 	for (const name of excluded) {
 		// Monazite is itself excluded even though it is also a prefix of longer names.
 		for (let i = 1; i <= name.length; i++) {
@@ -114,7 +115,10 @@ test("成品归仓精确排除 17 种中间粉，保留近名粉和含杂氯化�
 		"dustPurity",
 		"dustImpurity",
 		"dustCeriumIIIOxide",
+		"dustUraninite",
 		"gemMonazite",
+		"gemPitchblende",
+		"nuggetPitchblende",
 		"nuggetThorianite",
 		"quicksilver",
 		"coal",
@@ -497,7 +501,7 @@ test("独居石子网汇集 5 种来料和 6 种中间品，按设备分流并�
 		nodes.filter(n => n.id === "subnet").map(n => n.role),
 		["hub"]
 	);
-	assert.deepEqual([tr.edges.length, tr.pipes.length, tr.feeds.length, tr.bulk.length], [181, 2, 50, 34]);
+	assert.deepEqual([tr.edges.length, tr.pipes.length, tr.feeds.length, tr.bulk.length], [181, 2, 50, 35]);
 	const { incoming, internal, outgoing } = monaziteTransfers();
 	assert.deepEqual([incoming.length, internal.length, outgoing.length], [5, 6, 10]);
 	const itemEdges = edges.filter(e => e.kind === "item");
@@ -708,7 +712,7 @@ test("施工清单、下载配置与网页图纸一致", () => {
 	const settings = dataFile("process-settings.csv");
 	for (const [stage, info] of Object.entries(stages)) {
 		if (info.rule) assert.ok(cards.includes(info.rule), stage);
-		if (stage === "电解" || stage === stock) assert.ok(checklist.includes(info.rule));
+		if (stage === "电解" || stage === "副粉离心" || stage === stock) assert.ok(checklist.includes(info.rule), stage);
 		if (info.network.readItems) {
 			const list = info.network.readItems.join("、");
 			assert.ok(cards.includes(list) && checklist.includes(list));
@@ -754,7 +758,9 @@ test("锑和钍只换洗剂，铀-238 仍水洗并热力离心，四种洗净矿
 		["DeepIron", "dustIron"],
 		["Tantalite", "dustNiobium"]
 	]) {
-		assert.deepEqual(path(ore), ["初段粉碎", "蒸馏水洗", "末段粉碎", "副粉离心", stock]);
+		const isPitchblende = ore === "Pitchblende";
+		const expectedPath = ["初段粉碎", "蒸馏水洗", "末段粉碎", "副粉离心", ...(isPitchblende ? ["副粉离心"] : []), stock];
+		assert.deepEqual(path(ore), expectedPath);
 		const purified = recipe(`crushedPurified${ore}`);
 		assert.deepEqual(matches(purified.tag), ["末段粉碎"]);
 		assert.deepEqual(purified.outputs.map(product), [
@@ -766,8 +772,93 @@ test("锑和钍只换洗剂，铀-238 仍水洗并热力离心，四种洗净矿
 			[`dust${ore}`, 1, 10000],
 			[byproduct, 1, 1111]
 		]);
-		assert.deepEqual(matches(`dust${ore}`), [stock]);
+		assert.deepEqual(matches(`dust${ore}`), [isPitchblende ? "副粉离心" : stock]);
 	}
+});
+
+test("沥青铀矿经主网回流副粉离心二次离心，晶质铀矿粉保留归仓供合成特种陶瓷粉", () => {
+	// 1. 沥青铀矿（routes.items[10942]）路由与配方校验
+	const pitchIdx = items.get(gt(2873));
+	assert.equal(pitchIdx, 10942);
+	const pitch = routes.items[pitchIdx];
+	assert.deepEqual([pitch.name, pitch.tag, pitch.to, pitch.batch], ["沥青铀矿", "dustPitchblende", "副粉离心", 5]);
+	assert.deepEqual(matches("dustPitchblende"), ["副粉离心"]);
+	assert.ok(routes.lookup.includes(pitchIdx));
+	assert.deepEqual(pitch.inputs, []);
+	assert.deepEqual(
+		pitch.outputs.map(o => [routes.items[o.item].id, routes.items[o.item].tag, o.n, o.chance]),
+		[
+			[gt(2922), "dustUraninite", 3, 10000],
+			[gt(2096), "dustThorium", 1, 10000],
+			[gt(2089), "dustLead", 1, 10000]
+		]
+	);
+
+	// 2. 晶质铀矿粉不作进一步离心，留在成品归仓用于合成特种陶瓷粉
+	const uranIdx = items.get(gt(2922));
+	const uran = routes.items[uranIdx];
+	assert.deepEqual([uran.name, uran.tag, uran.to], ["晶质铀矿粉", "dustUraninite", stock]);
+	assert.deepEqual(matches("dustUraninite"), [stock]);
+	assert.deepEqual(uran.outputs, []);
+	const rawUran = routes.raw.find(r => r.tag === "rawOreUraninite");
+	const uranPath = rawUran.path.filter(p => p !== hub);
+	assert.deepEqual(uranPath, ["初段粉碎", "蒸馏水洗", "末段粉碎", "副粉离心", stock]);
+	assert.ok(rawUran.note?.includes("特种陶瓷粉"), "rawOreUraninite.note 应说明保留用于合成特种陶瓷粉");
+
+	// 3. 粗沥青铀矿两次进副粉离心，以及 calculateOreYield 每 100 份期望产出
+	const rawPitch = routes.raw.find(r => r.tag === "rawOrePitchblende");
+	const pitchPath = rawPitch.path.filter(p => p !== hub);
+	assert.deepEqual(pitchPath, ["初段粉碎", "蒸馏水洗", "末段粉碎", "副粉离心", "副粉离心", stock]);
+	assert.deepEqual(
+		new Map(calculateOreYield(routes, rawPitch.item, 100).map(y => [y.name, y.qty])),
+		new Map([
+			["石头粉", 250],
+			["晶质铀矿粉", 120],
+			["钍粉", 67.22],
+			["铀-238粉", 42.22],
+			["铅粉", 40]
+		])
+	);
+	assert.deepEqual(
+		new Map(calculateOreYield(routes, rawUran.item, 100).map(y => [y.name, y.qty])),
+		new Map([
+			["石头粉", 250],
+			["晶质铀矿粉", 200],
+			["钍粉", 42.22],
+			["铀-238粉", 27.22]
+		])
+	);
+
+	// 4. 统计计数、bulk 主网回流边、filters.txt 与 retrofit.md 同步校验
+	assert.equal(routes.stats.matches.副粉离心, 672);
+	assert.equal(routes.stats.matches[stock], 3246);
+	assert.equal(routes.stats.recipes, 12305);
+	assert.equal(routes.stats.lookup, 12024);
+	assert.ok(tr.bulk.some(e => e.source === "末段粉碎" && e.target === "副粉离心" && e.via === "主网分拣" && e.items.includes(pitchIdx)));
+	assert.ok(tr.bulk.some(e => e.source === "副粉离心" && e.target === "副粉离心" && e.via === "主网分拣" && e.items.includes(pitchIdx)));
+	assert.ok(routes.edges.some(e => e.from === "副粉离心" && e.to === "副粉离心" && e.count === 1 && e.examples.includes("沥青铀矿")));
+	const cards = dataFile("filters.txt").split(/\r?\n/);
+	checkCard(cards, "副粉离心子网 · 工业离心机 1 号手动 GT 2718", ["饱和独居石稀土粉", "氧化铪-氧化锆混合物粉", "沥青铀矿"]);
+	const checklist = dataFile("retrofit.md");
+	for (const token of ["饱和独居石稀土粉", "氧化铪-氧化锆混合物粉", "沥青铀矿", "特种陶瓷粉", "672"]) {
+		assert.ok(checklist.includes(token), `retrofit.md 缺少「${token}」`);
+	}
+
+	// 5. buildUnitGraph 副粉离心主网回流展开校验（无直连/无本机弯管、单条无标签 interface 线）
+	const centModel = buildUnitGraph(db, graphs.副粉离心, "副粉离心");
+	const machine = "副粉离心-工业离心机-1号";
+	const machineNode = centModel.nodes.find(n => n.id === machine);
+	assert.ok(machineNode && !machineNode.loops?.length, "沥青铀矿回流经分拣主网，不应生成本机回流弯管");
+	const fromInterface = centModel.edges.filter(e => e.src === "interface" && e.kind === "item");
+	assert.equal(fromInterface.length, 1);
+	assert.deepEqual([fromInterface[0].dst, fromInterface[0].label], [machine, ""]);
+	assert.ok(fromInterface[0].detail.includes("沥青铀矿"));
+	const inboundHub = centModel.edges.find(e => e.src === `in:${hub}` && e.dst === "interface" && e.kind === "item");
+	const outboundHub = centModel.edges.find(e => e.src === machine && e.dst === `out:${hub}` && e.kind === "item");
+	assert.ok(inboundHub?.detail.includes("沥青铀矿"), "副粉离心子图缺少 in:分拣主网 → interface 的沥青铀矿回流");
+	assert.ok(outboundHub?.detail.includes("沥青铀矿"), "副粉离心子图缺少机 → out:分拣主网 的沥青铀矿回流");
+	const centLayout = layoutGraph(centModel);
+	assert.ok(centLayout.edges.every(e => e.src !== e.dst && e.kind !== "direct"));
 });
 
 test("油砂仅收粗油砂矿石排除矿块冲突；洗净矿专存保留洗净的锂云母矿石并三箱隔离", () => {
@@ -787,7 +878,7 @@ test("油砂仅收粗油砂矿石排除矿块冲突；洗净矿专存保留洗�
 	const blockOils = routes.items.filter(m => m.tag && /^ore.*Oilsands$/.test(m.tag));
 	for (const b of blockOils) assert.equal(b.to, "异常检查", b.tag);
 	assert.equal(routes.stats.matches.油砂处理, 1);
-	assert.equal(routes.stats.recipes, 12304);
+	assert.equal(routes.stats.recipes, 12305);
 	const oilPipeRows = dataFile("fluid-pipes.csv")
 		.split(/\r?\n/)
 		.filter(row => row.includes("油砂处理-工业离心机-1号"));
@@ -1104,7 +1195,8 @@ test("全量数据、施工手册与前端源码无禁用旧译名、旧机器�
 		"矿典卡",
 		"仅写",
 		"沉积粉",
-		"喷喷"
+		"喷喷",
+		"排除 17 种"
 	];
 	const oldMachines = ["GT 564", "GT 622", "进阶电磁离析机"];
 
@@ -1168,11 +1260,14 @@ test("全量数据、施工手册与前端源码无禁用旧译名、旧机器�
 		assert.notEqual(info.setup?.meta, 622, stage);
 	}
 
-	// 5. 前端 14 个源码文件
+	// 5. 前端全部 luv-ae 源码文件（含 3D 搭建教程）
+	const libDir = new URL("../src/lib/", import.meta.url);
 	const compDir = new URL("../src/components/works/luv-ae/", import.meta.url);
 	const srcFiles = [
-		["src/lib/luv-ae.ts", new URL("../src/lib/luv-ae.ts", import.meta.url)],
-		["src/lib/luv-ae-graph.ts", new URL("../src/lib/luv-ae-graph.ts", import.meta.url)],
+		...readdirSync(libDir)
+			.filter(file => file.startsWith("luv-ae") && file.endsWith(".ts"))
+			.sort()
+			.map(file => [`src/lib/${file}`, new URL(file, libDir)]),
 		...readdirSync(compDir)
 			.sort()
 			.map(file => [`src/components/works/luv-ae/${file}`, new URL(file, compDir)])

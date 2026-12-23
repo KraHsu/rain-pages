@@ -62,13 +62,13 @@ let result = $derived.by(() => {
 		const consumer = e.consumerRef ? tr.nodes[e.consumerRef] : undefined;
 		return [e.source, e.target, e.via, routeLabel(e), e.consumer, consumer?.task, consumer?.device, tr.nodes[e.src]?.task, tr.nodes[e.dst]?.task, tr.nodes[e.src]?.device, tr.nodes[e.dst]?.device].some(match);
 	});
-	const bulkMode = (e: TransportBulk) => activeMode === "全部" || (activeMode === "物品" && e.via !== "独立管道" && e.target !== "异常检查") || (activeMode === "回收" && STORES.includes(e.target));
+	const bulkMode = (e: TransportBulk) => activeMode === "全部" || (activeMode === "物品" && e.via !== "独立管道" && e.target !== "异常检查") || (activeMode === "环节内" && e.source === e.target) || (activeMode === "回收" && STORES.includes(e.target));
 	const score = (i: number) => itemSearchScore(db.routes, db.routes.items[i], q);
 	const bulk = tr.bulk
 		.filter(e => onPath(e) && bulkMode(e))
 		.map(e => {
 			if (!q) return e;
-			const wholeGroup = [e.source, e.target, e.via, e.target === STOCK_STAGE ? "主网归仓" : "", machineOf(e.source), machineOf(e.target)].some(match);
+			const wholeGroup = [e.source, e.target, e.via, e.target === STOCK_STAGE ? "主网归仓" : "", e.source === e.target && e.via === "主网分拣" ? "主网回流" : "", machineOf(e.source), machineOf(e.target)].some(match);
 			const items = e.items.filter(i => wholeGroup || score(i)).sort((a, b) => score(b) - score(a));
 			return { ...e, items };
 		})
@@ -215,7 +215,7 @@ function toggleBulk(key: string, open: boolean) {
 				<div class="luv-link-row" data-kind={fluid ? "pipe" : held ? "hold" : "item"}>
 					{@render endCard(held ? { title: "统一投料", unit: "投料缓冲箱", device: "", href: "#home" } : endOf(e.source, e.source))}
 					<div class="luv-link-carrier">
-						<small class="font-mono text-[0.7rem]">{held ? "不入网" : e.target === STOCK_STAGE ? "主网归仓" : (subnetPath(db, e) ?? e.via)}</small>
+						<small class="font-mono text-[0.7rem]">{held ? "不入网" : e.target === STOCK_STAGE ? "主网归仓" : e.source === e.target && e.via === "主网分拣" ? "主网分拣 · 回流" : (subnetPath(db, e) ?? e.via)}</small>
 						<strong class="font-semibold">{bulkSummary(e)}</strong>
 						<span class="luv-link-arrow" aria-hidden="true"></span>
 					</div>

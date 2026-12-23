@@ -8,14 +8,17 @@ import {
 	RARE_LINES,
 	SAMPLE_ORE_SUFFIXES,
 	STOCK_STAGE,
+	calculateOreYield,
 	deviceUrl,
 	displayName,
 	endpointUrl,
 	formatChance,
 	formatCount,
 	formatQty,
+	formatYieldQty,
 	itemSearchScore,
 	transportRef,
+	type OreYieldEntry,
 	type RawOreEntry,
 	type RecipeSetup,
 	type RouteItem,
@@ -36,6 +39,7 @@ let searchQuery = $state("");
 
 let itemsMap = $derived(db.routes.items);
 let rawByItem = $derived(new Map(db.routes.raw.map(r => [r.item, r])));
+let lookupSet = $derived(new Set(db.routes.lookup));
 // Keep raw ores first, then include terminal products and the stock-only recipes.
 let searchEntries = $derived.by(() => {
 	const entries = new Map<string, { item: Pick<RouteItem, "id" | "name" | "tag">; url: string }>();
@@ -149,7 +153,7 @@ let trace = $derived.by(() => {
 	const current = itemsMap[selectedOre];
 	const rawEntry = rawByItem.get(selectedOre);
 	if (!current) {
-		return { current: undefined, rawEntry: undefined, path: [] as string[], desc: "", blocks: [] as TraceBlock[], origins: [] as TransportBulk[], infoStage: "" };
+		return { current: undefined, rawEntry: undefined, path: [] as string[], desc: "", blocks: [] as TraceBlock[], yields: [] as OreYieldEntry[], origins: [] as TransportBulk[], infoStage: "" };
 	}
 
 	const seen = new Set<number>();
@@ -236,7 +240,7 @@ let trace = $derived.by(() => {
 			const electro = electroFor(outItem);
 			return {
 				name: displayName(outItem.name),
-				traceHref: outItem.to === STOCK_STAGE || outItem.to === "洗净矿专存" || electro ? `#ore/${outItem.id}` : undefined,
+				traceHref: outItem.to === STOCK_STAGE || outItem.to === "洗净矿专存" || electro || lookupSet.has(o.item) ? `#ore/${outItem.id}` : undefined,
 				amount,
 				chance: o.chance,
 				targetLabel: electro ? `${outItem.to} · ${displayName(electro.receiver.task)}` : outItem.to,
@@ -258,14 +262,17 @@ let trace = $derived.by(() => {
 
 	const mainPath = (rawEntry ? rawEntry.path : (paths.sort((a, b) => b.length - a.length)[0] ?? [])).filter(x => x !== HUB_NAME);
 	let desc = "同一环节的副产物可各自流向不同出口。";
-	if (current.to === STOCK_STAGE) desc = draws.length ? "成品先归仓。接收工序按配方从库存取用，余量保留在仓内。" : "成品经 AE 主网送入成品库存。";
+	if (current.id === "gregtech:gt.metaitem.01:2873") desc = "沥青铀矿经分拣主网回流副粉离心，由子网手动存储输入总线（ME）（GT 2718）按 5 份一批二次离心，产 3 份晶质铀矿粉、1 份钍粉与 1 份铅粉。";
+	else if (current.id === "gregtech:gt.metaitem.01:2922") desc = "晶质铀矿粉不作进一步离心，经分拣主网送入成品归仓保留，用于合成特种陶瓷粉。";
+	else if (current.to === STOCK_STAGE) desc = draws.length ? "成品先归仓。接收工序按配方从库存取用，余量保留在仓内。" : "成品经 AE 主网送入成品库存。";
 	else if (current.to === ELECTRO_STAGE) desc = "普通矿处和独居石线的同种矿粉经 AE 主网送到同一台电解机。";
 	else if (rareStage) desc = RARE_LINES[rareStage].desc.主线;
 	else if (rawEntry?.tag === "rawOreRedstone") desc = "洗净的红石矿石跳过热力离心。粉碎和副粉离心均可获得稀土。";
 	else if (mainPath.at(-1) === "洗净矿专存") desc = "保留洗净矿形态，单独存放。";
 
 	// Preserve ordinary sources alongside the special-line sources of the same powder.
-	const origins = current.to === ELECTRO_STAGE || (!current.outputs.length && !current.continuation) ? db.transport.bulk.filter(e => e.items.includes(selectedOre)) : [];
+	const origins = current.to === ELECTRO_STAGE || (!current.outputs.length && !current.continuation) || (!rawEntry && lookupSet.has(selectedOre)) ? db.transport.bulk.filter(e => e.items.includes(selectedOre)) : [];
+	const yields = blocks.some(b => b.type === "recipe") ? calculateOreYield(db.routes, selectedOre, 100) : [];
 
 	return {
 		current,
@@ -273,6 +280,7 @@ let trace = $derived.by(() => {
 		path: mainPath,
 		desc,
 		blocks,
+		yields,
 		origins,
 		infoStage: rareStage || (db.stages[current.to] ? current.to : origins[0]?.source) || "异常检查"
 	};
@@ -369,6 +377,37 @@ $effect(() => {
 				{displayName(trace.rawEntry?.note || trace.desc)}
 			</div>
 
+			{#if trace.yields.length > 0}
+				<div class="p-3 border border-shadow bg-block/40 flex flex-col gap-2">
+					<div class="flex flex-wrap items-baseline justify-between gap-2">
+						<h3 class="text-xs font-mono font-bold text-secondary">每 100 份期望产出</h3>
+						<span class="text-[0.7rem] font-mono text-weak">按当前矿处路线全段折算（含副产与二次离心）</span>
+					</div>
+					<div class="flex flex-wrap gap-1.5 text-xs font-mono">
+						{#each trace.yields as y (`${y.item}-${y.continuation ?? ""}`)}
+							{@const amountText = y.fluid ? `${formatYieldQty(y.qty)} L` : `×${formatYieldQty(y.qty)}`}
+							{#if !y.fluid && (y.to === STOCK_STAGE || y.to === "洗净矿专存" || lookupSet.has(y.item))}
+								<a href={`#ore/${y.id}`} class="inline-flex items-center gap-1.5 px-2 py-1 border border-shadow bg-background hover:border-primary transition-colors" title="追踪这项产物">
+									<strong class="text-primary">{displayName(y.name)}</strong>
+									<span class="text-accent">{amountText}</span>
+									{#if y.continuation}
+										<span class="text-[0.7rem] text-secondary">→ {y.continuation}</span>
+									{/if}
+								</a>
+							{:else}
+								<span class="inline-flex items-center gap-1.5 px-2 py-1 border border-shadow bg-background">
+									<strong class="text-primary">{displayName(y.name)}</strong>
+									<span class="text-accent">{amountText}</span>
+									{#if y.continuation}
+										<span class="text-[0.7rem] text-secondary">→ {y.continuation}</span>
+									{/if}
+								</span>
+							{/if}
+						{/each}
+					</div>
+				</div>
+			{/if}
+
 			{#if !trace.blocks.length && trace.current.to !== STOCK_STAGE}
 				<p class="text-sm text-secondary">
 					{trace.current.to === "异常检查" ? "该物料没有加工入口，留在投料缓冲箱。" : trace.current.to === "流体储罐" || trace.current.to === "流体回收" ? "进入流体回收储罐。" : "该物料直接送往对应库存。"}
@@ -382,7 +421,7 @@ $effect(() => {
 						<div class="flex flex-wrap items-center gap-2 p-3 border border-shadow bg-block/40 text-xs font-mono">
 							<a href={`#${endpointUrl(db, origin.source)}`} class="btn-tag text-xs">{held ? "统一投料" : origin.source}</a>
 							<span class="text-info">→</span>
-							<span class="px-2 py-0.5 border border-shadow bg-background">{held ? "不入网" : origin.via}</span>
+							<span class="px-2 py-0.5 border border-shadow bg-background">{held ? "不入网" : origin.source === origin.target && origin.via === "主网分拣" ? "主网分拣 · 回流" : origin.via}</span>
 							<span class="text-info">→</span>
 							{#if db.stages[origin.target]}
 								<a href={`#unit/${origin.target}`} class="btn-tag text-xs">{origin.target}</a>

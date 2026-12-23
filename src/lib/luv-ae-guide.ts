@@ -138,7 +138,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 			{
 				id: "hub-card",
 				text: "写入成品归仓的矿典过滤卡",
-				detail: "改卡前先断开这只 ME存储总线，否则表达式为空的瞬间会匹配全部物品。",
+				detail: "已排除 18 种中间粉（含沥青铀矿），晶质铀矿粉保留归仓供合成特种陶瓷粉。改卡前先断开这只 ME存储总线，否则表达式为空的瞬间会匹配全部物品。",
 				link: { label: "核对规则", hash: "cards/成品归仓" }
 			}
 		],
@@ -201,8 +201,8 @@ export const GUIDE_STEPS: GuideStep[] = [
 			{ id: "main-final", text: "搭末段粉碎，1 台工业粉碎机", link: { label: "看子图", hash: "unit/末段粉碎" } },
 			{
 				id: "main-centrifuge",
-				text: "搭副粉离心，子网装 2 台 ME驱动器",
-				detail: "12 张 16k 元件可存 756 种，匹配的粉超过 671 种。2 只输出仓分别锁定氦-3 与氯甲烷。",
+				text: "搭副粉离心，子网装 2 台 ME驱动器，手动 GT 2718 选 3 种粉",
+				detail: "12 张 16k 元件可存 756 种，匹配 672 种粉。手动 GT 2718 选饱和独居石稀土粉、氧化铪-氧化锆混合物粉、沥青铀矿（×5/批，二次离心产晶质铀矿粉；晶质铀矿粉留成品归仓供特种陶瓷粉，切勿加入）。2 只输出仓分别锁定氦-3 与氯甲烷。",
 				link: { label: "看子图", hash: "unit/副粉离心" }
 			},
 			{
@@ -606,6 +606,12 @@ export const GUIDE_STEPS: GuideStep[] = [
 				detail: "氢氟酸 < 32,000 L 时电解机 6 号不运行。总罐 < 64,000 L 补水，≥ 112,000 L 溢流。硝酸铵粉 ≥ 256 时干燥炉暂停。"
 			},
 			{ id: "check-oilsand", text: "试投 1 份粗油砂矿石，应只产 2,000 L 重油", detail: "精准采集的油砂矿块应留在投料缓冲箱。" },
+			{
+				id: "check-pitchblende",
+				text: "试投沥青铀矿 5 份，确认回流副粉离心产 3 份晶质铀矿粉并归仓",
+				detail: "每批另得 1 份钍粉与 1 份铅粉。晶质铀矿粉应留在成品归仓供合成特种陶瓷粉，不再进入副粉离心。",
+				link: { label: "追踪沥青铀矿", hash: "ore/rawOrePitchblende" }
+			},
 			{ id: "check-hydrogen", text: "拉高制药储氢罐液位，确认溢流进流体回收（氢）" },
 			{ id: "check-alarm", text: "投料缓冲箱装到 50%，确认报警并停止投料" }
 		],
