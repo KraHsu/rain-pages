@@ -55,15 +55,26 @@ const ORE_FORM_TAG = /^(?:ore|crushed(?:Purified|Centrifuged)?|dust(?:Pure|Impur
 
 const EXTRA_ZH_IDS = ["HardcoreEnderExpansion:end_powder:0", "HardcoreEnderExpansion:igneous_rock:0", "HardcoreEnderExpansion:stardust:0"];
 
+/** Exact GTNH 2.9.0 zh_CN localized names for newly referenced items whose raw dump lacks full zh_CN translation. */
+const ZH_NAME_OVERRIDES = {
+	"bartworks:gt.bwMetaGenerateddust:10098": "氯化锂粉",
+	"fluid:hydrochloricacid_gt5u": "氢氯酸"
+};
+
 /**
  * Mapping from ordinary processing stage name to GT5U machine recipe selection parameters.
  * `batch: null` accepts the unique solid-only batch size (preferring 1 when multiple exist).
+ * `fluids` lists all allowed single-fluid inputs when a stage hosts multiple chemical-bath fluids.
  */
 const STAGE_MACHINE = {
 	初段粉碎: { machine: "macerator", fluid: null, batch: 1 },
 	蒸馏水洗: { machine: "orewasher", fluid: "fluid:ic2distilledwater", batch: 1 },
 	过硫酸钠浸洗: { machine: "chemicalbath", fluid: "fluid:sodiumpersulfate", batch: 1 },
-	氟石氢洗: { machine: "chemicalbath", fluid: "fluid:hydrogen", batch: 1 },
+	酸氢浸洗: {
+		machine: "chemicalbath",
+		fluids: ["fluid:hydrogen", "fluid:hydrochloricacid_gt5u", "fluid:hydrofluoricacid_gt5u"],
+		batch: 1
+	},
 	独居石处理: { machine: "digester", fluid: "fluid:nitricacid", batch: 2 },
 	氟碳镧铈矿处理: { machine: "digester", fluid: "fluid:nitricacid", batch: 2 },
 	油砂处理: { machine: "multicentrifuge", fluid: null, batch: 1 },
@@ -252,9 +263,13 @@ function exportSnapshot(namesPath, recipesPath) {
 	}
 
 	const zhNames = {};
-	for (const id of [...zhNameIds].sort()) {
-		const entry = namesRaw[id];
-		if (entry?.[0]) zhNames[id] = entry[0];
+	for (const id of [...zhNameIds, ...Object.keys(ZH_NAME_OVERRIDES)].sort()) {
+		if (Object.hasOwn(ZH_NAME_OVERRIDES, id)) {
+			zhNames[id] = ZH_NAME_OVERRIDES[id];
+		} else {
+			const entry = namesRaw[id];
+			if (entry?.[0]) zhNames[id] = entry[0];
+		}
 	}
 
 	const payload = {
@@ -395,7 +410,9 @@ function pickRecipe(id, stage, recipeIndex) {
 		const fluids = inputs.filter(([itemId]) => itemId.startsWith("fluid:"));
 		const circuits = inputs.map(([itemId]) => getCircuitNumber(itemId)).filter(n => n !== null);
 		if (solids.length !== 1 || solids[0][0] !== id) continue;
-		if (spec.fluid) {
+		if (spec.fluids) {
+			if (fluids.length !== 1 || !spec.fluids.includes(fluids[0][0])) continue;
+		} else if (spec.fluid) {
 			if (fluids.length !== 1 || fluids[0][0] !== spec.fluid) continue;
 		} else if (fluids.length !== 0) {
 			continue;
@@ -469,6 +486,8 @@ function recomputeItems(topology, snapshot, idToStage, recipeIndex) {
 		}
 	}
 
+	const supplyNameById = new Map((topology.supply?.materials ?? []).map(m => [m.id, m.name]));
+
 	const ensureItem = id => {
 		const existingIdx = idToIdx.get(id);
 		if (existingIdx !== undefined) return existingIdx;
@@ -480,7 +499,7 @@ function recomputeItems(topology, snapshot, idToStage, recipeIndex) {
 		const firstTag = tags[0] ?? "";
 		const specialBatch = specialBatchById.get(id) ?? 1;
 		const entry = {
-			name: snapshot.zhNames[id] ?? id,
+			name: ZH_NAME_OVERRIDES[id] ?? supplyNameById.get(id) ?? snapshot.zhNames[id] ?? id,
 			tag: isFluid ? "" : firstTag,
 			id,
 			to,

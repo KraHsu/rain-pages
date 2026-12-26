@@ -108,7 +108,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 			{
 				id: "hub-controller",
 				text: "放主网 ME控制器，引出 3 个致密面",
-				detail: "面 1 分拣、只读与投料 21 频道，面 2 取料 13 频道，面 3 回送 19 频道，共 53 频道。最低可用 2 个致密面。",
+				detail: "面 1 分拣、只读与投料 20 频道，面 2 取料 13 频道，面 3 回送 19 频道，共 52 频道。最低可用 2 个致密面。",
 				link: { label: "看总图", hash: "home" }
 			},
 			{ id: "hub-nodrive", text: "确认主网上没有 ME驱动器和通用存储元件" },
@@ -204,7 +204,12 @@ export const GUIDE_STEPS: GuideStep[] = [
 				detail: "1.1 号加 1 只手动 GT 2718，只选磷酸钍精粉。能源仓最低 1× HV。",
 				link: { label: "看子图", hash: "unit/热力离心" }
 			},
-			{ id: "main-final", text: "搭末段粉碎，1 台工业粉碎机", link: { label: "看子图", hash: "unit/末段粉碎" } },
+			{
+				id: "main-final",
+				text: "搭末段粉碎，1 台工业粉碎机",
+				detail: "同时接离心矿、5 种直达洗净矿以及粉碎的稀土（I）矿石（跳过水洗与热离直接磨成含杂稀土（I）粉送副粉离心取钇粉）。",
+				link: { label: "看子图", hash: "unit/末段粉碎" }
+			},
 			{
 				id: "main-centrifuge",
 				text: "搭副粉离心，子网装 2 台 ME驱动器，手动 GT 2718 选 3 种粉",
@@ -261,7 +266,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 		id: "reagent",
 		title: "过硫酸钠药剂自补",
 		goal: "用 2 台电解机和 2 台大化反自产过硫酸钠：氧 100% 内部自供，中和水首充 36,000 L 后闭环循环，副产氢直排流体回收。",
-		stages: [PS_STAGE, "氟石氢洗"],
+		stages: [PS_STAGE, "酸氢浸洗"],
 		manual: "第 2.4、3.2、3.3、6.1 节",
 		scenes: [
 			{
@@ -298,13 +303,13 @@ export const GUIDE_STEPS: GuideStep[] = [
 			{
 				id: "ps-hydrogen",
 				text: "两台电解机的副产氢全部直排流体回收（氢）",
-				detail: "每产 1,000 L 过硫酸钠副产 14,000 L 氢；取消中转储氢罐，不跨环节接氟石氢洗。"
+				detail: "每产 1,000 L 过硫酸钠副产 14,000 L 氢；取消中转储氢罐，不跨环节接酸氢浸洗。"
 			},
 			{
 				id: "ps-hydro",
-				text: "搭氟石氢洗，氢与氢氟酸均从外部网络常供分仓直拉",
-				detail: "手动 GT 2718 选粉碎的氟石（F）矿石、铀滤渣粉。氢由外部网络直供，走晶化粉红史莱姆末影流体导管。",
-				link: { label: "看子图", hash: "unit/氟石氢洗" }
+				text: "搭酸氢浸洗，氢、氢氯酸与氢氟酸均从外部网络常供分仓直拉",
+				detail: "手动 GT 2718 选粉碎的氟石（F）矿石、洗净的锂云母矿石、铀滤渣粉（三组配方互不冲突）。氢与氢氯酸 24 并行均需 24k/批，推荐 MV 32k/HV 64k 仓与高流量导管；洗净的锂云母矿石用氢氯酸产氯化锂粉、冰晶石粉与岩盐直接归仓。",
+				link: { label: "看子图", hash: "unit/酸氢浸洗" }
 			}
 		],
 		parts: [
@@ -319,7 +324,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 			part("emitter", "2"),
 			{ icon: "p_item_core", name: "物品导管", qty: "1 条", note: "硫酸氢钠粉直连" }
 		],
-		rules: [PS_STAGE, "氟石氢洗"],
+		rules: [PS_STAGE, "酸氢浸洗"],
 		links: [
 			{ label: "药剂自补子图", hash: PS_REAGENT_PATH },
 			{ label: "外部补料", hash: `supply/环节/${PS_STAGE}` }
@@ -528,8 +533,8 @@ export const GUIDE_STEPS: GuideStep[] = [
 	{
 		id: "indium",
 		title: "提铟与电解",
-		goal: "特殊处理子网双箱直收方铅矿与闪锌矿提铟，铅锌溶液送电解；洗净矿专存单箱留存锂云母。",
-		stages: ["洗净矿专存", INDIUM_STAGE, ELECTRO_STAGE],
+		goal: "特殊处理子网双箱直收方铅矿与闪锌矿提铟，铅锌溶液送电解；电解 2 号兼担 5 种整粉与氯甲烷。",
+		stages: [INDIUM_STAGE, ELECTRO_STAGE],
 		manual: "第 2.2、2.3、2.4、3.2 节",
 		scenes: [
 			{
@@ -540,9 +545,8 @@ export const GUIDE_STEPS: GuideStep[] = [
 			},
 			{
 				id: "crates",
-				label: "提铟双箱与锂云母留存",
-				caption:
-					"左侧为特殊处理子网（6 频道免控制器）：方铅矿与闪锌矿分箱锁定并配发信器，直供大化反 1 号子网 GT 2718。右侧为洗净矿专存（3 频道免控制器）：单箱留存锂云母，无主网只读口。",
+				label: "提铟双箱隔离",
+				caption: "特殊处理子网（6 频道免控制器，石英纤维供电）：方铅矿与闪锌矿分箱锁定并各配 80% 报警发信器，直供大化反 1 号子网 GT 2718。",
 				build: () => crateScene()
 			}
 		],
@@ -557,12 +561,6 @@ export const GUIDE_STEPS: GuideStep[] = [
 				id: "in-alarm",
 				text: "特殊处理子网 2 只箱子各配 1 只 ME标准发信器，80% 报警",
 				detail: "超量可门控直导基地或热力离心子网，严禁回灌分拣主网。"
-			},
-			{
-				id: "in-lepidolite",
-				text: "搭洗净矿专存（3 频道免控制器），单箱留存洗净的锂云母矿石",
-				detail: "1 空白 ME接口 + 1 双向 ME存储总线接 1 只锁定超级箱或量子箱 + 1 只 ME标准发信器（80% 报警），石英纤维取电；不再设主网只读口，供外部按需直取。",
-				link: { label: "看洗净矿专存", hash: "unit/洗净矿专存" }
 			},
 			{
 				id: "in-r1",
@@ -588,19 +586,19 @@ export const GUIDE_STEPS: GuideStep[] = [
 			}
 		],
 		parts: [
-			{ icon: "o_schest", name: "超级箱或量子箱", qty: "3", note: "特殊处理 2 只（方铅、闪锌），洗净矿专存 1 只（锂云母）" },
-			part("iface", "3", "洗净矿专存 1 个，特殊处理 1 个，电解 1 个"),
-			part("bus", "6", "主网只写 3 只（洗净矿专存、特殊处理、电解），箱子双向 3 只"),
-			part("ore", "3", "洗净矿专存、特殊处理、电解"),
-			part("emitter", "3", "特殊处理 2 只，洗净矿专存 1 只"),
+			{ icon: "o_schest", name: "超级箱或量子箱", qty: "2", note: "特殊处理 2 只（方铅、闪锌）" },
+			part("iface", "2", "特殊处理 1 个，电解 1 个"),
+			part("bus", "4", "主网只写 2 只（特殊处理、电解），箱子双向 2 只"),
+			part("ore", "2", "特殊处理、电解"),
+			part("emitter", "2", "特殊处理 2 只（80% 报警）"),
 			part("stock", "3", "主网 1 只（大化反 2 号铝粉），子网 2 只（大化反 1 号、电解 2 号）"),
 			part("out", "3", "大化反 2 号、电解 1/2 号"),
 			part("drive", "1", "电解"),
 			part("cell", "1", "电解"),
-			part("fiber", "3 段", "特殊处理、洗净矿专存、电解各 1 个子网"),
+			part("fiber", "2 段", "特殊处理、电解各 1 个子网"),
 			{ icon: "p_pink_core", name: "晶化粉红史莱姆末影流体导管", qty: "按距离", note: "铟富集溶液，也可用晶化合金" }
 		],
-		rules: ["洗净矿专存", INDIUM_STAGE, ELECTRO_STAGE],
+		rules: [INDIUM_STAGE, ELECTRO_STAGE],
 		links: [
 			{ label: "提铟工序", hash: `unit/${INDIUM_STAGE}` },
 			{ label: "电解工序", hash: `unit/${ELECTRO_STAGE}` }
@@ -623,7 +621,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 		tasks: [
 			{
 				id: "check-channels",
-				text: "核对频道：主网 53，独居石 19，氟碳镧铈矿 48，特殊处理 6，洗净矿专存 3",
+				text: "核对频道：主网 52，独居石 19，氟碳镧铈矿 48，特殊处理 6",
 				detail: "子网只经石英纤维取电，没有旁路并网。"
 			},
 			{
@@ -640,7 +638,7 @@ export const GUIDE_STEPS: GuideStep[] = [
 			{
 				id: "check-indium",
 				text: "试投方铅矿 27 与闪锌矿 8，确认进入特殊处理双箱且大化反 1 号等待",
-				detail: "接好 36,000 L 硫酸，再补 1 份闪锌矿，应完成 1 批。同时投 1 份洗净的锂云母矿石，确认进入洗净矿专存单箱且库存不变。"
+				detail: "接好 36,000 L 硫酸，再补 1 份闪锌矿，应完成 1 批。另试投洗净的锂云母矿石（经酸氢浸洗耗 1,000 L 氢氯酸产氯化锂粉、冰晶石粉与岩盐）与粉碎的稀土（I）矿石（经末段粉碎 → 副粉离心直出稀土（I）粉与钇粉）。"
 			},
 			{
 				id: "check-whitelist",

@@ -56,6 +56,15 @@ test("子网总线数量与手册一致", () => {
 	const electro2 = rigsOf("电解").find(r => r.device === "电解-工业电解机-2号");
 	const electro2Bus = electro2?.hatches.find(h => h.kind === "meIn");
 	assert.ok(electro2Bus?.label?.includes("烧绿石粉"), "电解 2 号 3D 子网 GT 2718 应包含烧绿石粉");
+	const acidBathRig = rigsOf("酸氢浸洗").find(r => r.device === "酸氢浸洗-工业化学浸洗机-1号");
+	const acidBus = acidBathRig?.hatches.find(h => h.kind === "meIn");
+	for (const item of ["粉碎的氟石（F）矿石", "洗净的锂云母矿石", "铀滤渣粉"]) {
+		assert.ok(acidBus?.label?.includes(item), `酸氢浸洗 3D GT 2718 缺少 ${item}`);
+	}
+	const acidFluids = acidBathRig?.hatches.filter(h => h.kind === "fluidIn").map(h => h.label) ?? [];
+	for (const f of ["氢", "氢氯酸", "氢氟酸"]) {
+		assert.ok(acidFluids.includes(f), `酸氢浸洗 3D 输入仓缺少 ${f}`);
+	}
 });
 
 test("全站 19 台需编程电路多方块在 3D 清单中均准确标出电路号与设号方式", () => {
@@ -239,7 +248,7 @@ test("教程覆盖全部环节，任务编号唯一，链接与规则有效", ()
 
 test("流体接线表逐行解析，教程各步合计覆盖全部设备管道", () => {
 	const pipes = parsePipes(read("fluid-pipes.csv"));
-	assert.equal(pipes.length, 103);
+	assert.equal(pipes.length, 104);
 	const shown = new Set(GUIDE_STEPS.flatMap(s => pipesOf(s, pipes)));
 	assert.equal(shown.size, pipes.length);
 	for (const pipe of pipes) assert.ok(shown.has(pipe), `${pipe.from} → ${pipe.to}`);

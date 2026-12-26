@@ -144,10 +144,10 @@
       ]
     },
     {
-      "id": "washstore",
-      "type": "database",
-      "label": "洗净矿专存",
-      "sublabel": "单箱留存 · 洗净的锂云母矿石",
+      "id": "acidbath",
+      "type": "backend",
+      "label": "酸氢浸洗",
+      "sublabel": "氢 / HF / HCl · 氟石、铀滤渣、锂云母",
       "pos": [
         30,
         50
@@ -272,10 +272,10 @@
     {
       "id": "store",
       "from": "d",
-      "to": "washstore",
+      "to": "acidbath",
       "fromSide": "top",
       "toSide": "bottom",
-      "label": "洗净的锂云母矿石"
+      "label": "氟石、铀滤渣、洗净锂云母"
     },
     {
       "id": "ore-draw",

@@ -246,7 +246,7 @@ let trace = $derived.by(() => {
 			const electro = electroFor(outItem);
 			return {
 				name: displayName(outItem.name),
-				traceHref: outItem.to === STOCK_STAGE || outItem.to === "洗净矿专存" || outItem.to === INDIUM_STAGE || electro || lookupSet.has(o.item) ? `#ore/${outItem.id}` : undefined,
+				traceHref: outItem.to === STOCK_STAGE || outItem.to === INDIUM_STAGE || electro || lookupSet.has(o.item) ? `#ore/${outItem.id}` : undefined,
 				amount,
 				chance: o.chance,
 				targetLabel: electro ? `${outItem.to} · ${displayName(electro.receiver.task)}` : outItem.to,
@@ -276,7 +276,8 @@ let trace = $derived.by(() => {
 	else if (current.to === ELECTRO_STAGE) desc = "待电解整粉经 AE 主网统一送到电解 2 号（独居石粉、方钍石粉与独居石线共用同一台）。";
 	else if (rareStage) desc = RARE_LINES[rareStage].desc.主线;
 	else if (rawEntry?.tag === "rawOreRedstone") desc = "洗净的红石矿石跳过热力离心。粉碎和副粉离心均可获得稀土。";
-	else if (mainPath.at(-1) === "洗净矿专存") desc = "保留洗净的锂云母矿石形态，单独存于洗净矿专存，供外部按需直取。";
+	else if (rawEntry?.tag === "rawOreLepidolite" || current.tag === "crushedPurifiedLepidolite") desc = "洗净的锂云母矿石送酸氢浸洗，用氢氯酸（1,000 L/份）浸洗产氯化锂粉、冰晶石粉与岩盐（各 80%）直归成品仓。";
+	else if (rawEntry?.tag === "rawOreRareEarthI" || current.tag === "crushedRareEarthI") desc = "粉碎的稀土（I）矿石跳过蒸馏水洗与热力离心，直接走末段粉碎 → 副粉离心（磨磨离），每 100 粗矿可副产 22.22 份钇粉。";
 
 	// Preserve ordinary sources alongside the special-line sources of the same powder.
 	const origins = current.to === ELECTRO_STAGE || (!current.outputs.length && !current.continuation) || (!rawEntry && lookupSet.has(selectedOre)) ? db.transport.bulk.filter(e => e.items.includes(selectedOre)) : [];
@@ -394,7 +395,7 @@ $effect(() => {
 					<div class="flex flex-wrap gap-1.5 text-xs font-mono">
 						{#each trace.yields as y (`${y.item}-${y.continuation ?? ""}`)}
 							{@const amountText = y.fluid ? `${formatYieldQty(y.qty)} L` : `×${formatYieldQty(y.qty)}`}
-							{#if !y.fluid && (y.to === STOCK_STAGE || y.to === "洗净矿专存" || y.to === INDIUM_STAGE || lookupSet.has(y.item))}
+							{#if !y.fluid && (y.to === STOCK_STAGE || y.to === INDIUM_STAGE || lookupSet.has(y.item))}
 								<a href={`#ore/${y.id}`} class="inline-flex items-center gap-1.5 px-2 py-1 border border-shadow bg-background hover:border-primary transition-colors" title="追踪这项产物">
 									<strong class="text-primary">{displayName(y.name)}</strong>
 									<span class="text-accent">{amountText}</span>
@@ -506,7 +507,7 @@ $effect(() => {
 							</div>
 						{:else if block.type === "indium"}
 							<div class="trace-step flex flex-col gap-2 p-3 border border-shadow bg-block/40 text-xs">
-								<p class="text-secondary leading-relaxed">洗净的方铅矿矿石 27 份与洗净的闪锌矿矿石 9 份由特殊处理矿典过滤卡直收至特殊处理子网双箱缓冲，经子网 GT 2718 合批浸出（洗净的锂云母矿石另存洗净矿专存）。</p>
+								<p class="text-secondary leading-relaxed">洗净的方铅矿矿石 27 份与洗净的闪锌矿矿石 9 份由特殊处理矿典过滤卡直收至特殊处理子网双箱缓冲，经子网 GT 2718 合批浸出。</p>
 								<div class="flex flex-wrap items-center gap-2 font-mono">
 									<a href="#unit/特殊处理" class="btn-tag text-xs">特殊处理</a>
 									<span class="text-info">→</span>

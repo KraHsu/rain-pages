@@ -21,7 +21,7 @@ let powderIds = $derived(new Set(db.routes.items.filter(item => item.to === ELEC
 const isBranch = (e: TransportEdge) => Boolean(db.stages[e.source] && db.stages[e.target] && e.source !== e.target);
 const isDraw = (e: TransportEdge) => e.via.endsWith("按需取用");
 const isStock = (e: TransportEdge) => e.target === STOCK_STAGE || isDraw(e);
-const STORES = [STOCK_STAGE, "洗净矿专存", "流体储罐", RECOVERY_NAME];
+const STORES = [STOCK_STAGE, "流体储罐", RECOVERY_NAME];
 
 function rowKind(e: TransportEdge): string {
 	if (e.fluid) return "pipe";

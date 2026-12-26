@@ -25,7 +25,7 @@ let solidRoutes = $derived.by(() => {
 let meta = $derived(RARE_LINES[stageName]);
 let activePage = $derived(Object.hasOwn(meta.desc, page) ? page : "主线");
 let stepByLine = $derived(new Map(flow.steps.map(r => [r.line, r])));
-// Include external supplies even when a borrowed recipe's physical host stage differs (e.g. L21293 hosted in 氟石氢洗).
+// Include external supplies even when a borrowed recipe's physical host stage differs (e.g. L21293 hosted in 酸氢浸洗).
 let stageEdges = $derived(supply.edges.filter(e => e.to === stageName || (e.line != null && stepByLine.has(e.line) && e.url.startsWith(`unit/${stageName}/`))));
 
 function isMainStep(step: RareEarthStep): boolean {

@@ -191,7 +191,7 @@ $effect(() => {
 			</div>
 		</div>
 
-		<p class="text-xs text-secondary">电解制氧 27 批正好 100% 内供 27,000 L 氧，不接外网备用氧。制酸—中和回路水仅需一次性首充 {formatCount(ps.prime)} L（不接外部常供管），每批内部闭环循环 9,000 L。两路电解副产氢全部直排流体回收（氢），氟石氢洗改由外部网络常供直拉。</p>
+		<p class="text-xs text-secondary">电解制氧 27 批正好 100% 内供 27,000 L 氧，不接外网备用氧。制酸—中和回路水仅需一次性首充 {formatCount(ps.prime)} L（不接外部常供管），每批内部闭环循环 9,000 L。两路电解副产氢全部直排流体回收（氢），酸氢浸洗改由外部网络常供直拉。</p>
 	</div>
 
 	<!-- Single-Batch Recipes -->

@@ -396,6 +396,8 @@ export const SAMPLE_ORE_SUFFIXES = [
 	"Galena",
 	"Sphalerite",
 	"Lepidolite",
+	"RareEarthI",
+	"Pyrochlore",
 	"Uranium",
 	"Thorium",
 	"Pitchblende",
@@ -642,6 +644,8 @@ export function parseHash(rawHash: string): ParsedRoute {
 		p1 = PS_STAGE;
 		p2 = "药剂自补";
 	}
+	if ((v === "unit" || v === "cards") && p1 === "氟石氢洗") p1 = "酸氢浸洗";
+	if (v === "supply" && p1 === "环节" && p2 === "氟石氢洗") p2 = "酸氢浸洗";
 
 	const validTabs: ViewTab[] = ["home", "unit", "links", "supply", "ore", "cards", "guide"];
 	const view: ViewTab = validTabs.includes(v as ViewTab) ? (v as ViewTab) : "home";
