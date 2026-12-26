@@ -53,6 +53,9 @@ test("子网总线数量与手册一致", () => {
 	assert.equal(buses("特殊处理", "meIn", "子网"), 1);
 	assert.equal(buses("特殊处理", "meIn", "主网"), 1);
 	assert.equal(buses("特殊处理", "meOut"), 1);
+	const electro2 = rigsOf("电解").find(r => r.device === "电解-工业电解机-2号");
+	const electro2Bus = electro2?.hatches.find(h => h.kind === "meIn");
+	assert.ok(electro2Bus?.label?.includes("烧绿石粉"), "电解 2 号 3D 子网 GT 2718 应包含烧绿石粉");
 });
 
 test("全站 19 台需编程电路多方块在 3D 清单中均准确标出电路号与设号方式", () => {
@@ -236,7 +239,7 @@ test("教程覆盖全部环节，任务编号唯一，链接与规则有效", ()
 
 test("流体接线表逐行解析，教程各步合计覆盖全部设备管道", () => {
 	const pipes = parsePipes(read("fluid-pipes.csv"));
-	assert.equal(pipes.length, 102);
+	assert.equal(pipes.length, 103);
 	const shown = new Set(GUIDE_STEPS.flatMap(s => pipesOf(s, pipes)));
 	assert.equal(shown.size, pipes.length);
 	for (const pipe of pipes) assert.ok(shown.has(pipe), `${pipe.from} → ${pipe.to}`);

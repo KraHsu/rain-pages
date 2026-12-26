@@ -124,16 +124,21 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 	} else {
 		const subnet = model.edges.find(e => e.kind === "subnet" && e.dst === node.id);
 		const fromInterface = model.edges.find(e => e.src === "interface" && e.kind === "item" && e.dst === node.id);
-		const indiumInputs = db.indium.steps.find(s => owned.has(`indium:${s.line}`))?.inputs;
+		const ownedStepInputs = [...db.mono.steps, ...db.bast.steps, ...db.ps.steps, ...db.indium.steps]
+			.filter(s => owned.has(`mono:${s.line}`) || owned.has(`bast:${s.line}`) || owned.has(`ps:${s.line}`) || owned.has(`indium:${s.line}`))
+			.flatMap(s => s.inputs);
+		const inboundNames = new Set(inbound.filter(e => !direct(e)).map(e => e.name));
 		const bulkIn =
-			!node.general && fromInterface && !inbound.length
+			!node.general && fromInterface
 				? tr.bulk
 						.filter(e => e.target === host && e.via === "主网分拣")
 						.flatMap(e =>
-							e.items.map(i => {
+							e.items.flatMap(i => {
 								const item = db.routes.items[i];
-								const dose = indiumInputs?.find(m => m.id === item.id)?.qty;
-								return dose ? `${item.name} ×${formatCount(dose)}` : item.name;
+								if (inboundNames.has(item.name)) return [];
+								const matchedInput = ownedStepInputs.find(m => m.id === item.id);
+								if (inbound.length && !matchedInput) return [];
+								return [matchedInput?.qty ? `${item.name} ×${formatCount(matchedInput.qty)}` : item.name];
 							})
 						)
 				: [];

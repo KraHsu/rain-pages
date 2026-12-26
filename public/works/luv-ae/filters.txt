@@ -45,7 +45,7 @@
 ^crushedPurifiedLepidolite$
 
 成品归仓  ·  矿典正则匹配 + 3 件实物白名单
-^(dustImpureLanthanumChloride|(gem|nugget|dust(?!Pure|Impure|(AcidicMonazitePowder|Cerium(\(III\)Oxide|Dioxide)|EuropiumOxide|Hafnia-ZirconiaBlend|Monazite(Sulfate|RareEarthHydroxideConcentrate)?|(Neutralized)?(MonaziteRareEarth|Uranium)Filtrate|Pitchblende|SamaricResidue|SaturatedMonaziteRareEarth|Thorianite|Thorium-Phosphate(Cake|Concentrate))$))[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
+^(dustImpureLanthanumChloride|(gem|ingot|nugget|dust(?!Pure|Impure|(AcidicMonazitePowder|Cerium(\(III\)Oxide|Dioxide)|EuropiumOxide|Hafnia-ZirconiaBlend|Monazite(Sulfate|RareEarthHydroxideConcentrate)?|(Neutralized)?(MonaziteRareEarth|Uranium)Filtrate|Pitchblende|Pyrochlore|SamaricResidue|SaturatedMonaziteRareEarth|Thorianite|Thorium-Phosphate(Cake|Concentrate))$))[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
 成品归仓 · 第 2 只主网只写存储总线（优先级 0，3 件无矿典实物白名单，贴同侧写入口 ME接口）
 末影粉末（HardcoreEnderExpansion:end_powder:0）
 火成岩（HardcoreEnderExpansion:igneous_rock:0）
@@ -57,7 +57,7 @@
 ^crushedPurified(?:Galena|Sphalerite)$
 
 电解  ·  矿典正则匹配
-^(?:dustCerium\(III\)Oxide|dustEuropiumOxide|dustMonazite|dustThorianite)$
+^(?:dustCerium\(III\)Oxide|dustEuropiumOxide|dustMonazite|dustPyrochlore|dustThorianite)$
 
 成品归仓 · 另设主网只读口，精确选物
 硫粉、氢氧化钠粉、硝石粉、盐、碳粉、铕粉、钙粉、铜粉、生硅粉、铝粉、氧化铕（III）粉

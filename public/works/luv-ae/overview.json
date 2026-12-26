@@ -175,7 +175,7 @@
       "id": "electrolysis",
       "type": "backend",
       "label": "共用电解",
-      "sublabel": "主网送入独居石粉、方钍石粉",
+      "sublabel": "主网送入独居石、方钍石、烧绿石等 5 粉",
       "pos": [
         671,
         50

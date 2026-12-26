@@ -1,6 +1,6 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { BAST_STAGE, INDIUM_STAGE, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, deviceUrl, displayName, formatDose, type RecipeSetup, type SupplyEdge, type SupplyNode, type TopologyData, type TransportNode } from "$lib/luv-ae";
+import { BAST_STAGE, ELECTRO_STAGE, INDIUM_STAGE, MONO_STAGE, PS_REAGENT_PATH, PS_STAGE, deviceUrl, displayName, formatDose, type RecipeSetup, type SupplyEdge, type SupplyNode, type TopologyData, type TransportNode } from "$lib/luv-ae";
 
 interface Props {
 	db: TopologyData;
@@ -29,7 +29,15 @@ function findTransportNode(dest: SupplyNode): TransportNode | undefined {
 
 function getSetupForNode(dest: SupplyNode): RecipeSetup | undefined {
 	if (dest.line != null) {
-		const byUrl = dest.url.startsWith(`unit/${MONO_STAGE}/`) ? db.mono.steps : dest.url.startsWith(`unit/${BAST_STAGE}/`) ? db.bast.steps : dest.url.startsWith(`unit/${PS_STAGE}/`) ? db.ps.steps : dest.url.startsWith(`unit/${INDIUM_STAGE}/`) ? db.indium.steps : undefined;
+		const byUrl = dest.url.startsWith(`unit/${MONO_STAGE}/`)
+			? db.mono.steps
+			: dest.url.startsWith(`unit/${BAST_STAGE}/`)
+				? db.bast.steps
+				: dest.url.startsWith(`unit/${PS_STAGE}/`)
+					? db.ps.steps
+					: dest.url.startsWith(`unit/${INDIUM_STAGE}/`) || dest.url.startsWith(`unit/${ELECTRO_STAGE}/`)
+						? db.indium.steps
+						: undefined;
 		const matched = byUrl?.find(s => s.line === dest.line)?.setup;
 		if (matched) return matched;
 		for (const list of [db.ps.steps, db.mono.steps, db.bast.steps, db.indium.steps]) {

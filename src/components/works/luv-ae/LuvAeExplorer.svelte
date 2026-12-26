@@ -446,7 +446,9 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									<p class="text-xs text-secondary">{displayName(info.hint)}</p>
 									{@render sharedRuleNote(stageName)}
 									{#if stageName === STOCK_STAGE}
-										<p class="text-xs text-secondary">表达式已明确排除 18 种需跨环节加工或二次离心的中间粉（含沥青铀矿）；晶质铀矿粉保留归仓，供后续合成特种陶瓷粉。另在同写入口 ME接口挂第 2 只只写 ME存储总线收 3 件无矿典物品。</p>
+										<p class="text-xs text-secondary">
+											表达式接收成品粉、宝石、锭（含热锭，手动处理矿物直出锭可直接归仓）与粒，已明确排除 19 种需跨环节加工或二次离心的中间粉（含沥青铀矿与烧绿石粉）；晶质铀矿粉保留归仓，供后续合成特种陶瓷粉。另在同写入口 ME接口挂第 2 只只写 ME存储总线收 3 件无矿典物品。
+										</p>
 									{/if}
 
 									{#if info.network.itemSubnet}
