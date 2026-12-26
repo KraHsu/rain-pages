@@ -1,7 +1,7 @@
 // Run with Node 24: node --test tests/luv-ae.test.mjs
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { calculateOreYield, deviceUrl, displayName, endpointUrl, formatCircuit, itemSearchScore } from "../src/lib/luv-ae.ts";
 import { buildHomeGraph, buildUnitGraph, graphEdgesWithLoops, layoutGraph } from "../src/lib/luv-ae-graph.ts";
@@ -1497,4 +1497,34 @@ test("全量数据、施工手册与前端源码无禁用旧译名、旧机器�
 		const retired = label.startsWith("src/components/") ? retiredData : retiredUi;
 		assertClean(label, readFileSync(url, "utf8"), [...banned, ...oldMachines, ...retired]);
 	}
+});
+
+test("全量重算结果、快照脚本与 GitHub Actions CI 门禁配置完备", () => {
+	// 1. 独居石处理 -> 副产流体回收计入全部 5 种回收流体
+	const monoFluidEdge = routes.edges.find(e => e.from === "独居石处理" && e.to === "副产流体回收");
+	assert.equal(monoFluidEdge?.count, 5);
+	assert.deepEqual([...monoFluidEdge.products].sort(), ["一氧化碳", "蒸汽", "氧", "氢", "氯"].sort());
+
+	// 2. routes.csv 粗氟碳镧铈矿矿石摘要同步为直排流体回收，无过期回用表述
+	const routesCsv = dataFile("routes.csv");
+	assert.ok(!routesCsv.includes("稀释丙酮加热回用"));
+	const bastStart = routesCsv.indexOf("粗氟碳镧铈矿矿石,rawOreBastnasite,");
+	const bastEnd = routesCsv.indexOf("\n粗铝土矿矿石,", bastStart);
+	assert.ok(bastStart >= 0 && bastEnd > bastStart);
+	assert.ok(routesCsv.slice(bastStart, bastEnd).includes("稀释丙酮加热成丙酮直排流体回收"));
+
+	// 3. 仓内重算脚本、GTNH 2.9.0 压缩快照、package.json 脚本与 deploy.yml verify 门禁齐全
+	assert.ok(existsSync(new URL("../scripts/luv-ae-routes.mjs", import.meta.url)));
+	assert.ok(existsSync(new URL("../scripts/data/luv-ae-gtnh-2.9.0.json.gz", import.meta.url)));
+	const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+	assert.equal(pkg.scripts["routes:check"], "node scripts/luv-ae-routes.mjs --check");
+	assert.equal(pkg.scripts["routes:recompute"], "node scripts/luv-ae-routes.mjs --recompute");
+	assert.equal(pkg.scripts.test, "node --test tests/luv-ae.test.mjs tests/luv-ae-guide.test.mjs");
+	assert.equal(pkg.scripts.ci, "pnpm routes:check && pnpm lint:check && pnpm test && pnpm check");
+
+	const workflow = readFileSync(new URL("../.github/workflows/deploy.yml", import.meta.url), "utf8");
+	const [beforeDeploy, deployJob] = workflow.split("\n    build-and-deploy:");
+	assert.ok(beforeDeploy.includes("\n    verify:") && deployJob);
+	for (const cmd of ["pnpm routes:check", "pnpm lint:check", "pnpm test", "pnpm check"]) assert.ok(beforeDeploy.includes(cmd), cmd);
+	assert.ok(deployJob.includes("needs: verify") && deployJob.includes("if: github.event_name != 'pull_request'"));
 });

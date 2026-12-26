@@ -4,10 +4,48 @@ on:
     push:
         branches:
             - "main"
+    pull_request:
+        branches:
+            - "main"
     workflow_dispatch:
 
 jobs:
+    verify:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v4
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@v4
+              with:
+                  run_install: false
+
+            - name: Setup Node
+              uses: actions/setup-node@v4
+              with:
+                  node-version: "24"
+                  cache: "pnpm"
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Verify OreDict cards and ore routes
+              run: pnpm routes:check
+
+            - name: Lint and format check
+              run: pnpm lint:check
+
+            - name: Run unit and topology tests
+              run: pnpm test
+
+            - name: Astro type check
+              run: pnpm check
+
     build-and-deploy:
+        needs: verify
+        if: github.event_name != 'pull_request'
         runs-on: ubuntu-latest
 
         steps:
