@@ -486,7 +486,26 @@ function recomputeItems(topology, snapshot, idToStage, recipeIndex) {
 		}
 	}
 
-	const supplyNameById = new Map((topology.supply?.materials ?? []).map(m => [m.id, m.name]));
+	const knownZhNameById = new Map();
+	for (const key of ["mono", "bast", "ps", "indium"]) {
+		for (const step of topology[key]?.steps ?? []) {
+			for (const io of [...(step.inputs ?? []), ...(step.outputs ?? [])]) {
+				if (io.id && io.name && !knownZhNameById.has(io.id)) {
+					knownZhNameById.set(io.id, io.name);
+				}
+			}
+		}
+	}
+	for (const edge of [...(topology.transport?.edges ?? []), ...(topology.transport?.feeds ?? []), ...(topology.transport?.pipes ?? [])]) {
+		if (edge.id && edge.name && !knownZhNameById.has(edge.id)) {
+			knownZhNameById.set(edge.id, edge.name);
+		}
+	}
+	for (const m of topology.supply?.materials ?? []) {
+		if (m.id && m.name && !knownZhNameById.has(m.id)) {
+			knownZhNameById.set(m.id, m.name);
+		}
+	}
 
 	const ensureItem = id => {
 		const existingIdx = idToIdx.get(id);
@@ -499,7 +518,7 @@ function recomputeItems(topology, snapshot, idToStage, recipeIndex) {
 		const firstTag = tags[0] ?? "";
 		const specialBatch = specialBatchById.get(id) ?? 1;
 		const entry = {
-			name: ZH_NAME_OVERRIDES[id] ?? supplyNameById.get(id) ?? snapshot.zhNames[id] ?? id,
+			name: ZH_NAME_OVERRIDES[id] ?? knownZhNameById.get(id) ?? snapshot.zhNames[id] ?? id,
 			tag: isFluid ? "" : firstTag,
 			id,
 			to,

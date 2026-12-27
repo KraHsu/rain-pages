@@ -48,8 +48,8 @@ export interface DeviceRig {
 	controllerDetail?: string;
 }
 
-/** Exhaust fluids that the blast furnace releases through its muffler layer only. */
-const EXHAUST = new Set(["一氧化碳", "二氧化碳", "二氧化硫"]);
+/** Fluids placed on the blast furnace's top layer (GT5U 5.09.54.265 accepts any output hatch on top). */
+const TOP_FLUIDS = new Set(["一氧化碳", "二氧化碳", "二氧化硫", "氟"]);
 
 /** Exact 10:1 tank sizes from sections 4.7 and 5.5 of the manual. */
 const DISSOLVER_TANKS: Record<string, { water: [string, number][]; slurry: [string, number]; out: string }> = {
@@ -89,7 +89,19 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 	const structure = machine ? structureOf(machine) : undefined;
 	if (!stage || !machine || !structure) return undefined;
 	const rig: DeviceRig = { device: node.id, machine, structure, hatches: [] };
-	if (structureSize(structure).height === 1) return rig;
+	const owned = new Set(refs);
+	const pad2 = (n: number) => String(n).padStart(2, "0");
+	const meta = structureDef(structure).meta;
+	const stepCircuit = [
+		...db.mono.steps.map(s => [`mono:${s.line}`, s.setup?.circuit] as const),
+		...db.bast.steps.map(s => [`bast:${s.line}`, s.setup?.circuit] as const),
+		...db.ps.steps.map(s => [`ps:${s.line}`, s.setup?.circuit] as const),
+		...db.indium.steps.map(s => [`indium:${s.line}`, s.setup?.circuit] as const)
+	].find(([ref, c]) => owned.has(ref) && c != null)?.[1];
+	if (structureSize(structure).height === 1) {
+		if (stepCircuit != null) rig.controllerDetail = `GT ${meta} · 机身电路格放实体编程电路 ${pad2(stepCircuit)} 号（单方块，0 AE 频道）`;
+		return rig;
+	}
 
 	const edges = graphEdgesWithLoops(model);
 	const fluidsIn = new Set(edges.filter(e => e.kind === "pipe" && e.dst === node.id).map(e => e.label));
@@ -97,14 +109,12 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 	const plan = stage.network.reactors?.find(p => p.device === node.id);
 	const paintOf = (fluid: string) => plan?.groups.find(g => g.fluids.includes(fluid))?.paint;
 	const storage = stage.network.storage ?? "";
-	const owned = new Set(refs);
 	const solids = [...tr.edges, ...tr.feeds].filter(e => !e.fluid);
 	const drawn = solids.filter(e => e.bus === 2718 && owned.has(e.dst));
 	const inbound = solids.filter(e => e.bus !== 2718 && owned.has(e.dst));
 	const outbound = solids.filter(e => owned.has(e.src));
 	const direct = (e: (typeof solids)[number]) => e.via === "子网物品" && !stage.network.itemSubnet;
 	const add = (spec: HatchSpec) => rig.hatches.push(spec);
-	const pad2 = (n: number) => String(n).padStart(2, "0");
 
 	// Solid inputs. Automatic pull buses serve bulk ores; anything listed by name uses a manual stocking bus.
 	if (node.general && storage.includes("GT 2711")) add({ kind: "meIn", name: "进阶存储输入总线（ME）（GT 2711）", label: "自动拉取本环节物料" });
@@ -128,9 +138,11 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 	} else {
 		const subnet = model.edges.find(e => e.kind === "subnet" && e.dst === node.id);
 		const fromInterface = model.edges.find(e => e.src === "interface" && e.kind === "item" && e.dst === node.id);
-		const ownedStepInputs = [...db.mono.steps, ...db.bast.steps, ...db.ps.steps, ...db.indium.steps]
-			.filter(s => owned.has(`mono:${s.line}`) || owned.has(`bast:${s.line}`) || owned.has(`ps:${s.line}`) || owned.has(`indium:${s.line}`))
-			.flatMap(s => s.inputs);
+		const allSteps = [...db.mono.steps, ...db.bast.steps, ...db.ps.steps, ...db.indium.steps];
+		const ownedSteps = allSteps.filter(
+			s => owned.has(`mono:${s.line}`) || owned.has(`bast:${s.line}`) || owned.has(`ps:${s.line}`) || owned.has(`indium:${s.line}`)
+		);
+		const ownedStepInputs = ownedSteps.flatMap(s => s.inputs);
 		const inboundNames = new Set(inbound.filter(e => !direct(e)).map(e => e.name));
 		const bulkIn =
 			!node.general && fromInterface
@@ -154,6 +166,23 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 		) {
 			add({ kind: "meIn", name: `子网${HATCHES.meIn.name}`, label: list([...(stage.samples ?? []), ...(BULK_ITEMS[host] ?? []), ...listed]) });
 		}
+		// Cross-stage recipes hosted here whose solid input arrives from another stage's isolated AE subnet (e.g. Bastnasite on Monazite Digester).
+		const crossSubnetByStage = new Map<string, string[]>();
+		for (const ref of owned) {
+			const ownerStage = tr.nodes[ref]?.stage;
+			if (!ownerStage || ownerStage === host || !db.stages[ownerStage]?.network.itemSubnet) continue;
+			const step = ownedSteps.find(s => `${ownerStage === MONO_STAGE ? "mono" : "bast"}:${s.line}` === ref);
+			for (const input of step?.inputs.filter(m => !m.fluid) ?? []) {
+				if (drawn.some(e => e.dst === ref && e.id === input.id) || inbound.some(e => e.dst === ref && e.id === input.id)) continue;
+				const bucket = crossSubnetByStage.get(ownerStage) ?? [];
+				bucket.push(input.name);
+				crossSubnetByStage.set(ownerStage, bucket);
+			}
+		}
+		for (const [ownerStage, crossItems] of crossSubnetByStage) {
+			const shortStage = ownerStage === BAST_STAGE ? "氟碳" : ownerStage.replace(/处理$/, "");
+			add({ kind: "meIn", name: `${shortStage}子网${HATCHES.meIn.name}`, label: list(crossItems) });
+		}
 		if (drawn.length) add({ kind: "meIn", name: `主网${HATCHES.meIn.name}`, label: list(drawn.map(e => e.name)) });
 	}
 	if (inbound.some(direct)) add({ kind: "itemIn", label: `${list(inbound.filter(direct).map(e => e.name))} · 物品导管直连` });
@@ -172,21 +201,19 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 		else add({ kind: "fluidIn", label: displayName(fluid), paint: paintOf(fluid) });
 	}
 	for (const fluid of fluidsOut) {
-		const top = structure === "ebf" && EXHAUST.has(fluid);
+		const top = structure === "ebf" && TOP_FLUIDS.has(fluid);
 		add({ kind: "fluidOut", name: tanks ? `输出仓（${tanks.out}）` : undefined, label: `${displayName(fluid)}${top ? " · 顶层" : ""}`, top });
 	}
 
-	// Circuit guidance for all 19 multiblocks that require a programmed circuit.
-	const meta = structureDef(structure).meta;
+	// Circuit guidance for every multiblock that requires a programmed circuit.
 	if (plan?.controller === null) {
-		rig.controllerDetail = `GT ${meta} · 控制器格留空（电路设在红 14 / 蓝 12 输入总线虚拟槽）`;
+		const circGroups = plan.groups.filter(g => g.circuit != null);
+		const colored = circGroups.some(g => g.paint !== "无色");
+		const desc = colored
+			? circGroups.map(g => `${g.paint.replace(/色$/, "")} ${pad2(g.circuit!)}`).join(" / ")
+			: `无色 ${circGroups.map(g => pad2(g.circuit!)).join(" / ")}`;
+		rig.controllerDetail = `GT ${meta} · 控制器格留空（${colored ? "" : "开启输入分离，"}电路设在${desc} 输入总线虚拟槽）`;
 	} else {
-		const stepCircuit = [
-			...db.mono.steps.map(s => [`mono:${s.line}`, s.setup?.circuit] as const),
-			...db.bast.steps.map(s => [`bast:${s.line}`, s.setup?.circuit] as const),
-			...db.ps.steps.map(s => [`ps:${s.line}`, s.setup?.circuit] as const),
-			...db.indium.steps.map(s => [`indium:${s.line}`, s.setup?.circuit] as const)
-		].find(([ref, c]) => owned.has(ref) && c != null)?.[1];
 		const circuit = plan?.controller ?? stepCircuit ?? undefined;
 		if (circuit != null) {
 			const nn = pad2(circuit);
@@ -561,7 +588,7 @@ export function hubScene(): Scene {
 		[0, 1, 0],
 		"meController",
 		"controller",
-		{ name: "主网 ME控制器", detail: "推荐接 3 个致密面，共 96 频道，已用 52", icon: "me_controller_lights" },
+		{ name: "主网 ME控制器", detail: "推荐接 3 个致密面，共 96 频道，已用 50", icon: "me_controller_lights" },
 		{ decal: { face: "front", tex: ["me_controller_lights"] } }
 	);
 	// Dense face 1: sorting buses, read-only buses and feeding.
@@ -582,7 +609,7 @@ export function hubScene(): Scene {
 			[4, 3, 0]
 		],
 		"face2",
-		{ name: "致密面 2 · 主网取料总线", detail: "13 频道，接 13 只主网 GT 2718" }
+		{ name: "致密面 2 · 主网取料总线", detail: "11 频道，接 11 只主网 GT 2718" }
 	);
 	kit.line(
 		"dense",
@@ -929,7 +956,7 @@ export function subnetScene(db: TopologyData, stage: string): Scene {
 	return kit.scene();
 }
 
-/** Step 5: HF priority buffer with 32,000 L level gate for Electrolyzer 6. */
+/** Step 5: HF priority buffer with 32,000 L level gate on the feed line to Electrolysis 2 (never the controller). */
 export function bufferScene(): Scene {
 	const kit = new Kit();
 	const tower = (x: number, height: number, part: string, name: string, detail: string) => {
@@ -937,8 +964,8 @@ export function bufferScene(): Scene {
 	};
 	const cover = (block: Vec3, part: string, detail: string) =>
 		kit.cover(block, "front", "o_fluiddetector", part, { name: "流体探测覆盖板", detail, icon: "o_fluiddetector" });
-	tower(0, 3, "hf", "HF 缓冲罐", "≥ 64,000 L，只收大化反 1 号的氢氟酸（首充氟硅酸钠后自产闭环，无需外部 HF 管）");
-	cover([0, 2, 0], "hfcover", "正向，阈值 32,000 L，控制工业电解机 6 号进液");
+	tower(0, 3, "hf", "HF 缓冲罐", "≥ 64,000 L，只收氟碳-大化反-1号的氢氟酸（首充氟硅酸钠后自产闭环，无需外部 HF 管）");
+	cover([0, 2, 0], "hfcover", "正向，阈值 32,000 L，仅门控送电解-2号的供液管/泵（严禁门控控制器）");
 	kit.line(
 		"ender",
 		[
@@ -946,7 +973,7 @@ export function bufferScene(): Scene {
 			[-3, 1, 0]
 		],
 		"hfin",
-		{ name: "氢氟酸 · 来自大化反 1 号", detail: "4,000 L/批" }
+		{ name: "氢氟酸 · 来自氟碳-大化反-1号", detail: "4,000 L/批" }
 	);
 	kit.line(
 		"ender",
@@ -955,7 +982,7 @@ export function bufferScene(): Scene {
 			[0, 0, 4]
 		],
 		"hf1",
-		{ name: "氢氟酸 · 优先级 1", detail: "大化反 4 号 2,000 L、大化反 9 号 6,000 L，无条件直供" }
+		{ name: "氢氟酸 · 优先级 1", detail: "无条件优先回流氟碳-大化反-1号（氟化钐精矿 2,000 L、合成氟硅酸 6,000 L）" }
 	);
 	kit.line(
 		"ender",
@@ -966,9 +993,12 @@ export function bufferScene(): Scene {
 			[3, 0, 4]
 		],
 		"hf2",
-		{ name: "氢氟酸 · 优先级 2", detail: "工业电解机 6 号，余量 ≥ 32,000 L 才放行" }
+		{ name: "氢氟酸 · 优先级 2", detail: "跨线送电解-2号（ULV 8k / LV 16k 进仓），余量 ≥ 32,000 L 才放行" }
 	);
-	kit.box([3, 0, 5], "o_controller", "e6", { name: "工业电解机 6 号", detail: "只画 1 格示意，上面装机器控制覆盖板" });
+	kit.box([3, 0, 5], "o_fluid_in", "e2", {
+		name: "电解-2号 · HF 供液泵/进仓",
+		detail: "仅门控供液导管或泵（有红石信号才放行），严禁门控电解-2号控制器"
+	});
 	kit.line(
 		"redstone",
 		[
@@ -979,7 +1009,7 @@ export function bufferScene(): Scene {
 			[3, 1, 5]
 		],
 		"hfgate",
-		{ detail: "氢氟酸余量 ≥ 32,000 L 时放行工业电解机 6 号" }
+		{ detail: "氢氟酸余量 ≥ 32,000 L 时打开送电解-2号的供液管/泵（不控电解机本体）" }
 	);
 	return kit.scene();
 }

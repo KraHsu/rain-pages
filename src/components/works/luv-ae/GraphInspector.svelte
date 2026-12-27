@@ -79,6 +79,7 @@ let subnetStage = $derived(model.nodes.find(n => n.id === "subnet")?.stage ?? ""
 let subnet = $derived(db.stages[subnetStage]?.network.itemSubnet);
 let subnetCellCount = $derived(subnet?.cells?.length || (subnet?.incoming.length ? 1 : 0) + (subnet?.internal.length ? 1 : 0));
 let localInput = $derived(model.edges.find(e => e.kind === "subnet" && e.dst === node?.id));
+let localOutput = $derived(model.edges.find(e => e.kind === "subnet" && e.src === node?.id));
 let members = $derived(node?.general ? db.stages[node.id.split("-")[0]]?.network.parallel : undefined);
 /** The machine as built in game, with the hatches this stage needs. */
 let rig = $derived(node?.role === "machine" ? deviceRig(db, model, node) : undefined);
@@ -122,7 +123,7 @@ function sendersOf(ref: string, m: RareEarthIO): { text: string; href: string; v
 			return { text: peerLabel(e.src, e.target), href: url ? `#${url}` : "", via: subnetPath(db, e) ?? e.via };
 		});
 	for (const e of tr.bulk) {
-		if (e.target !== tr.nodes[ref]?.host || !e.items.some(i => db.routes.items[i].id === m.id)) continue;
+		if ((e.target !== tr.nodes[ref]?.host && e.target !== tr.nodes[ref]?.stage) || !e.items.some(i => db.routes.items[i].id === m.id)) continue;
 		const url = endpointUrl(db, e.source);
 		list.push({ text: e.source, href: url ? `#${url}` : "", via: subnetPath(db, e) ?? e.via });
 	}
@@ -181,7 +182,11 @@ function outputsOf(ref: string): TransportEdge[][] {
 				{#if edge.src === "subnet"}
 					{subnet.standalone && edge.dst === subnet.standalone ? "用子网 ME输出总线送入单方块。" : "用子网存储输入总线（ME）（GT 2718）精确选取上列物品。"} 数量为配方单批用量。
 				{:else}
-					{subnet.standalone && edge.src === subnet.standalone ? "用子网 ME输入总线从机器输出侧抽取。" : "本机全部固体经 1 只输出总线（ME）（GT 2710）返回子网（关闭缓存模式（Cache Mode）、Shift + 螺丝刀开启检查模式（Check Mode），控制器开启虚空保护（防溢出）），无需分输出槽。"}
+					{edge.src.includes("化学脱水机")
+						? "单方块化学脱水机 III（LuV GT 815，0 频道）自动弹出，经物品导管直入子网空白 ME接口。"
+						: subnet.standalone && edge.src === subnet.standalone
+							? "用子网 ME输入总线从机器输出侧抽取。"
+							: "本机全部固体经 1 只输出总线（ME）（GT 2710）返回子网（关闭缓存模式（Cache Mode）、Shift + 螺丝刀开启检查模式（Check Mode），控制器开启虚空保护（防溢出）），无需分输出槽。"}
 				{/if}
 			</p>
 		{:else if edge.src === "subnet" && subnet}
@@ -257,15 +262,21 @@ function outputsOf(ref: string): TransportEdge[][] {
 			<p class="text-xs font-mono text-accent">{record.stage === record.host ? "本环节工序" : `${record.stage} 专线 · 借用本机`} · {displayName(step.task)}</p>
 			<SetupBadge setup={step.setup} detailed={true} />
 			<p class="text-xs font-mono text-secondary">{record.device}</p>
-			{#if subnet}
+			{#if subnet && (localInput || localOutput || (subnet.standalone && node.id === subnet.standalone) || record.stage !== record.host)}
 				<div class="p-2.5 border-l-2 bg-background/70 text-xs leading-relaxed" data-kind="subnet" style="border-color: var(--wire);">
-					{#if subnet.standalone && node.id === subnet.standalone}
+					{#if record.stage !== record.host}
+						<p>跨线借用本机：由 {record.stage} 子网跨挂 1 只存储输入总线（ME）（GT 2718）选料，固体副产共用本机 {record.host} 子网输出总线（ME）（GT 2710）回送主网。</p>
+					{:else if subnet.standalone && node.id === subnet.standalone}
 						<p>子网 ME输出总线只送 {displayName(localInput?.label ?? "")}。从另一面的输出槽用 ME输入总线抽回全部产物。</p>
+					{:else if record.machine === "化学脱水机 III"}
+						<p>单方块化学脱水机 III（LuV GT 815，0 频道）：水合硝酸铵浆液经流体管道直入；硝酸铵粉自动弹出，经物品导管直入子网空白 ME接口，副产水直排流体回收。</p>
 					{:else}
 						{#if localInput && !reactorEntry}
 							<p>子网存储输入总线（ME）（GT 2718）选料 · {displayName(localInput.label)}</p>
 						{/if}
-						<p>全部固体用 1 只输出总线（ME）（GT 2710）回子网：关闭缓存模式（Cache Mode）、Shift + 螺丝刀开启检查模式（Check Mode），控制器开启虚空保护（防溢出）。</p>
+						{#if localOutput}
+							<p>全部固体用 1 只输出总线（ME）（GT 2710）回子网：关闭缓存模式（Cache Mode）、Shift + 螺丝刀开启检查模式（Check Mode），控制器开启虚空保护（防溢出）。</p>
+						{/if}
 						{#if busInputs.length && localInput && !reactorEntry}
 							<p>
 								{#if record.machine === "大型化学反应釜"}
@@ -410,14 +421,15 @@ function outputsOf(ref: string): TransportEdge[][] {
 				{#if subnetStage === MONO_STAGE}
 					<div>
 						<strong>为什么要留周转空间？</strong>
-						<p>大型化学反应釜 2 号每次从元件 2（主网回流粉）取 3 份二氧化铈粉。每批产出的 4 份氯化铈粉先存入元件 3（内部周转粉），攒够 8 份后同一台机器取回，配 3,000 L 草酸制成 5 份草酸铈粉再回存元件 3 等工业高炉 1 号取用。</p>
+						<p>大型化学反应釜 2 号每次从元件 2（主网回流粉，含氟碳线并入的二氧化铈粉）取 3 份二氧化铈粉。每批产出的 4 份氯化铈粉先存入元件 3（内部周转粉），攒够 8 份后同一台机器取回，配 3,000 L 草酸制成 5 份草酸铈粉再回存元件 3 等工业高炉 1 号（配主网碳粉）取用。</p>
 						<p class="mt-1 text-secondary">氧化铕（III）粉直回主网归仓；启用铕精炼时，大型化学反应釜 2 号再从主网另取。</p>
 					</div>
 				{:else if subnetStage === BAST_STAGE}
 					<div>
 						<strong>氟碳镧铈子网关键防堵要点</strong>
-						<p>工业高炉 3 号（子网氟化钐精粉 + 主网钙粉）与工业高炉 4 号（子网草酸铈粉 + 主网碳粉）须关闭输入分离；大型化学反应釜 6 号（子网氮化钐-铽混合物粉 + 主网铜粉）无输入分离开关。三台均保持主网与子网两只 GT 2718 同为 Fluix默认色且选料不重复。</p>
-						<p class="mt-1 text-secondary">硝酸铵粉配 ME标准发信器门控（≥ 256 份暂停真空干燥炉 1 号或埃克森美孚化工厂 1 号），12 种成品与副产直经只写 ME存储总线（优先级 +10）回送分拣主网。</p>
+						<p>工业高炉 2 号（子网氟化钐精粉 + 主网钙粉）须关闭输入分离且不放电路（防钙炼锭）；工业搅拌机 1 号须开启输入分离（离线 GT 70 虚拟 06 号 + 子网 GT 2718 虚拟 07 号）。</p>
+						<p class="mt-1">大型化学反应釜 1 号（子网 01 号 + 主网生硅粉/盐）与大型化学反应釜 2 号（子网氮化钐-铽混合物粉等 + 主网铜粉）无输入分离开关，保持主网与子网两只 GT 2718 同为 Fluix默认色且选料不重复。</p>
+						<p class="mt-1 text-secondary">硝酸铵粉配 ME标准发信器门控（≥ 256 份暂停化学脱水机 III 1 号或埃克森美孚化工厂 1 号），{subnet.outgoing.length} 种跨线与成品外送物直经只写 ME存储总线（优先级 +10）回送分拣主网。</p>
 					</div>
 				{/if}
 				<div>

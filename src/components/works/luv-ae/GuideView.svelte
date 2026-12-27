@@ -5,7 +5,7 @@ import BlockIcon from "./BlockIcon.svelte";
 import MonaziteStorage from "./MonaziteStorage.svelte";
 import ReactorWiring from "./ReactorWiring.svelte";
 import Scene3D from "./Scene3D.svelte";
-import { displayName, formatCount, type GraphsData, type TopologyData } from "$lib/luv-ae";
+import { MONO_STAGE, displayName, formatCount, type GraphsData, type TopologyData } from "$lib/luv-ae";
 import { structureBom, structureDef, type Scene, type StructureId } from "$lib/luv-ae-3d";
 import { rigScene, stageRigs, type DeviceRig } from "$lib/luv-ae-scenes";
 import { GUIDE_STEPS, GUIDE_TROUBLES, guideStep, parsePipes, pipesOf, readProgress, writeProgress, type GuideStep, type PipeRow } from "$lib/luv-ae-guide";
@@ -241,12 +241,12 @@ function showScene() {
 
 		{#if reactors.length && step.subnet}
 			<section aria-labelledby="guide-paint" class="flex flex-col gap-2">
-				<h3 id="guide-paint" class="guide-title">反应釜电路与染色</h3>
+				<h3 id="guide-paint" class="guide-title">{step.subnet === MONO_STAGE ? "反应釜电路与染色" : "复用设备电路与合料"}</h3>
 				<div class="guide-reactors">
 					{#each reactors as plan (plan.device)}
 						<div class="flex flex-col gap-2 p-3 border border-shadow">
 							<a href={`#guide/${step.id}/${plan.device}`} class="link font-bold text-sm" onclick={showScene}>{displayName(plan.device)}</a>
-							<ReactorWiring {plan} steps={db.mono.steps.filter(s => plan.groups.some(g => g.tasks.includes(s.line)))} />
+							<ReactorWiring {plan} steps={(step.subnet === MONO_STAGE ? db.mono.steps : db.bast.steps).filter(s => plan.groups.some(g => g.tasks.includes(s.line)))} />
 						</div>
 					{/each}
 				</div>

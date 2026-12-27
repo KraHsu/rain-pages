@@ -347,8 +347,16 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							{/if}
 							{#if !unitPart && db.stages[currentUnit].network.reactors}
 								<div class="flex flex-wrap gap-1.5 text-xs items-center">
-									<span class="text-secondary">同机回流与染色</span>
+									<span class="text-secondary">{currentUnit === MONO_STAGE ? "同机回流与染色" : "复用设备与电路分组"}</span>
 									{#each db.stages[currentUnit].network.reactors ?? [] as plan, i}
+										{@const deviceLabel = plan.device.replace(/^[^-]+-/, "").replace(/-(\d+)号$/, " $1 号")}
+										{@const circuitLabel =
+											plan.controller != null
+												? `${String(plan.controller).padStart(2, "0")} 号电路`
+												: plan.groups
+														.filter(g => g.circuit != null)
+														.map(g => `${g.paint !== "无色" ? `${g.paint[0]} ` : ""}${String(g.circuit).padStart(2, "0")}`)
+														.join(" / ")}
 										<a
 											href={`#unit/${currentUnit}/接线/${i + 1}`}
 											class="btn-tag text-xs"
@@ -359,7 +367,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 												if (route.param2 === "接线" && route.param3 === String(i + 1) && window.matchMedia("(max-width: 1023px)").matches) tick().then(() => asideEl?.scrollIntoView({ block: "start" }));
 											}}
 										>
-											大型化学反应釜 {i + 1} 号 · {plan.controller == null ? "红 14 / 蓝 12" : "01 号电路"}
+											{displayName(deviceLabel)} · {circuitLabel}
 										</a>
 									{/each}
 								</div>
@@ -379,7 +387,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 								pickedNode={pick && "node" in pick ? pick.node.id : ""}
 								pickedEdge={pick && "edge" in pick ? pick.index : -1}
 								onpick={next => (pick = next)}
-								hint={db.stages[currentUnit].network.itemSubnet ? "↻ 标记本机出液接回本机。点回流线查看每批用量，点反应釜查看喷色与洗漆，点子网枢纽查看分区存储与发信器门控。" : "同功能并机共用一个节点。ME接口只有一个去向时直接送入，分流时按箭头标注过滤。点 ME接口或连线查看物料明细。"}
+								hint={db.stages[currentUnit].network.itemSubnet ? "↻ 标记本机出液接回本机。点回流线查看每批用量，点多电路设备查看分组与电路，点子网枢纽查看分区存储与发信器门控。" : "同功能并机共用一个节点。ME接口只有一个去向时直接送入，分流时按箭头标注过滤。点 ME接口或连线查看物料明细。"}
 							/>
 
 							{#if unitRelatedOres.length > 0}
@@ -416,21 +424,14 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						</div>
 
 						<div class="p-4 sm:p-5 flex flex-col gap-3">
-							<p class="p-3 border-l-2 border-accent bg-block/50 text-xs text-secondary leading-relaxed">
-								跨环节分拣全部采用互斥规则，主网只写 ME存储总线优先级统一设为 0（修改或更换矿典过滤卡前，务必先断开主网侧线缆，配好后再接回）。锑、钍送<a class="link" href="#cards/过硫酸钠浸洗">过硫酸钠浸洗</a>；洗净的沥青铀、晶质铀、深渊铁、红石与钽铁矿，以及粉碎的稀土（I）矿石（磨磨离直取钇粉）改送<a
-									class="link"
-									href="#cards/末段粉碎"
-									>末段粉碎</a
-								>后由<a class="link" href="#cards/副粉离心">副粉离心</a>处理，其中沥青铀矿再经主网回流<a class="link" href="#cards/副粉离心">副粉离心</a>二次离心产晶质铀矿粉（×5/批），晶质铀矿粉保留在<a class="link" href="#cards/成品归仓">成品归仓</a>供合成特种陶瓷粉；粗铀-238 走常规主线；<a
-									class="link"
-									href="#cards/酸氢浸洗"
-									>酸氢浸洗</a
-								>共用氢、氢氟酸与氢氯酸三仓处理氟石（F）、铀滤渣粉与洗净的锂云母矿石（产氯化锂粉）；<a class="link" href="#cards/油砂处理">油砂处理</a>仅接粗油砂矿石；<a class="link" href="#cards/特殊处理">特殊处理</a>过滤洗净的方铅矿与闪锌矿矿石入 2 只独立箱供提铟；<a
-									class="link"
-									href="#cards/成品归仓"
-									>成品归仓</a
-								>同写入口另挂第 2 只只写 ME存储总线收末影粉末、火成岩与星尘。
-							</p>
+							<div class="p-3 border-l-2 border-accent bg-block/50 text-xs text-secondary leading-relaxed space-y-1">
+								<p>跨环节分拣全部采用互斥规则，主网只写 ME存储总线优先级统一设为 0（修改或更换矿典过滤卡前，务必先断开主网侧线缆，配好后再接回）。锑、钍送<a class="link" href="#cards/过硫酸钠浸洗">过硫酸钠浸洗</a>；粗铀-238 走常规主线。</p>
+								<p>洗净的沥青铀、晶质铀、深渊铁、红石与钽铁矿，以及粉碎的稀土（I/III）矿石（磨磨离取钇粉/铒粉）改送<a class="link" href="#cards/末段粉碎">末段粉碎</a>后由<a class="link" href="#cards/副粉离心">副粉离心</a>处理。</p>
+								<p>沥青铀矿再经主网回流<a class="link" href="#cards/副粉离心">副粉离心</a>二次离心产晶质铀矿粉（×5/批）并保留在<a class="link" href="#cards/成品归仓">成品归仓</a>供合成特种陶瓷粉；副粉离心同时兼担独居石氯甲烷与氟碳离心分铈/精矿。</p>
+								<p><a class="link" href="#cards/酸氢浸洗">酸氢浸洗</a>共用氢、氢氟酸与氢氯酸三仓处理氟石（F）、铀滤渣粉、洗净的锂云母矿石（产氯化锂粉）与氟碳镧铈稀土氧化物粉；<a class="link" href="#cards/油砂处理">油砂处理</a>仅接粗油砂矿石。</p>
+								<p><a class="link" href="#cards/电解">电解</a> 2 号统一接收独居石、方钍石、烧绿石与双稀土线共 8 种待电解粉；<a class="link" href="#cards/特殊处理">特殊处理</a>过滤洗净的方铅矿与闪锌矿矿石入 2 只独立箱供提铟。</p>
+								<p><a class="link" href="#cards/成品归仓">成品归仓</a>同写入口另挂第 2 只只写 ME存储总线收末影粉末、火成岩与星尘。</p>
+							</div>
 							<nav aria-label="矿典过滤卡索引" class="flex flex-wrap gap-1.5 pb-3 border-b border-dashed border-shadow">
 								{#each cardOrder as stageName (stageName)}
 									<a href={`#cards/${stageName}`} class="btn-tag text-xs font-mono" class:btn-tag-active={route.param1 === stageName}>{stageName}</a>
@@ -450,7 +451,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									{@render sharedRuleNote(stageName)}
 									{#if stageName === STOCK_STAGE}
 										<p class="text-xs text-secondary">
-											表达式接收成品粉、宝石、锭（含热锭，手动处理矿物直出锭可直接归仓）与粒，已明确排除 19 种需跨环节加工或二次离心的中间粉（含沥青铀矿与烧绿石粉）；晶质铀矿粉保留归仓，供后续合成特种陶瓷粉。另在同写入口 ME接口挂第 2 只只写 ME存储总线收 3 件无矿典物品。
+											表达式接收成品粉、宝石、锭（含热锭，手动处理矿物直出锭可直接归仓）与粒，已明确排除 28 种需跨环节加工或二次离心的中间粉（含独居石/氟碳镧铈跨线中间粉、沥青铀矿与烧绿石粉）；晶质铀矿粉保留归仓，供后续合成特种陶瓷粉。另在同写入口 ME接口挂第 2 只只写 ME存储总线收 3 件无矿典物品。
 										</p>
 									{/if}
 
@@ -537,7 +538,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						<h4 class="text-xs font-mono font-bold text-secondary">流体管道</h4>
 						<p class="text-xs text-secondary leading-relaxed">输出仓 → 对应流体的缓冲罐 → 目标输入仓。每种流体单独输送，回流管设单向。氯甲烷每批产 400 L，攒满 1,000 L 再电解。</p>
 						<h4 class="text-xs font-mono font-bold text-secondary">物品分拣</h4>
-						<p class="text-xs text-secondary leading-relaxed">跨环节物品统一经分拣主网，同种粉去向固定。成品归仓通过单独的只读 ME存储总线向主网开放 11 种配方固体。物品导管限环节内部使用，满仓在源端等待。</p>
+						<p class="text-xs text-secondary leading-relaxed">跨环节物品统一经分拣主网，同种粉去向固定。成品归仓通过单独的只读 ME存储总线向主网开放 {db.stages[STOCK_STAGE].network.readItems?.length ?? 11} 种配方固体。物品导管限环节内部使用，满仓在源端等待。</p>
 						<div class="flex flex-wrap gap-1.5">
 							<a href="#cards" class="btn-tag text-xs font-mono">复用矿典过滤卡</a>
 							<a href="#supply" class="btn-tag text-xs font-mono">所有外供</a>
@@ -685,7 +686,7 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 							<div class="flex flex-col gap-1.5">
 								<h4 class="text-xs font-mono font-bold text-secondary">稀土分离</h4>
 								{#each lineMeta.elements as [src, out, target]}
-									<a href={`#unit/${inspectorStage}/${target}`} class="px-2.5 py-2 border border-shadow bg-background hover:border-primary transition-colors flex items-center justify-between gap-2 text-xs">
+									<a href={target.startsWith("unit/") ? `#${target}` : `#unit/${inspectorStage}/${target}`} class="px-2.5 py-2 border border-shadow bg-background hover:border-primary transition-colors flex items-center justify-between gap-2 text-xs">
 										<span class="text-secondary">{src}</span>
 										<strong class="font-medium text-primary">→ {out}</strong>
 										<span class="font-mono text-link">↗</span>

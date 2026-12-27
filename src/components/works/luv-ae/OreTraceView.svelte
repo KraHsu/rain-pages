@@ -1,6 +1,7 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
 import {
+	BAST_STAGE,
 	ELECTRO_STAGE,
 	HUB_NAME,
 	INDIUM_STAGE,
@@ -144,6 +145,7 @@ function electroFor(item: RouteItem): RecipeBlock["electro"] {
 	if (item.to !== ELECTRO_STAGE) return;
 	for (const [stage, list] of [
 		[MONO_STAGE, db.mono.steps],
+		[BAST_STAGE, db.bast.steps],
 		[ELECTRO_STAGE, db.indium.steps]
 	] as const) {
 		for (const step of list) {
@@ -273,7 +275,7 @@ let trace = $derived.by(() => {
 	else if (["HardcoreEnderExpansion:end_powder:0", "HardcoreEnderExpansion:igneous_rock:0", "HardcoreEnderExpansion:stardust:0"].includes(current.id)) desc = "该物品无矿典标签，经成品归仓第 2 只只写 ME存储总线（3 件实物白名单）直接送入成品库存。";
 	else if (current.to === INDIUM_STAGE) desc = "经特殊处理矿典过滤卡直收至特殊处理子网（方铅矿、闪锌矿分箱存放），由大型化学反应釜 1 号子网 GT 2718 按 27∶9 合批提铟。";
 	else if (current.to === STOCK_STAGE) desc = draws.length ? "成品先归仓。接收工序按配方从库存取用，余量保留在仓内。" : "成品经 AE 主网送入成品库存。";
-	else if (current.to === ELECTRO_STAGE) desc = "待电解整粉经 AE 主网统一送到电解 2 号（独居石粉、方钍石粉与独居石线共用同一台）。";
+	else if (current.to === ELECTRO_STAGE) desc = "待电解整粉经 AE 主网统一送到电解 2 号（独居石、方钍石、烧绿石、氧化铈（III）、氧化铕、氧化钕、氯化镧、硝酸铽 8 种粉共用同一台）。";
 	else if (rareStage) desc = RARE_LINES[rareStage].desc.主线;
 	else if (rawEntry?.tag === "rawOreRedstone") desc = "洗净的红石矿石跳过热力离心。粉碎和副粉离心均可获得稀土。";
 	else if (rawEntry?.tag === "rawOreLepidolite" || current.tag === "crushedPurifiedLepidolite") desc = "洗净的锂云母矿石送酸氢浸洗，用氢氯酸（1,000 L/份）浸洗产氯化锂粉、冰晶石粉与岩盐（各 80%）直归成品仓。";

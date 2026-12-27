@@ -363,7 +363,7 @@ export const STRUCTURES = {
 		face: ["f_ebf"],
 		fixed: { m: "muffler" },
 		muffler: true,
-		note: "消声仓固定在顶层正中。一氧化碳等气体副产只能从顶层的输出仓引出，其余仓室全在底层。"
+		note: "消声仓固定在顶层正中。顶层与底层均可装流体输出仓（如一氧化碳、氟、氟化钙），其余仓室装在底层。"
 	},
 	freezer: {
 		name: "真空冷冻机",
@@ -497,7 +497,7 @@ export const STRUCTURES = {
 		},
 		casing: "steel",
 		face: ["f_chemplant"],
-		note: "7×7×7。外壳用脱氧钢机械方块就够本线使用，机械方块、线圈与管道各自必须同级。"
+		note: "7×7×7。外壳用脱氧钢机械方块即够本线使用；内部 57 块分级机械方块同步限制全部 5 类仓室等级上限（LV 机械方块须配 ≤LV 仓与 2× LV 能源仓）。"
 	},
 	extractor: {
 		name: "进阶流体提取机 II",
@@ -516,6 +516,15 @@ export const STRUCTURES = {
 		casing: "hullIv",
 		face: ["f_heater"],
 		note: "IV 单方块机器。单方块不装仓室，直接在机身侧面接流体管道。"
+	},
+	chemicalDehydrator: {
+		name: "化学脱水机 III",
+		meta: 815,
+		layers: [["~"]],
+		chars: {},
+		casing: "hullIv",
+		face: ["f_dehydrator"],
+		note: "LuV 单方块机器（经济备选 IV 化学脱水机 II GT 814）。单方块不装仓室，实体格放 08 号电路，产物自动弹出进子网空白 ME接口，水直排流体回收。"
 	}
 } satisfies Record<string, StructureDef>;
 

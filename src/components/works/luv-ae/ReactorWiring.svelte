@@ -39,7 +39,7 @@ const number = (value: number) => String(value).padStart(2, "0");
 		{/each}
 	</ul>
 	<details class="text-secondary">
-		<summary class="text-link cursor-pointer">{plan.controller == null ? "喷色、洗漆与出液分流" : "电路、首充与铕精炼开关"}</summary>
+		<summary class="text-link cursor-pointer">{plan.groups.some(g => g.paint !== "无色") ? "喷色、洗漆与出液分流" : plan.groups.some(g => g.optional) ? "电路、首充与铕精炼开关" : plan.controller == null ? "输入分离与双电路说明" : "电路、同机回流与防堵说明"}</summary>
 		{#each plan.notes as note}
 			<p class="mt-1.5">{displayName(note)}</p>
 		{/each}

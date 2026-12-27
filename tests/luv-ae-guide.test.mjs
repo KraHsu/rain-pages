@@ -1,10 +1,20 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
-import { BLOCKS, HATCHES, STRUCTURES, placeHatches, serviceHatches, structureBom, textureLayers } from "../src/lib/luv-ae-3d.ts";
+import {
+	BLOCKS,
+	HATCHES,
+	STRUCTURES,
+	placeHatches,
+	serviceHatches,
+	structureBom,
+	structureOf,
+	structureSize,
+	textureLayers
+} from "../src/lib/luv-ae-3d.ts";
 import { GUIDE_STEPS, parsePipes, pipesOf } from "../src/lib/luv-ae-guide.ts";
 import { buildQuads } from "../src/lib/luv-ae-mesh.ts";
-import { rigScene, stageRigs } from "../src/lib/luv-ae-scenes.ts";
+import { hubScene, rigScene, stageRigs } from "../src/lib/luv-ae-scenes.ts";
 import { parseHash } from "../src/lib/luv-ae.ts";
 
 const dir = new URL("../public/works/luv-ae/", import.meta.url);
@@ -26,6 +36,13 @@ test("结构方块数与施工手册一致", () => {
 	assert.equal(count("thermal", "solenoid"), 6);
 	assert.equal(count("lcr", "coil"), 1);
 	assert.equal(count("ebf", "coil"), 16);
+	assert.equal(structureOf("化学脱水机 III"), "chemicalDehydrator");
+	assert.equal(STRUCTURES.chemicalDehydrator.meta, 815);
+	assert.equal(STRUCTURES.chemicalDehydrator.casing, "hullIv");
+	assert.deepEqual(structureSize("chemicalDehydrator"), { width: 1, height: 1, depth: 1 });
+	assert.deepEqual(structureBom("chemicalDehydrator"), []);
+	assert.ok(STRUCTURES.ebf.note.includes("顶层与底层均可装流体输出仓"));
+	assert.ok(STRUCTURES.chemplant.note.includes("57 块分级机械方块"));
 });
 
 test("每台设备的仓室都能放进合法位置", () => {
@@ -36,9 +53,18 @@ test("每台设备的仓室都能放进合法位置", () => {
 		assert.deepEqual(left, [], rig.device);
 		assert.equal(new Set(placed.map(h => h.pos.join())).size, placed.length, rig.device);
 	}
-	assert.equal(rigsOf("氟碳镧铈矿处理").length, 35);
+	const bastRigs = rigsOf("氟碳镧铈矿处理");
+	assert.equal(bastRigs.length, 10);
 	assert.equal(rigsOf("独居石处理").length, 8);
-	assert.ok(machines >= 60);
+	assert.equal(machines, 43);
+	const ebf1 = bastRigs.find(r => r.device === "氟碳镧铈矿处理-工业高炉-1号");
+	assert.ok(ebf1?.hatches.some(h => h.kind === "fluidOut" && h.top && h.label?.includes("氟")));
+	const lcr1 = bastRigs.find(r => r.device === "氟碳镧铈矿处理-大型化学反应釜-1号");
+	assert.equal(lcr1.hatches.length + serviceHatches(lcr1.structure).length, 13);
+	const lcr2 = bastRigs.find(r => r.device === "氟碳镧铈矿处理-大型化学反应釜-2号");
+	assert.equal(lcr2.hatches.length + serviceHatches(lcr2.structure).length, 9);
+	const digester = rigsOf("独居石处理").find(r => r.device === "独居石处理-煮解池-1号");
+	assert.equal(digester.hatches.length + serviceHatches(digester.structure).length, 9);
 });
 
 test("子网总线数量与手册一致", () => {
@@ -47,55 +73,86 @@ test("子网总线数量与手册一致", () => {
 	assert.equal(buses("独居石处理", "meOut"), 8);
 	assert.equal(buses("独居石处理", "meIn", "子网"), 6);
 	assert.equal(buses("独居石处理", "meIn", "主网"), 4);
-	assert.equal(buses("氟碳镧铈矿处理", "meOut"), 24);
-	assert.equal(buses("氟碳镧铈矿处理", "meIn", "子网"), 19);
-	assert.equal(buses("氟碳镧铈矿处理", "meIn", "主网"), 6);
+	assert.equal(buses("独居石处理", "meIn", "氟碳子网"), 1);
+	assert.equal(buses("氟碳镧铈矿处理", "meOut"), 6);
+	assert.equal(buses("氟碳镧铈矿处理", "meIn", "子网"), 5);
+	assert.equal(buses("氟碳镧铈矿处理", "meIn", "子网") + buses("独居石处理", "meIn", "氟碳子网"), 6);
+	assert.equal(buses("氟碳镧铈矿处理", "meIn", "主网"), 4);
+	assert.equal(buses("氟碳镧铈矿处理", "itemIn"), 1);
 	assert.equal(buses("特殊处理", "meIn", "子网"), 1);
 	assert.equal(buses("特殊处理", "meIn", "主网"), 1);
 	assert.equal(buses("特殊处理", "meOut"), 1);
+
+	const mainStockBuses = stages.reduce((sum, s) => sum + buses(s, "meIn", "主网"), 0);
+	assert.equal(mainStockBuses, 11);
+	const hub = hubScene();
+	assert.ok(hub.parts.find(p => p.key === "controller")?.detail?.includes("已用 50"));
+	assert.ok(hub.parts.find(p => p.key === "face2")?.detail?.includes("11 频道，接 11 只主网 GT 2718"));
+
+	const digester = rigsOf("独居石处理").find(r => r.device === "独居石处理-煮解池-1号");
+	assert.ok(
+		digester?.hatches.some(h => h.kind === "meIn" && h.name?.startsWith("氟碳子网") && h.label?.includes("粉碎的氟碳镧铈矿矿石")),
+		"独居石煮解池 1 号应跨挂氟碳子网 GT 2718（粉碎的氟碳镧铈矿矿石）"
+	);
+	assert.ok(digester?.hatches.some(h => h.kind === "fluidOut" && h.label?.includes("氟碳镧铈稀土浊溶液")));
+
 	const electro2 = rigsOf("电解").find(r => r.device === "电解-工业电解机-2号");
 	const electro2Bus = electro2?.hatches.find(h => h.kind === "meIn");
-	assert.ok(electro2Bus?.label?.includes("烧绿石粉"), "电解 2 号 3D 子网 GT 2718 应包含烧绿石粉");
+	for (const item of ["独居石粉", "方钍石粉", "氧化铈（III）粉", "氧化铕粉", "烧绿石粉", "氯化镧粉", "氧化钕粉", "硝酸铽粉"]) {
+		assert.ok(electro2Bus?.label?.includes(item), `电解 2 号 3D 子网 GT 2718 缺少 ${item}`);
+	}
+	const electro2In = electro2?.hatches.filter(h => h.kind === "fluidIn").map(h => h.label) ?? [];
+	for (const f of ["氯甲烷", "氟化钙", "氢氟酸"]) assert.ok(electro2In.includes(f), `电解 2 号缺少输入仓 ${f}`);
+	const electro2Out = electro2?.hatches.filter(h => h.kind === "fluidOut").map(h => h.label) ?? [];
+	for (const f of ["氧", "氢", "氯", "氟", "氮"]) assert.ok(electro2Out.includes(f), `电解 2 号缺少输出仓 ${f}`);
+
 	const acidBathRig = rigsOf("酸氢浸洗").find(r => r.device === "酸氢浸洗-工业化学浸洗机-1号");
 	const acidBus = acidBathRig?.hatches.find(h => h.kind === "meIn");
-	for (const item of ["粉碎的氟石（F）矿石", "洗净的锂云母矿石", "铀滤渣粉"]) {
+	for (const item of ["粉碎的氟石（F）矿石", "洗净的锂云母矿石", "铀滤渣粉", "氟碳镧铈稀土氧化物粉"]) {
 		assert.ok(acidBus?.label?.includes(item), `酸氢浸洗 3D GT 2718 缺少 ${item}`);
 	}
 	const acidFluids = acidBathRig?.hatches.filter(h => h.kind === "fluidIn").map(h => h.label) ?? [];
+	assert.equal(acidFluids.length, 3);
 	for (const f of ["氢", "氢氯酸", "氢氟酸"]) {
 		assert.ok(acidFluids.includes(f), `酸氢浸洗 3D 输入仓缺少 ${f}`);
 	}
+
+	const sifter1 = rigsOf("筛矿").find(r => r.device === "筛矿-工业筛选机-1号");
+	assert.ok(sifter1?.hatches.some(h => h.kind === "fluidIn" && h.label?.includes("稀释氟碳镧铈泥浆")));
+	assert.ok(sifter1?.hatches.some(h => h.kind === "fluidOut" && h.label?.includes("过滤氟碳镧铈泥浆")));
+
+	const centrifuge1 = rigsOf("副粉离心").find(r => r.device === "副粉离心-工业离心机-1号");
+	const centrifugeManualBus = centrifuge1?.hatches.find(h => h.kind === "meIn" && h.name?.includes("GT 2718"));
+	assert.ok(centrifugeManualBus?.label?.includes("氧化铈稀土氧化物粉"));
+	assert.ok(centrifuge1?.hatches.some(h => h.kind === "fluidIn" && h.label?.includes("氟碳镧铈罕土氧化物悬浊液")));
+	assert.ok(centrifuge1?.hatches.some(h => h.kind === "fluidOut" && h.label?.includes("稀释丙酮")));
 });
 
-test("全站 19 台需编程电路多方块在 3D 清单中均准确标出电路号与设号方式", () => {
+test("全站 14 台需编程电路设备在 3D 清单中均准确标出电路号与设号方式", () => {
 	const byDevice = new Map(stages.flatMap(rigsOf).map(r => [r.device, r]));
 	const painted = "独居石处理-大型化学反应釜-1号";
+	const separated = "氟碳镧铈矿处理-工业搅拌机-1号";
 	const busSingle = [
 		["独居石处理-大型化学反应釜-2号", "01"],
 		["过硫酸钠浸洗-大型化学反应釜-1号", "07"],
 		["过硫酸钠浸洗-大型化学反应釜-2号", "09"],
 		["独居石处理-溶解罐-1号", "09"],
-		["氟碳镧铈矿处理-工业高炉-2号", "01"],
-		["氟碳镧铈矿处理-工业搅拌机-2号", "07"],
-		["氟碳镧铈矿处理-大型化学反应釜-4号", "01"],
-		["氟碳镧铈矿处理-大型化学反应釜-8号", "01"],
+		["氟碳镧铈矿处理-工业高炉-1号", "01"],
+		["氟碳镧铈矿处理-大型化学反应釜-1号", "01"],
 		["特殊处理-大型化学反应釜-1号", "08"],
 		["特殊处理-大型化学反应釜-2号", "09"]
 	];
 	const pureFluid = [
 		["过硫酸钠浸洗-工业电解机-1号", "01"],
 		["氟碳镧铈矿处理-石油裂化机-1号", "01"],
-		["氟碳镧铈矿处理-工业搅拌机-1号", "06"],
-		["氟碳镧铈矿处理-工业高炉-1号", "01"],
-		["氟碳镧铈矿处理-大型化学反应釜-11号", "01"],
-		["氟碳镧铈矿处理-埃克森美孚化工厂-1号", "21"],
-		["氟碳镧铈矿处理-真空干燥炉-1号", "08"],
-		["氟碳镧铈矿处理-大型化学反应釜-12号", "01"]
+		["氟碳镧铈矿处理-埃克森美孚化工厂-1号", "21"]
 	];
-	const expected = [painted, ...busSingle.map(([d]) => d), ...pureFluid.map(([d]) => d)];
-	assert.equal(expected.length, 19);
+	const singleBlock = [["氟碳镧铈矿处理-化学脱水机 III-1号", "08"]];
+	const expected = [painted, separated, ...busSingle.map(([d]) => d), ...pureFluid.map(([d]) => d), ...singleBlock.map(([d]) => d)];
+	assert.equal(expected.length, 14);
 	const withCircuit = [...byDevice.values()].filter(r => r.controllerDetail).map(r => r.device);
 	assert.deepEqual(withCircuit.sort(), [...expected].sort());
+	assert.equal(byDevice.get("氟碳镧铈矿处理-工业高炉-2号")?.controllerDetail, undefined);
 
 	// 1 台喷色多电路
 	const paintedScene = rigScene(byDevice.get(painted));
@@ -104,7 +161,15 @@ test("全站 19 台需编程电路多方块在 3D 清单中均准确标出电路
 	assert.ok(paintedScene.parts.some(p => p.paint === "红色" && p.detail?.includes("虚拟电路 14 号")));
 	assert.ok(paintedScene.parts.some(p => p.paint === "蓝色" && p.detail?.includes("虚拟电路 12 号")));
 
-	// 10 台带 GT 2718 单电路（含独居石处理-大型化学反应釜-2号）
+	// 1 台输入分离无色双电路（氟碳搅拌机 1 号）
+	const sepScene = rigScene(byDevice.get(separated));
+	const sepCtrl = sepScene.parts.find(p => p.key === "controller");
+	assert.ok(sepCtrl?.detail?.includes("控制器格留空") && sepCtrl.detail.includes("开启输入分离") && sepCtrl.detail.includes("无色 06 / 07"));
+	assert.ok(sepScene.parts.some(p => p.name.includes("GT 70") && p.detail?.includes("虚拟电路 06 号")));
+	assert.ok(sepScene.parts.some(p => p.name.includes("GT 2718") && p.detail?.includes("虚拟电路 07 号")));
+	assert.ok(!sepScene.parts.some(p => p.paint === "红色" || p.paint === "蓝色"));
+
+	// 8 台带 GT 2718 单电路（含独居石处理-大型化学反应釜-2号、氟碳-大型化学反应釜-1号）
 	for (const [device, nn] of busSingle) {
 		const scene = rigScene(byDevice.get(device));
 		const ctrl = scene.parts.find(p => p.key === "controller");
@@ -120,13 +185,26 @@ test("全站 19 台需编程电路多方块在 3D 清单中均准确标出电路
 		p => p.key.startsWith("hatch:") && p.detail?.includes("虚拟电路 01 号")
 	);
 	assert.ok(r2Bus?.name.startsWith("子网") && r2Bus.detail.includes("二氧化铈粉"));
+	const bastR1Bus = rigScene(byDevice.get("氟碳镧铈矿处理-大型化学反应釜-1号")).parts.find(
+		p => p.key.startsWith("hatch:") && p.detail?.includes("虚拟电路 01 号")
+	);
+	assert.ok(bastR1Bus?.name.startsWith("子网") && bastR1Bus.detail.includes("湿稀土氧化物粉") && bastR1Bus.detail.includes("钐稀土精粉"));
 
-	// 8 台纯流体无输入总线单电路
+	// 3 台纯流体无输入总线单电路多方块
 	for (const [device, nn] of pureFluid) {
 		const rig = byDevice.get(device);
 		assert.ok(!rig.hatches.some(h => h.kind === "meIn" || h.kind === "itemIn"), device);
 		const ctrl = rigScene(rig).parts.find(p => p.key === "controller");
 		assert.ok(ctrl?.detail?.includes(`控制器物品格放实体编程电路 ${nn} 号`) && ctrl.detail.includes("GT 70"), device);
+	}
+
+	// 1 台单方块物理电路机（化学脱水机 III GT 815）
+	for (const [device, nn] of singleBlock) {
+		const rig = byDevice.get(device);
+		assert.equal(rig.structure, "chemicalDehydrator", device);
+		assert.equal(rig.hatches.length, 0, device);
+		const ctrl = rigScene(rig).parts.find(p => p.key === "controller");
+		assert.ok(ctrl?.detail?.includes("GT 815") && ctrl.detail.includes(`实体编程电路 ${nn} 号`) && ctrl.detail.includes("0 AE 频道"), device);
 	}
 });
 
@@ -217,6 +295,11 @@ test("总线、终端、发信器、石英纤维、覆盖板与比较器按游�
 	const buffers = sceneOf("bastnasite/buffers");
 	assert.deepEqual(shapes(buffers, "hfcover"), [[16, 1]]);
 	assert.equal(boxesWith(buffers, "ae_covered").length, 0);
+	assert.ok(buffers.parts.find(p => p.key === "hf")?.detail?.includes("≥ 64,000 L"));
+	assert.ok(buffers.parts.find(p => p.key === "hfcover")?.detail?.includes("32,000 L"));
+	assert.ok(buffers.parts.find(p => p.key === "hfcover")?.detail?.includes("严禁门控控制器"));
+	assert.ok(buffers.parts.find(p => p.key === "e2")?.detail?.includes("严禁门控电解-2号控制器"));
+	assert.ok(buffers.parts.find(p => p.key === "hfgate")?.detail?.includes("不控电解机本体"));
 });
 
 test("管身贴图沿管子走向，任何方向都一样", () => {
@@ -248,7 +331,7 @@ test("教程覆盖全部环节，任务编号唯一，链接与规则有效", ()
 
 test("流体接线表逐行解析，教程各步合计覆盖全部设备管道", () => {
 	const pipes = parsePipes(read("fluid-pipes.csv"));
-	assert.equal(pipes.length, 104);
+	assert.equal(pipes.length, 94);
 	const shown = new Set(GUIDE_STEPS.flatMap(s => pipesOf(s, pipes)));
 	assert.equal(shown.size, pipes.length);
 	for (const pipe of pipes) assert.ok(shown.has(pipe), `${pipe.from} → ${pipe.to}`);

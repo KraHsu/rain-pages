@@ -1,6 +1,6 @@
 <script lang="ts">
 import SetupBadge from "./SetupBadge.svelte";
-import { BAST_STAGE, RARE_LINES, deviceUrl, displayName, formatDose, formatIoAmount, getRareSection, subnetPath, transportRef, type RareEarthFlow, type RareEarthStep, type TopologyData, type SupplyEdge } from "$lib/luv-ae";
+import { BAST_STAGE, RARE_LINES, deviceUrl, displayName, formatDose, formatIoAmount, getRareSection, subnetPath, transportRef, type RareEarthFlow, type RareEarthIO, type RareEarthStep, type TopologyData, type SupplyEdge, type TransportNode } from "$lib/luv-ae";
 
 interface Props {
 	stageName: string;
@@ -46,6 +46,20 @@ function deviceOf(step: RareEarthStep) {
 	return node ? { ref, node, href: `#${deviceUrl(db, ref)}`, borrowed: node.host !== stageName } : undefined;
 }
 
+function crossTargets(step: RareEarthStep, io: RareEarthIO): TransportNode[] {
+	const ref = transportRef(stageName, step.line);
+	const seen = new Set<string>();
+	const list: TransportNode[] = [];
+	for (const e of db.transport.edges) {
+		if (e.src !== ref || e.id !== io.id) continue;
+		const node = db.transport.nodes[e.dst];
+		if (!node || node.stage === stageName || seen.has(e.dst)) continue;
+		seen.add(e.dst);
+		list.push(node);
+	}
+	return list;
+}
+
 function phaseGroups() {
 	return flow.groups
 		.filter(g => {
@@ -66,6 +80,7 @@ function phaseGroups() {
 			);
 
 			const exits = new Map<string, { target: RareEarthStep; names: Set<string> }>();
+			const crossExits = new Map<string, { node: TransportNode; names: Set<string> }>();
 			const stock = new Set<string>();
 			const recovered = new Set<string>();
 
@@ -73,7 +88,15 @@ function phaseGroups() {
 				for (const o of u.outputs) {
 					const targets = o.targets ?? [];
 					if (!targets.length) {
-						if (o.fluid) recovered.add(o.name);
+						const cross = crossTargets(u, o);
+						if (cross.length) {
+							for (const node of cross) {
+								const key = `${node.stage}/${node.url}`;
+								const entry = crossExits.get(key) ?? { node, names: new Set<string>() };
+								entry.names.add(o.name);
+								crossExits.set(key, entry);
+							}
+						} else if (o.fluid) recovered.add(o.name);
 						else stock.add(o.name);
 					}
 					for (const tLine of targets) {
@@ -87,6 +110,7 @@ function phaseGroups() {
 			}
 
 			const outgoing = Array.from(exits.values()).sort((a, b) => Number(isMainStep(b.target)) - Number(isMainStep(a.target)));
+			const crossOutgoing = Array.from(crossExits.values());
 			const feedsPerStep: SupplyEdge[][] = steps.map(r => stageEdges.filter(e => e.line === r.line));
 			const lastFeedIdx = feedsPerStep.findLastIndex(es => es.length > 0);
 
@@ -97,6 +121,7 @@ function phaseGroups() {
 				stock: Array.from(stock),
 				recovered: Array.from(recovered),
 				outgoing,
+				crossOutgoing,
 				feedsPerStep,
 				lastFeedIdx
 			};
@@ -132,6 +157,7 @@ $effect(() => {
 		{@const targets = Array.from(new Set(o.targets ?? []))
 			.map(l => stepByLine.get(l))
 			.filter((t): t is RareEarthStep => Boolean(t))}
+		{@const cross = targets.length ? [] : crossTargets(step, o)}
 		<p class="font-mono text-secondary">
 			{formatIoAmount(o)} →
 			{#if route}
@@ -147,6 +173,13 @@ $effect(() => {
 					{:else}
 						<a href={jumpHref(t)} class="text-link link">{displayName(t.task)}</a>
 					{/if}
+				{/each}
+			{:else if cross.length > 0}
+				{#each cross as t, ti}
+					{#if ti > 0}
+						、
+					{/if}
+					<a href={`#${t.url}`} class="text-link link">{t.stage} · {displayName(t.task)}</a>
 				{/each}
 			{:else}
 				{o.fluid ? "流体回收" : "成品归仓"}
@@ -285,10 +318,13 @@ $effect(() => {
 					</p>
 				{/if}
 
-				{#if group.outgoing.length > 0}
+				{#if group.outgoing.length > 0 || group.crossOutgoing.length > 0}
 					<div class="flex flex-wrap gap-1.5">
 						{#each group.outgoing as ex}
 							<a href={jumpHref(ex.target)} class="btn-tag text-xs font-mono"> {Array.from(ex.names).map(displayName).join("、")} → {ex.target.group}{ex.target.mode === "扩展" ? "（可选）" : ""} </a>
+						{/each}
+						{#each group.crossOutgoing as ex}
+							<a href={`#${ex.node.url}`} class="btn-tag text-xs font-mono"> {Array.from(ex.names).map(displayName).join("、")} → {ex.node.stage} · {displayName(ex.node.task)} </a>
 						{/each}
 					</div>
 				{/if}

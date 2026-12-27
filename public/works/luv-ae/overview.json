@@ -147,7 +147,7 @@
       "id": "acidbath",
       "type": "backend",
       "label": "酸氢浸洗",
-      "sublabel": "氢 / HF / HCl · 氟石、铀滤渣、锂云母",
+      "sublabel": "氢 / HF / HCl · 氟石、锂云母、铀滤渣、氟碳",
       "pos": [
         30,
         50
@@ -175,7 +175,7 @@
       "id": "electrolysis",
       "type": "backend",
       "label": "共用电解",
-      "sublabel": "主网送入独居石、方钍石、烧绿石等 5 粉",
+      "sublabel": "主网送入独居石、方钍石、烧绿石等 8 粉",
       "pos": [
         671,
         50
@@ -189,7 +189,7 @@
       "id": "centrifuge",
       "type": "backend",
       "label": "副粉离心",
-      "sublabel": "每 4 份饱和独居石稀土粉产 400 L 氯甲烷",
+      "sublabel": "独居石产氯甲烷 · 氟碳分铈与精矿",
       "pos": [
         994,
         50
@@ -275,7 +275,7 @@
       "to": "acidbath",
       "fromSide": "top",
       "toSide": "bottom",
-      "label": "氟石、铀滤渣、洗净锂云母"
+      "label": "氟石、锂云母、铀滤渣与氟碳"
     },
     {
       "id": "ore-draw",
