@@ -82,9 +82,11 @@ function phaseGroups() {
 			const exits = new Map<string, { target: RareEarthStep; names: Set<string> }>();
 			const crossExits = new Map<string, { node: TransportNode; names: Set<string> }>();
 			const stock = new Set<string>();
+			const trashed = new Set<string>();
 			const recovered = new Set<string>();
 
 			for (const u of steps) {
+				const ref = transportRef(stageName, u.line);
 				for (const o of u.outputs) {
 					const targets = o.targets ?? [];
 					if (!targets.length) {
@@ -97,6 +99,7 @@ function phaseGroups() {
 								crossExits.set(key, entry);
 							}
 						} else if (o.fluid) recovered.add(o.name);
+						else if (db.transport.edges.some(e => e.src === ref && e.id === o.id && e.target === "垃圾桶")) trashed.add(o.name);
 						else stock.add(o.name);
 					}
 					for (const tLine of targets) {
@@ -119,6 +122,7 @@ function phaseGroups() {
 				steps,
 				upstream,
 				stock: Array.from(stock),
+				trashed: Array.from(trashed),
 				recovered: Array.from(recovered),
 				outgoing,
 				crossOutgoing,
@@ -181,6 +185,8 @@ $effect(() => {
 					{/if}
 					<a href={`#${t.url}`} class="text-link link">{t.stage} · {displayName(t.task)}</a>
 				{/each}
+			{:else if !o.fluid && db.transport.edges.some(e => e.src === transportRef(stageName, step.line) && e.id === o.id && e.target === "垃圾桶")}
+				<a href="#unit/垃圾桶" class="text-link link">垃圾桶</a>
 			{:else}
 				{o.fluid ? "流体回收" : "成品归仓"}
 			{/if}
@@ -309,6 +315,12 @@ $effect(() => {
 				{#if group.stock.length > 0}
 					<p class="text-xs text-secondary">
 						<span class="font-mono text-primary">归仓：</span>{group.stock.map(displayName).join("、")}
+					</p>
+				{/if}
+
+				{#if group.trashed.length > 0}
+					<p class="text-xs text-secondary">
+						<span class="font-mono text-primary">销毁（垃圾桶）：</span>{group.trashed.map(displayName).join("、")}
 					</p>
 				{/if}
 

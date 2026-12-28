@@ -3,16 +3,16 @@
 实物白名单使用 GTNH 2.9.0 简体中文显示名。矿典表达式仍按英文矿典名匹配。
 
 所有入口优先级保持默认 0，存储总线设为只写。编辑矿典过滤卡前必须先断开该 ME存储总线（语法错误或留空会退化为全部接收）。
-成品归仓除矿典过滤卡外，同侧空白 ME接口另挂第 2 只主网只写 ME存储总线（优先级 0，精确实物白名单收末影粉末、火成岩、星尘 3 件无矿典实物）；仅成品归仓另设只读口按需取料，精确选物见文末。特殊处理直接按矿典过滤卡收洗净的方铅矿矿石与洗净的闪锌矿矿石；洗净的锂云母矿石进入酸氢浸洗用氢氯酸浸出氯化锂粉；粉碎的稀土（I/III）矿石直走末段粉碎 → 副粉离心（磨磨离分别取钇粉/铒粉）。异常检查留在投料缓冲箱，不挂无过滤存储总线。禁止为满仓物品设置第二条去向。
+成品归仓除矿典过滤卡外，同侧空白 ME接口另挂第 2 只主网只写 ME存储总线（优先级 0，精确实物白名单收末影粉末、火成岩、星尘 3 件无矿典实物）；仅成品归仓另设只读口按需取料，精确选物见文末。垃圾桶直挂单只主网只写 ME存储总线（矿典过滤卡销毁金红石粉与钛铁矿粉，免子网、占主网 1 频道）。特殊处理直接按矿典过滤卡收洗净的方铅矿矿石与洗净的闪锌矿矿石；粉碎的铁矿石走过硫酸钠浸洗（70% 副产镍粉）；洗净的锂云母矿石进入酸氢浸洗用氢氯酸浸出氯化锂粉；洗净的镍矿石走末段粉碎 → 副粉离心（磨洗磨离取铂金属粉）；洗净的锡矿石进筛矿（35% 副产锆粉）；石英岩与紫水晶筛矿晶体回末段粉碎磨粉；红锆石粉进电解产锆粉；粉碎的稀土（I/III）矿石直走末段粉碎 → 副粉离心（磨磨离分别取钇粉/铒粉）。异常检查留在投料缓冲箱，不挂无过滤存储总线。禁止为满仓物品设置第二条去向。
 
 初段粉碎  ·  矿典正则匹配
 ^(?:ore(?!Any|.*Oilsands$|Runite$|Debris$|HeeInstabilityOrb$)|rawOre(?!Any|(?:Ammonia|CarbonDioxide|Hydrogen|Methane|Nitrogen|Oilsands|Oxygen|Runite|SulfurDioxide)$))[A-Z][A-Za-z0-9_-]*$
 
 蒸馏水洗  ·  矿典正则匹配
-^crushed(?!Any|Purified|Centrifuged|(?:Antimony|Bastnasite|FluoriteF|Monazite|PineMaterial|Quartzite|RareEarth(?:I|III)|Runite|Stibnite|Thorium)$)[A-Z][A-Za-z0-9_-]*$
+^crushed(?!Any|Purified|Centrifuged|(?:Antimony|Bastnasite|FluoriteF|Iron|Monazite|PineMaterial|Quartzite|RareEarth(?:I|III)|Runite|Stibnite|Thorium)$)[A-Z][A-Za-z0-9_-]*$
 
 过硫酸钠浸洗  ·  矿典正则匹配
-^crushed(?:Antimony|Quartzite|Stibnite|Thorium)$|^(?:dustMonaziteRareEarthFiltrate)$
+^crushed(?:Antimony|Iron|Quartzite|Stibnite|Thorium)$|^(?:dustMonaziteRareEarthFiltrate)$
 
 酸氢浸洗  ·  矿典正则匹配
 ^crushed(?:FluoriteF)$|^crushedPurified(?:Lepidolite)$|^(?:dustUraniumFiltrate|dustBastnasiteRareEarthOxides)$
@@ -30,23 +30,26 @@
 ^rawOre(?:Ammonia|CarbonDioxide|Hydrogen|Methane|Nitrogen|Oxygen|SulfurDioxide)$
 
 热力离心  ·  矿典正则匹配
-^crushedPurified(?!Any|(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|DeepIron|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|Galena|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|Lepidolite|NetherStar|Olenite|Olivine|Opal|Orundum|Pitchblende|Prasiolite|Quartzite|RedZircon|Redstone|Ruby|Runite|Sapphire|Sodalite|Sphalerite|Tantalite|Tanzanite|Tiberium|Topaz|Uraninite|Vanadio-Oxy-Dravite|Vinteum)$)[A-Z][A-Za-z0-9_-]*$|^(?:dustThorium-PhosphateConcentrate)$
+^crushedPurified(?!Any|(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|DeepIron|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|Galena|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|Lepidolite|NetherStar|Nickel|Olenite|Olivine|Opal|Orundum|Pitchblende|Prasiolite|Quartzite|RedZircon|Redstone|Ruby|Runite|Sapphire|Sodalite|Sphalerite|Tantalite|Tanzanite|Tiberium|Tin|Topaz|Uraninite|Vanadio-Oxy-Dravite|Vinteum)$)[A-Z][A-Za-z0-9_-]*$|^(?:dustThorium-PhosphateConcentrate)$
 
 筛矿  ·  矿典正则匹配
-^crushedPurified(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|NetherStar|Olenite|Olivine|Opal|Orundum|Prasiolite|Quartzite|RedZircon|Ruby|Sapphire|Sodalite|Tanzanite|Tiberium|Topaz|Vanadio-Oxy-Dravite|Vinteum)$|^(?:dustAcidicMonazitePowder|dustNeutralizedMonaziteRareEarthFiltrate|dustSamaricResidue|dustNeutralizedUraniumFiltrate)$
+^crushedPurified(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|NetherStar|Olenite|Olivine|Opal|Orundum|Prasiolite|Quartzite|RedZircon|Ruby|Sapphire|Sodalite|Tanzanite|Tiberium|Tin|Topaz|Vanadio-Oxy-Dravite|Vinteum)$|^(?:dustAcidicMonazitePowder|dustNeutralizedMonaziteRareEarthFiltrate|dustSamaricResidue|dustNeutralizedUraniumFiltrate)$
 
 末段粉碎  ·  矿典正则匹配
-^crushedCentrifuged(?!Any|(?:Runite)$)[A-Z][A-Za-z0-9_-]*$|^crushedPurified(?:DeepIron|Pitchblende|Redstone|Tantalite|Uraninite)$|^crushedRareEarth(?:I|III)$
+^crushedCentrifuged(?!Any|(?:Runite)$)[A-Z][A-Za-z0-9_-]*$|^crushedPurified(?:DeepIron|Nickel|Pitchblende|Redstone|Tantalite|Uraninite)$|^crushedRareEarth(?:I|III)$|^gem(?:Quartzite|(?:Chipped|Flawed|Flawless|Exquisite)?Amethyst)$
 
 副粉离心  ·  矿典正则匹配
 ^dustPure(?!Any|(?:Runite)$)[A-Z][A-Za-z0-9_-]*$|^dustImpure(?!Any|(?:LanthanumChloride|Runite)$)[A-Z][A-Za-z0-9_-]*$|^(?:dustSaturatedMonaziteRareEarth|dustHafnia-ZirconiaBlend|dustPitchblende|dustCerium-OxidisedRareEarthOxides)$
 
 成品归仓  ·  矿典正则匹配 + 3 件实物白名单
-^(dustImpureLanthanumChloride|(gem|ingot|nugget|dust(?!Pure|Impure|(Acid-LeachedBastnasiteRareEarthOxides|AcidicMonazitePowder|BastnasiteRarer?EarthOxides|Cerium(\(III\)Oxide|Dioxide|-OxidisedRareEarthOxides)|EuropiumOxide|Hafnia-ZirconiaBlend|LanthanumChloride|Monazite(Sulfate|RareEarthHydroxideConcentrate)?|Neodymium(Oxide|RareEarthConcentrate)|(Neutralized)?(MonaziteRareEarth|Uranium)Filtrate|Pitchblende|Pyrochlore|Samaric(RareEarthConcentrate|Residue)|SaturatedMonaziteRareEarth|TerbiumNitrate|Thorianite|Thorium-Phosphate(Cake|Concentrate))$))[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
+^(dustImpureLanthanumChloride|(gem(?!(?:Quartzite|(?:Chipped|Flawed|Flawless|Exquisite)?Amethyst)$)|ingot|nugget|dust(?!Pure|Impure|(Acid-LeachedBastnasiteRareEarthOxides|AcidicMonazitePowder|BastnasiteRarer?EarthOxides|Cerium(\(III\)Oxide|Dioxide|-OxidisedRareEarthOxides)|EuropiumOxide|Hafnia-ZirconiaBlend|Ilmenite|LanthanumChloride|Monazite(Sulfate|RareEarthHydroxideConcentrate)?|Neodymium(Oxide|RareEarthConcentrate)|(Neutralized)?(MonaziteRareEarth|Uranium)Filtrate|Pitchblende|Pyrochlore|RedZircon|Rutile|Samaric(RareEarthConcentrate|Residue)|SaturatedMonaziteRareEarth|TerbiumNitrate|Thorianite|Thorium-Phosphate(Cake|Concentrate))$))[A-Z].*|quicksilver|coal|materialAspectShard|sand)$
 成品归仓 · 第 2 只主网只写存储总线（优先级 0，3 件无矿典实物白名单，贴同侧写入口 ME接口）
 末影粉末（HardcoreEnderExpansion:end_powder:0）
 火成岩（HardcoreEnderExpansion:igneous_rock:0）
 星尘（HardcoreEnderExpansion:stardust:0）
+
+垃圾桶  ·  矿典正则匹配
+^(?:dustIlmenite|dustRutile)$
 
 异常检查  ·  源端缓冲，不挂兜底总线
 
@@ -54,11 +57,11 @@
 ^crushedPurified(?:Galena|Sphalerite)$
 
 电解  ·  矿典正则匹配
-^(?:dustCerium\(III\)Oxide|dustEuropiumOxide|dustLanthanumChloride|dustMonazite|dustNeodymiumOxide|dustPyrochlore|dustTerbiumNitrate|dustThorianite)$
+^(?:dustCerium\(III\)Oxide|dustEuropiumOxide|dustLanthanumChloride|dustMonazite|dustNeodymiumOxide|dustPyrochlore|dustRedZircon|dustTerbiumNitrate|dustThorianite)$
 
 成品归仓 · 另设主网只读口，精确选物
 硫粉、氢氧化钠粉、硝石粉、盐、碳粉、铕粉、钙粉、铜粉、生硅粉、铝粉、氧化铕（III）粉
-分拣主网合计 50 频道（含 11 只主网 GT 2718）。建议成品网另配优先级 +10 抽屉控制器（11 只锁定试剂保底抽屉：钙粉 ≥16 等）与优先级 +20 量子箱/超级箱（石头粉）。晶质铀矿粉保留在成品归仓，用于合成特种陶瓷粉，不进入副粉离心。
+分拣主网合计 51 频道（含 11 只主网 GT 2718 与 1 只垃圾桶只写存储总线）。建议成品网另配优先级 +10 抽屉控制器（11 只锁定试剂保底抽屉：钙粉 ≥16 等）与优先级 +20 量子箱/超级箱（石头粉）。晶质铀矿粉保留在成品归仓，用于合成特种陶瓷粉，不进入副粉离心。
 
 特殊处理子网 · 双箱隔离与提铟 1 号釜子网 GT 2718（6 频道免控制器，含终端 7 频道，石英纤维供电）
 洗净的方铅矿矿石、洗净的闪锌矿矿石
@@ -68,7 +71,7 @@
 粉碎的氟石（F）矿石、洗净的锂云母矿石、铀滤渣粉、氟碳镧铈稀土氧化物粉
 共用氢、氢氯酸（锂云母 + 氟碳共用）、氢氟酸三只独立流体输入仓（8/14 仓位，0 新增流体仓）；子网 16k 元件须做上述 4 项精确分区并插均等分配卡，单只手动 GT 2718 精确选此 4 项防卡槽。
 
-筛矿子网 · 工业筛选机 1/2 号复用白名单（子网手动 GT 2718，与常规 51 种洗净矿分总线）
+筛矿子网 · 工业筛选机 1/2 号复用白名单（子网手动 GT 2718，与常规 52 种洗净矿分总线）
 筛矿-工业筛选机-1号 · 子网 GT 2718（配稀释独居石稀土泥浆与稀释氟碳镧铈泥浆专管，9/19 仓位）
 酸性独居石粉、钐沉淀粉
 筛矿-工业筛选机-2号 · 子网 GT 2718（配硝酸独居石浸出混合物专管）
@@ -78,9 +81,9 @@
 饱和独居石稀土粉、氧化铪-氧化锆混合物粉、沥青铀矿、氧化铈稀土氧化物粉
 沥青铀矿（×5/批）经主网回流本机二次离心产晶质铀矿粉 ×3、钍粉 ×1、铅粉 ×1；氧化铈稀土氧化物粉（×1/批）离心分铈产氟碳镧铈罕土氧化物粉返氟碳子网与二氧化铈粉入独居石铈线；切勿将晶质铀矿粉加入本总线或副粉离心过滤卡。本机（10/31 仓位）另接氟碳镧铈罕土氧化物悬浊液输入仓与 ≥MV 32k 稀释丙酮锁定输出仓。
 
-电解子网 · 工业电解机 2 号手动 GT 2718（4 频道免控制器，1×16k 精确 8 项分区 + 均等分配卡，石英纤维供电）
-独居石粉、方钍石粉、氧化铈（III）粉、氧化铕粉、烧绿石粉、氯化镧粉、氧化钕粉、硝酸铽粉
-电解-工业电解机-2号（13/42 仓位）子网 16k 元件须做上述 8 项精确分区并插均等分配卡；另接氯甲烷、氟化钙与氢氟酸（ULV 8k/LV 16k，64k 缓冲罐 ≥32,000 L 正向探测覆盖板仅门控氢氟酸供液管/泵，严禁门控电解-2号控制器），5 只锁定输出仓（氧 IV 256k、氢 EV 128k、氯 EV 128k、氟 ≥HV 64k、氮 ≥MV 32k）全部直排流体回收。
+电解子网 · 工业电解机 2 号手动 GT 2718（4 频道免控制器，1×16k 精确 9 项分区 + 均等分配卡，石英纤维供电）
+独居石粉、方钍石粉、氧化铈（III）粉、氧化铕粉、烧绿石粉、红锆石粉、氯化镧粉、氧化钕粉、硝酸铽粉
+电解-工业电解机-2号（13/42 仓位）子网 16k 元件须做上述 9 项精确分区并插均等分配卡；另接氯甲烷、氟化钙与氢氟酸（ULV 8k/LV 16k，64k 缓冲罐 ≥32,000 L 正向探测覆盖板仅门控氢氟酸供液管/泵，严禁门控电解-2号控制器），5 只锁定输出仓（氧 IV 256k、氢 EV 128k、氯 EV 128k、氟 ≥HV 64k、氮 ≥MV 32k）全部直排流体回收。
 
 独居石 AE 子网 · 以下用精确实物白名单。主网矿典过滤卡不变（18 核心 / 19 含终端频道，1 台 ME控制器，石英纤维供电）。
 缓存用 1 台 ME驱动器接独居石子网。用元件工作台给 3 张 16k 物品存储元件分区（不装矿典过滤卡、模糊卡、反相卡；元件 2/3 装均等分配卡 Equal Distribution Card），子网不要留未分区通用盘。煮解池-1号（9/19 仓位，开启虚空保护、不锁单配方）同时兼担氟碳镧铈矿硝酸煮解，跨挂 1 只氟碳子网 GT 2718 与锁定氟碳原泥浆输出仓，二氧化硅粉统一经独居石子网回主网归仓；大化反-2号同步接收氟碳线经主网送来的二氧化铈粉，全站共用 1 套 6,000 L 氯化铵闭环。

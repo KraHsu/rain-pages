@@ -588,7 +588,7 @@ export function hubScene(): Scene {
 		[0, 1, 0],
 		"meController",
 		"controller",
-		{ name: "主网 ME控制器", detail: "推荐接 3 个致密面，共 96 频道，已用 50", icon: "me_controller_lights" },
+		{ name: "主网 ME控制器", detail: "推荐接 3 个致密面，共 96 频道，已用 51", icon: "me_controller_lights" },
 		{ decal: { face: "front", tex: ["me_controller_lights"] } }
 	);
 	// Dense face 1: sorting buses, read-only buses and feeding.
@@ -599,7 +599,10 @@ export function hubScene(): Scene {
 			[9, 1, 0]
 		],
 		"face1",
-		{ name: "致密面 1 · 分拣、只读与投料", detail: "20 频道（含成品归仓矿典过滤卡与 3 件实物白名单 2 只只写总线、1 只只读总线）" }
+		{
+			name: "致密面 1 · 分拣、只读与投料",
+			detail: "21 频道（含成品归仓矿典过滤卡与 3 件实物白名单 2 只只写总线、1 只只读总线与 1 只垃圾桶只写总线）"
+		}
 	);
 	kit.line(
 		"dense",
@@ -1099,6 +1102,7 @@ const STORES: Record<string, [string, string][]> = {
 		["o_qchest", "石头粉"],
 		["o_schest", "试剂抽屉"]
 	],
+	垃圾桶: [["o_schest", "垃圾桶"]],
 	异常检查: [["o_schest", "投料缓冲箱"]]
 };
 

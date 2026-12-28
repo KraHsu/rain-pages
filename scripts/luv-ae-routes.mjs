@@ -58,7 +58,8 @@ const EXTRA_ZH_IDS = ["HardcoreEnderExpansion:end_powder:0", "HardcoreEnderExpan
 /** Exact GTNH 2.9.0 zh_CN localized names for newly referenced items whose raw dump lacks full zh_CN translation. */
 const ZH_NAME_OVERRIDES = {
 	"bartworks:gt.bwMetaGenerateddust:10098": "氯化锂粉",
-	"fluid:hydrochloricacid_gt5u": "氢氯酸"
+	"fluid:hydrochloricacid_gt5u": "氢氯酸",
+	"gregtech:gt.metaitem.01:1509": "小堆紫水晶粉"
 };
 
 /**
@@ -1251,7 +1252,7 @@ function recomputeTransportCsv(existingText, topology, items, bulk) {
 				srcEnd = `${g.source} · ${stages[g.source].network.machine}`;
 			}
 			const dstEnd = g.target === "流体储罐" ? "流体储罐" : `${g.target} · ${stages[g.target].network.machine}`;
-			const isTerminal = g.target === "成品归仓" || g.target === "异常检查" || g.target === "流体储罐";
+			const isTerminal = g.target === "成品归仓" || g.target === "垃圾桶" || g.target === "异常检查" || g.target === "流体储罐";
 			const demand = isTerminal ? "" : String(item.batch);
 			const unit = g.via === "独立管道" ? "L" : "份";
 

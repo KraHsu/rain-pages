@@ -86,7 +86,7 @@ test("子网总线数量与手册一致", () => {
 	const mainStockBuses = stages.reduce((sum, s) => sum + buses(s, "meIn", "主网"), 0);
 	assert.equal(mainStockBuses, 11);
 	const hub = hubScene();
-	assert.ok(hub.parts.find(p => p.key === "controller")?.detail?.includes("已用 50"));
+	assert.ok(hub.parts.find(p => p.key === "controller")?.detail?.includes("已用 51"));
 	assert.ok(hub.parts.find(p => p.key === "face2")?.detail?.includes("11 频道，接 11 只主网 GT 2718"));
 
 	const digester = rigsOf("独居石处理").find(r => r.device === "独居石处理-煮解池-1号");
@@ -98,7 +98,7 @@ test("子网总线数量与手册一致", () => {
 
 	const electro2 = rigsOf("电解").find(r => r.device === "电解-工业电解机-2号");
 	const electro2Bus = electro2?.hatches.find(h => h.kind === "meIn");
-	for (const item of ["独居石粉", "方钍石粉", "氧化铈（III）粉", "氧化铕粉", "烧绿石粉", "氯化镧粉", "氧化钕粉", "硝酸铽粉"]) {
+	for (const item of ["独居石粉", "方钍石粉", "氧化铈（III）粉", "氧化铕粉", "烧绿石粉", "红锆石粉", "氯化镧粉", "氧化钕粉", "硝酸铽粉"]) {
 		assert.ok(electro2Bus?.label?.includes(item), `电解 2 号 3D 子网 GT 2718 缺少 ${item}`);
 	}
 	const electro2In = electro2?.hatches.filter(h => h.kind === "fluidIn").map(h => h.label) ?? [];
@@ -331,7 +331,7 @@ test("教程覆盖全部环节，任务编号唯一，链接与规则有效", ()
 
 test("流体接线表逐行解析，教程各步合计覆盖全部设备管道", () => {
 	const pipes = parsePipes(read("fluid-pipes.csv"));
-	assert.equal(pipes.length, 94);
+	assert.equal(pipes.length, 95);
 	const shown = new Set(GUIDE_STEPS.flatMap(s => pipesOf(s, pipes)));
 	assert.equal(shown.size, pipes.length);
 	for (const pipe of pipes) assert.ok(shown.has(pipe), `${pipe.from} → ${pipe.to}`);
