@@ -1020,6 +1020,8 @@ test("油砂仅收粗油砂矿石；洗净锂云母入酸氢浸洗产氯化锂�
 	assert.deepEqual(matches("crushedIron"), ["过硫酸钠浸洗"]);
 	assert.deepEqual(matches("crushedPurifiedNickel"), ["末段粉碎"]);
 	assert.deepEqual(matches("crushedPurifiedTin"), ["筛矿"]);
+	assert.deepEqual(matches("crushedPurifiedCassiterite"), ["筛矿"]);
+	assert.deepEqual(matches("crushedPurifiedCassiteriteSand"), ["热力离心"]);
 	assert.deepEqual(matches("gemQuartzite"), ["末段粉碎"]);
 	for (const amTag of ["gemAmethyst", "gemChippedAmethyst", "gemFlawedAmethyst", "gemFlawlessAmethyst", "gemExquisiteAmethyst"]) {
 		assert.deepEqual(matches(amTag), ["末段粉碎"], amTag);
@@ -1035,8 +1037,8 @@ test("油砂仅收粗油砂矿石；洗净锂云母入酸氢浸洗产氯化锂�
 	assert.equal(routes.stats.matches.氟碳镧铈矿处理, 5);
 	assert.equal(routes.stats.matches.蒸馏水洗, 320);
 	assert.equal(routes.stats.matches.过硫酸钠浸洗, 6);
-	assert.equal(routes.stats.matches.热力离心, 270);
-	assert.equal(routes.stats.matches.筛矿, 56);
+	assert.equal(routes.stats.matches.热力离心, 269);
+	assert.equal(routes.stats.matches.筛矿, 57);
 	assert.equal(routes.stats.matches.末段粉碎, 344);
 	assert.equal(routes.stats.matches.垃圾桶, 2);
 	assert.equal(routes.stats.matches.特殊处理, 2);
@@ -1083,6 +1085,8 @@ test("油砂仅收粗油砂矿石；洗净锂云母入酸氢浸洗产氯化锂�
 	assert.deepEqual(pathOf("rawOreIron"), ["初段粉碎", "过硫酸钠浸洗", "热力离心", "末段粉碎", stock]);
 	assert.deepEqual(pathOf("rawOreNickel"), ["初段粉碎", "蒸馏水洗", "末段粉碎", "副粉离心", stock]);
 	assert.deepEqual(pathOf("rawOreTin"), ["初段粉碎", "蒸馏水洗", "筛矿", stock]);
+	assert.deepEqual(pathOf("rawOreCassiterite"), ["初段粉碎", "蒸馏水洗", "筛矿", stock]);
+	assert.deepEqual(pathOf("rawOreCassiteriteSand"), ["初段粉碎", "蒸馏水洗", "热力离心", "末段粉碎", stock]);
 	assert.deepEqual(pathOf("rawOreQuartzite"), ["初段粉碎", "过硫酸钠浸洗", "筛矿", "末段粉碎", stock]);
 	assert.deepEqual(pathOf("rawOreAmethyst"), ["初段粉碎", "蒸馏水洗", "筛矿", "末段粉碎", stock]);
 	assert.deepEqual(pathOf("rawOreRutile"), ["初段粉碎", "蒸馏水洗", "热力离心", "末段粉碎", "垃圾桶"]);
@@ -1121,6 +1125,11 @@ test("油砂仅收粗油砂矿石；洗净锂云母入酸氢浸洗产氯化锂�
 	const snYield = new Map(calculateOreYield(routes, rawSn.item, 100).map(y => [y.name, y.qty]));
 	assert.equal(snYield.get("锡粉"), 200);
 	assert.equal(snYield.get("锆粉"), 70);
+	const rawCas = routes.raw.find(r => r.tag === "rawOreCassiterite");
+	const casYield = new Map(calculateOreYield(routes, rawCas.item, 100).map(y => [y.name, y.qty]));
+	assert.equal(casYield.get("锡石粉"), 400);
+	assert.equal(casYield.get("锆粉"), 140);
+	assert.equal(Math.round(casYield.get("锡粉") * 100) / 100, 71.68);
 
 	const cards = dataFile("filters.txt");
 	for (const token of [
@@ -1788,7 +1797,7 @@ test("B2+ 全跨线精简架构核心回归锁（10 台本地设备、30 步、6
 		["氟碳镧铈矿处理", 5],
 		[acidBath, 4],
 		["过硫酸钠浸洗", 6],
-		["筛矿", 56],
+		["筛矿", 57],
 		["末段粉碎", 344],
 		["副粉离心", 673],
 		["电解", 9],

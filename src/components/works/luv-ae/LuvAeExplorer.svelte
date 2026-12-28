@@ -426,11 +426,11 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 						<div class="p-4 sm:p-5 flex flex-col gap-3">
 							<div class="p-3 border-l-2 border-accent bg-block/50 text-xs text-secondary leading-relaxed space-y-1">
 								<p>
-									跨环节分拣全部采用互斥规则，主网只写 ME存储总线优先级统一设为 0（修改或更换矿典过滤卡前，务必先断开主网侧线缆，配好后再接回）。锑、铁、钍、石英岩、辉锑矿送<a class="link" href="#cards/过硫酸钠浸洗">过硫酸钠浸洗</a>；粗铀-238 走常规主线；洗净的锡矿石进<a
+									跨环节分拣全部采用互斥规则，主网只写 ME存储总线优先级统一设为 0（修改或更换矿典过滤卡前，务必先断开主网侧线缆，配好后再接回）。锑、铁、钍、石英岩、辉锑矿送<a class="link" href="#cards/过硫酸钠浸洗">过硫酸钠浸洗</a>；粗铀-238 走常规主线；洗净的锡矿石与洗净的锡石矿石进<a
 										class="link"
 										href="#cards/筛矿"
 										>筛矿</a
-									>（35% 副产锆粉）。
+									>（均 35% 副产锆粉）。
 								</p>
 								<p>洗净的沥青铀、晶质铀、深渊铁、红石、钽铁矿与镍矿石（磨洗磨离取铂金属粉），粉碎的稀土（I/III）矿石（磨磨离取钇粉/铒粉），以及石英岩与紫水晶筛矿晶体改送<a class="link" href="#cards/末段粉碎">末段粉碎</a>处理。</p>
 								<p>沥青铀矿再经主网回流<a class="link" href="#cards/副粉离心">副粉离心</a>二次离心产晶质铀矿粉（×5/批）并保留在<a class="link" href="#cards/成品归仓">成品归仓</a>供合成特种陶瓷粉；副粉离心同时兼担独居石氯甲烷与氟碳离心分铈/精矿。</p>

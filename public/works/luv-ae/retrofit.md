@@ -84,7 +84,7 @@
 | `油砂处理` | `4` | 否 | 1 接口 + 1 `ME驱动器`（`1–2× 16k`）+ 1 `GT 2718`（只收 `粗油砂矿石`）+ 1 终端 |
 | `气冰提取` | **`2`**（或 `0` 直连） | 否 | 1 空白 `ME接口` + 1 `ME存储总线` 接 **`抽屉控制器` + 7 只锁定抽屉** → 7 条独立 `物品导管`/漏斗喂 7 台 `GT 513`（无队头阻塞） |
 | `热力离心` | `8` | 否 | 1 接口 + 1 `ME驱动器`（`6× 16k`）+ 3 `GT 2711`（`1.1–1.3号`）+ **1 手动 `GT 2718`（`磷酸钍精粉`，装 `1.1号`）** + 1 终端 + 1 发信器 |
-| `筛矿` | `7–8` | 否 | 1 接口 + 1 `ME驱动器`（`2–3× 16k`）+ 1–2 `GT 2711`（52 种洗净矿，含 `洗净的锡矿石`）+ **2 只手动 `GT 2718`**：`1号`（`酸性独居石粉`、`钐沉淀粉`，另兼接独居石与氟碳两路泥浆专管、`9/19` 仓）与 `2号`（`中和独居石稀土滤渣粉`、`中和铀滤渣粉`）+ 1 终端 + 1 发信器 |
+| `筛矿` | `7–8` | 否 | 1 接口 + 1 `ME驱动器`（`2–3× 16k`）+ 1–2 `GT 2711`（53 种洗净矿，含 `洗净的锡矿石` 与 `洗净的锡石矿石`）+ **2 只手动 `GT 2718`**：`1号`（`酸性独居石粉`、`钐沉淀粉`，另兼接独居石与氟碳两路泥浆专管、`9/19` 仓）与 `2号`（`中和独居石稀土滤渣粉`、`中和铀滤渣粉`）+ 1 终端 + 1 发信器 |
 | `末段粉碎` | `5` | 否 | 1 接口 + 1 `ME驱动器`（`6× 16k`）+ 1 `GT 2711`（离心矿 + 6 种直达洗净矿 + `粉碎的稀土（I/III）矿石` + 石英岩/5 档紫水晶晶体）+ 1 终端 + 1 发信器 |
 | `副粉离心` | `7` | 否 | 1 接口 + **2 台 `ME驱动器`（`12× 16k` = 756 种 > 673 种待离心粉！）** + 1 `GT 2711` + **1 手动 `GT 2718`（`饱和独居石稀土粉`、`氧化铪-氧化锆混合物粉`、`沥青铀矿`、`氧化铈稀土氧化物粉`）** + 1 终端 + 1 发信器（`10/31` 仓；Z 扩容 `1.2号` 仅 +1 频道） |
 | `特殊处理` | **`6`**（含终端 `7`） | 否 | 1 空白 `ME接口` + 2 双向 `ME存储总线` 贴 **2 只锁定 `超级箱`/`量子箱`**（`洗净的方铅矿矿石`、`洗净的闪锌矿矿石` 各 1 只）+ 2 只 `ME标准发信器`（80% 报警）+ 1 只子网 `GT 2718` 装 `大化反-1号`（`大化反-2号` 仍用主网 `GT 2718` 取 `铝粉` 与主网 `GT 2710` 送出 `铟粉`） |
@@ -124,7 +124,7 @@
 - **铁、镍、锡、钽铁矿专项变道**：
   - **`铁矿石` 走 `过硫酸钠浸洗`**：`粉碎的铁矿石` 消耗 `100 L 过硫酸钠`（70% 副产 `镍粉`，洗净后进 `热力离心`；每 100 份 `粗铁矿石` 产 `200 铁粉 + 145 镍粉 + 42.22 锡粉`）。
   - **`镍矿石` 走磨洗磨离（不热离）**：`洗净的镍矿石` 跳过 `热力离心` 直入 `末段粉碎` 成 `洁净镍粉`（10% 副产 `铂金属粉 ×2`）再送 `副粉离心`（11.11% 副产 `铂金属粉 ×2`），每 100 份 `粗镍矿石` 稳定产 `200 镍粉 + 84.44 铂金属粉`。
-  - **`锡矿石` 洗净后进 `筛矿`（不热离）**：`洗净的锡矿石` 跳过 `热力离心` 进 `筛矿`（`L26155`），每 100 份 `粗锡矿石` 产 `200 锡粉 + 70 锆粉 + 27.22 铁粉 + 11.12 锌粉`。
+  - **`锡矿石` / `锡石矿石` 洗净后进 `筛矿`（不热离）**：`洗净的锡矿石`（`L26155`）与 `洗净的锡石矿石`（`L26156`）均跳过 `热力离心` 进 `筛矿`（各 35% 副产 `锆粉`），每 100 份 `粗锡矿石` 产 `200 锡粉 + 70 锆粉 + 27.22 铁粉 + 11.12 锌粉`，每 100 份 `粗锡石矿石` 产 `400 锡石粉 + 140 锆粉 + 71.68 锡粉`（注：`洗净的锡石矿砂矿石` 无筛矿配方，保持 `热力离心`）。
   - **`钽铁矿` 改走 `末段粉碎 → 副粉离心`**：`洗净的钽铁矿矿石` 跳过 `热力离心` 直接粉碎成 `洁净钽铁矿粉` 后离心，0 新增机器即可令每 100 份粗矿多产 **+20 份 `铌粉`（+90%）**（少产 20 份钽粉）。
 - **`粉碎的稀土（I/III）矿石` 改走磨磨离（初段粉碎 → 末段粉碎 → 副粉离心）**：`蒸馏水洗` 精确排除 `RareEarth(?:I|III)`（保留 `RareEarthII` 正常水洗），`末段粉碎` 新增 `^crushedRareEarth(?:I|III)$` 将两种粉碎稀土直接磨为含杂粉再送 `副粉离心`，跳过水洗与热力离心：
   - `粗稀土（I）矿石`（每 100 份）：产 `200 稀土（I）粉` + **`22.22 份钇粉`**（11.11% 副产）与 `下界石英粉`；
@@ -167,16 +167,16 @@
 ^rawOreOilsands$
 ~~~
 
-**热力离心**（排除列表共 62 项，含 `Nickel`、`Tantalite`、`Tin`）
+**热力离心**（排除列表共 63 项，含 `Cassiterite`、`Nickel`、`Tantalite`、`Tin`）
 
 ~~~text
-^crushedPurified(?!Any|(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|DeepIron|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|Galena|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|Lepidolite|NetherStar|Nickel|Olenite|Olivine|Opal|Orundum|Pitchblende|Prasiolite|Quartzite|RedZircon|Redstone|Ruby|Runite|Sapphire|Sodalite|Sphalerite|Tantalite|Tanzanite|Tiberium|Tin|Topaz|Uraninite|Vanadio-Oxy-Dravite|Vinteum)$)[A-Z][A-Za-z0-9_-]*$|^(?:dustThorium-PhosphateConcentrate)$
+^crushedPurified(?!Any|(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|Cassiterite|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|DeepIron|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|Galena|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|Lepidolite|NetherStar|Nickel|Olenite|Olivine|Opal|Orundum|Pitchblende|Prasiolite|Quartzite|RedZircon|Redstone|Ruby|Runite|Sapphire|Sodalite|Sphalerite|Tantalite|Tanzanite|Tiberium|Tin|Topaz|Uraninite|Vanadio-Oxy-Dravite|Vinteum)$)[A-Z][A-Za-z0-9_-]*$|^(?:dustThorium-PhosphateConcentrate)$
 ~~~
 
-**筛矿**（52 种洗净矿含 `Tin` + 4 种稀土中间粉，共 56 项）
+**筛矿**（53 种洗净矿含 `Cassiterite`、`Tin` + 4 种稀土中间粉，共 57 项）
 
 ~~~text
-^crushedPurified(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|NetherStar|Olenite|Olivine|Opal|Orundum|Prasiolite|Quartzite|RedZircon|Ruby|Sapphire|Sodalite|Tanzanite|Tiberium|Tin|Topaz|Vanadio-Oxy-Dravite|Vinteum)$|^(?:dustAcidicMonazitePowder|dustNeutralizedMonaziteRareEarthFiltrate|dustSamaricResidue|dustNeutralizedUraniumFiltrate)$
+^crushedPurified(?:Amber|Amethyst|BArTiMaEuSNeK|Bismutite|BlueTopaz|Cassiterite|CertusQuartz|ChargedCertusQuartz|Chromo-Alumino-Povondraite|Cinnabar|Diamond|Dilithium|Emerald|Fayalite|Firestone|Fluor-Buergerite|Fluorspar|FoolsRuby|Force|Forcicium|Forcillium|Forsterite|GarnetRed|GarnetYellow|GreenSapphire|Hedenbergite|Ilmenite|InfusedAir|InfusedEarth|InfusedEntropy|InfusedFire|InfusedOrder|InfusedWater|Jade|Jasper|Lazurite|NetherStar|Olenite|Olivine|Opal|Orundum|Prasiolite|Quartzite|RedZircon|Ruby|Sapphire|Sodalite|Tanzanite|Tiberium|Tin|Topaz|Vanadio-Oxy-Dravite|Vinteum)$|^(?:dustAcidicMonazitePowder|dustNeutralizedMonaziteRareEarthFiltrate|dustSamaricResidue|dustNeutralizedUraniumFiltrate)$
 ~~~
 
 **末段粉碎**（含 6 种直达洗净矿、`粉碎的稀土（I/III）矿石` 与石英岩/5 档紫水晶晶体，共 344 项）
@@ -228,7 +228,7 @@
 ### 2.3 共用环节与 `成品归仓` 3 实物白名单配置
 
 - **`酸氢浸洗` 四路复用（`8/14` 仓位，0 新增流体仓）**：子网 `16k` 元件在 **`元件工作台`** 做 **4 项精确分区并插 `均等分配卡（Equal Distribution Card）`**，单只手动 `GT 2718` 同选 **`粉碎的氟石（F）矿石`**（`氢 1,000 L/份`）、**`洗净的锂云母矿石`**（`氢氯酸 1,000 L/份`）、**`铀滤渣粉`**（`氢氟酸 100 L/份`）与 **`氟碳镧铈稀土氧化物粉`**（复用同一 `氢氯酸` 仓 `500 L/份`，产 `酸浸氟碳镧铈稀土氧化物粉` 经主网返氟碳子网），三只流体输入仓均由 `外部网络` 常供直拉，四组配方零冲突且无需电路。
-- **`筛矿 1/2 号` 稀土粉与双泥浆复用**：除 52 种宝石与洗净锡矿走 `GT 2711` 外，必须加装 2 只子网手动 `GT 2718` 防止稀土粉被挤出 16 槽：
+- **`筛矿 1/2 号` 稀土粉与双泥浆复用**：除 53 种宝石与洗净锡/锡石矿走 `GT 2711` 外，必须加装 2 只子网手动 `GT 2718` 防止稀土粉被挤出 16 槽：
   - `筛矿-工业筛选机-1号`（`9/19` 仓位）：手动 `GT 2718` 选 `酸性独居石粉`、`钐沉淀粉`（独居石与氟碳两线共用，凑齐 3 份筛出 `钐粉 ×2` + `钆粉 ×1`）；流体侧接 `稀释独居石稀土泥浆` 进仓，另接氟碳 **`稀释氟碳镧铈泥浆`** 进仓与锁定 **`过滤氟碳镧铈泥浆`** 出仓（送 `氟碳-工业高炉-1号`；伴生 `二氧化硅粉` 归仓、`金红石粉`/`钛铁矿粉` 入 `垃圾桶`、`红锆石粉` 进 `电解-2号`）。
   - `筛矿-工业筛选机-2号`：手动 `GT 2718` 选 `中和独居石稀土滤渣粉`、`中和铀滤渣粉`；另接 `硝酸独居石浸出混合物` 进仓与锁定 `浓缩硝酸独居石浸出溶液` 出仓。
 - **`气冰提取`**：子网用 `1× 空白 ME接口 + 1× ME存储总线` 贴 **`抽屉控制器` + 7 只锁定抽屉**（仅占 2 子网频道），7 只抽屉各自经独立 `物品导管`/漏斗直连 7 台 HV **`进阶流体提取机 II（GT 513）`**，分别提取 **`氢`、`氮`、`氧`、`二氧化碳`、`二氧化硫`、`氨`、`甲烷`** 并按气种分罐收集。
@@ -604,7 +604,7 @@ B2+ 架构全线仅剩 **14 台**设备需要配置 **`编程电路`**（较旧�
   - 核对 **`独居石-煮解池-1号`** 与 **`氟碳-大化反-1号`** 必开 `虚空保护（防溢出）`、禁 `单配方锁定`；核对 `氟碳-化工厂-1号（GT 998）` 57 块分级机械方块与全部 5 类仓室电压等级一致。
   - 按第 3.3 节逐台复核全站 **14 台**需编程电路设备（含 3 台纯流体多方块与单方块 `化学脱水机 III-1号` `08 号`）。
 - [ ] **第 3 步 · 电解 9 粉 3 液、垃圾桶与 HF 管路门控试投**：确认 `电解` 子网 `16k` 元件已做 9 项分区并插 `均等分配卡`；从主网各试投 `独居石粉 ×2`、`方钍石粉 ×3`、`氧化铈（III）粉 ×5`、`氧化铕粉 ×2`、`烧绿石粉 ×11`、`红锆石粉 ×6`、`氯化镧粉 ×4`、`氧化钕粉 ×5`、`硝酸铽粉 ×5`，确认 9 种粉均进 `电解-2号` 且 5 只锁定气仓（`氧 IV 256k / 氢 EV 128k / 氯 EV 128k / 氟 ≥HV 64k / 氮 ≥MV 32k`）全部直排 `流体回收`；确认 HF 缓冲罐 `< 32,000 L` 时仅截断 HF 供液管、`电解-2号` 其余配方仍正常运行；`电解-1号` 只接 `铅锌溶液`；试投 `金红石粉` 与 `钛铁矿粉` 确认直入 `垃圾桶` 销毁。
-- [ ] **第 4 步 · 提铟双箱、酸氢浸洗 4 路、铁/镍/锡/稀土（I/III）/晶体磨粉与 3 实物归仓**：主网试投 `洗净的方铅矿矿石 ×27` + `洗净的闪锌矿矿石 ×8` 验证提铟双箱等待，补 1 份闪锌 + `36,000 L 硫酸` 验证完批；试投 `粉碎的铁矿石` 验证过硫酸钠浸洗（70% 副产镍粉）、`洗净的镍矿石` 验证末段粉碎 → 副粉离心（磨洗磨离产铂金属粉）、`洗净的锡矿石` 验证筛矿（35% 副产锆粉）、`石英岩` 与 `紫水晶` 晶体验证回末段粉碎磨粉；确认 `酸氢浸洗` `16k` 盘已做 4 项分区并插 `均等分配卡`，试投 `洗净的锂云母矿石` 与 `氟碳镧铈稀土氧化物粉` 验证共用 `氢氯酸` 仓无冲突；试投 `粉碎的稀土（I）矿石` 与 `粉碎的稀土（III）矿石` 验证跳过水洗直走 `末段粉碎 → 副粉离心` 分别产 `稀土（I）粉` + `钇粉` 与 `稀土（III）粉` + `铒粉`（保留 `稀土（II）` 正常水洗）；试投 `末影粉末`、`火成岩`、`星尘` 验证经 `成品归仓` 第 2 只 `只写` 总线直接归仓。
+- [ ] **第 4 步 · 提铟双箱、酸氢浸洗 4 路、铁/镍/锡/稀土（I/III）/晶体磨粉与 3 实物归仓**：主网试投 `洗净的方铅矿矿石 ×27` + `洗净的闪锌矿矿石 ×8` 验证提铟双箱等待，补 1 份闪锌 + `36,000 L 硫酸` 验证完批；试投 `粉碎的铁矿石` 验证过硫酸钠浸洗（70% 副产镍粉）、`洗净的镍矿石` 验证末段粉碎 → 副粉离心（磨洗磨离产铂金属粉）、`洗净的锡矿石` 与 `洗净的锡石矿石` 验证筛矿（均 35% 副产锆粉）、`石英岩` 与 `紫水晶` 晶体验证回末段粉碎磨粉；确认 `酸氢浸洗` `16k` 盘已做 4 项分区并插 `均等分配卡`，试投 `洗净的锂云母矿石` 与 `氟碳镧铈稀土氧化物粉` 验证共用 `氢氯酸` 仓无冲突；试投 `粉碎的稀土（I）矿石` 与 `粉碎的稀土（III）矿石` 验证跳过水洗直走 `末段粉碎 → 副粉离心` 分别产 `稀土（I）粉` + `钇粉` 与 `稀土（III）粉` + `铒粉`（保留 `稀土（II）` 正常水洗）；试投 `末影粉末`、`火成岩`、`星尘` 验证经 `成品归仓` 第 2 只 `只写` 总线直接归仓。
 - [ ] **第 5 步 · 独居石 10 项回送、共用煮解、磁选与合并铈循环**：确认 `煮解池-1号` 双锁定原泥浆出仓互不锁死；从独居石子网终端逐项试投 10 种外送物确认抵达目标；主网试投 `二氧化铈粉 ×6`，确认 `大化反-2号`（全站唯一 6,000 L 氯化铵闭环）→ `高炉-1号` → `电解-2号` 产出 `铈粉`；确认 `磁通量效应监视器-1号` 正常产出 `独居石罕土沉淀粉` 与 `氧化铕（III）粉`。
 - [ ] **第 6 步 · 氟碳 B2+ 8 项回送、10 台本地机与 6 处跨线验收**：从氟碳子网终端将 **8 种**外送物各试投 1 份，确认 `脉石粉`/`钬粉` 归仓、`氟碳镧铈稀土氧化物粉` 进 `酸氢浸洗-1号`、`氧化铈稀土氧化物粉` 进 `副粉离心-1号`（且产出的 `二氧化铈粉` 自动入独居石铈线）、`氯化镧粉`/`氧化钕粉`/`硝酸铽粉` 进 `电解-2号`、`钐沉淀粉` 进 `筛矿-1号`；确认 `副粉离心-1号` 锁定 `稀释丙酮` 仓 `≥ MV 32k` 稳定送至 `进阶流体加热器 IV-1号`；确认 `硝酸铵粉 >= 256` 暂停 `化学脱水机 III-1号`；确认 `大化反-1号` `氟硅酸钠` 直连搅拌机 `≤ LV 16k` 满仓背压自动停产而不卡死主线。
 - [ ] **第 7 步 · 油砂、沥青铀矿二次离心、过硫酸钠直排与报警**：主网试投 `粗油砂矿石 ×1` 确认仅产 `2,000 L 重油`；试投精准采集油砂矿块确认留在 `投料缓冲箱`；主网试投 `沥青铀矿 ×5` 确认进入 `副粉离心` 产出 `晶质铀矿粉 ×3 + 钍粉 ×1 + 铅粉 ×1` 且 `晶质铀矿粉` 留在 `成品归仓` 不再二次离心；确认 `过硫酸钠-电解-1/2号` 产出的 `氢` 直排 `流体回收（氢）`、`酸氢浸洗-1号` 从 `外部网络` 常供拉氢；测试 `投料缓冲箱` ≥ 50% 触发报警并停投料。

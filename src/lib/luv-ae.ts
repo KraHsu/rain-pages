@@ -403,6 +403,7 @@ export const SAMPLE_ORE_SUFFIXES = [
 	"Iron",
 	"Nickel",
 	"Tin",
+	"Cassiterite",
 	"Quartzite",
 	"Amethyst",
 	"Uranium",
