@@ -432,11 +432,15 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 										>筛矿</a
 									>（均 35% 副产锆粉）。
 								</p>
-								<p>洗净的沥青铀、晶质铀、深渊铁、红石、钽铁矿与镍矿石（磨洗磨离取铂金属粉），粉碎的稀土（I/III）矿石（磨磨离取钇粉/铒粉），以及石英岩与紫水晶筛矿晶体改送<a class="link" href="#cards/末段粉碎">末段粉碎</a>处理。</p>
-								<p>沥青铀矿再经主网回流<a class="link" href="#cards/副粉离心">副粉离心</a>二次离心产晶质铀矿粉（×5/批）并保留在<a class="link" href="#cards/成品归仓">成品归仓</a>供合成特种陶瓷粉；副粉离心同时兼担独居石氯甲烷与氟碳离心分铈/精矿。</p>
+								<p>洗净的沥青铀、晶质铀、红石、钽铁矿与镍矿石（磨洗磨离取铂金属粉），粉碎的深渊铁、钚-239、稀土（I/III）与 12 种稀土世界特产矿石（磨磨离跳过水洗与热离），以及石英岩与紫水晶筛矿晶体改送<a class="link" href="#cards/末段粉碎">末段粉碎</a>处理。</p>
+								<p>沥青铀矿（×5/批产晶质铀矿粉并留<a class="link" href="#cards/成品归仓">成品归仓</a>供特种陶瓷粉）与深渊铁粉（×4/批，30,720 EU/t LuV 产铁粉 ×3 + 三元金属粉 ×1）经主网回流<a class="link" href="#cards/副粉离心">副粉离心</a>二次离心；副粉离心同时兼担独居石氯甲烷与氟碳离心分铈/精矿。</p>
 								<p><a class="link" href="#cards/酸氢浸洗">酸氢浸洗</a>共用氢、氢氟酸与氢氯酸三仓处理氟石（F）、铀滤渣粉、洗净的锂云母矿石（产氯化锂粉）与氟碳镧铈稀土氧化物粉；<a class="link" href="#cards/油砂处理">油砂处理</a>仅接粗油砂矿石。</p>
-								<p><a class="link" href="#cards/电解">电解</a> 2 号统一接收独居石、方钍石、烧绿石、红锆石与双稀土线共 9 种待电解粉；<a class="link" href="#cards/特殊处理">特殊处理</a>过滤洗净的方铅矿与闪锌矿矿石入 2 只独立箱供提铟。</p>
-								<p><a class="link" href="#cards/成品归仓">成品归仓</a>同写入口另挂第 2 只只写 ME存储总线收末影粉末、火成岩与星尘；<a class="link" href="#cards/垃圾桶">垃圾桶</a>以主网只写总线直连销毁金红石粉与钛铁矿粉。</p>
+								<p>
+									<a class="link" href="#cards/电解">电解</a> 2 号以双手动 GT 2718 接收原 9 粉、重晶石粉与 20 种稀土世界电解粉（含钇砷铜矿（Cd）粉）共 30 粉；新增<a class="link" href="#cards/脱水">脱水</a>（真空干燥炉模式 1 脱水机）分解 9 种稀土世界特产粉；<a class="link" href="#cards/特殊处理"
+										>特殊处理</a
+									>过滤洗净的方铅矿与闪锌矿矿石入 2 只独立箱供提铟。
+								</p>
+								<p><a class="link" href="#cards/成品归仓">成品归仓</a>同写入口另挂第 2 只只写 ME存储总线收末影粉末、火成岩与星尘；<a class="link" href="#cards/垃圾桶">垃圾桶</a>以主网只写总线直连销毁 10 种无用粉与全部虚恩（Runite）系列物品。</p>
 							</div>
 							<nav aria-label="矿典过滤卡索引" class="flex flex-wrap gap-1.5 pb-3 border-b border-dashed border-shadow">
 								{#each cardOrder as stageName (stageName)}
@@ -457,8 +461,8 @@ let unitRelatedOres = $derived(db ? db.routes.raw.filter(r => r.paths.some(p => 
 									{@render sharedRuleNote(stageName)}
 									{#if stageName === STOCK_STAGE}
 										<p class="text-xs text-secondary">
-											表达式接收成品粉、宝石（排除石英岩与五档紫水晶晶体送末段粉碎）、锭（含热锭，手动处理矿物直出锭可直接归仓）与粒，已明确排除 31
-											种需跨环节加工、二次离心或销毁的中间粉（含独居石/氟碳镧铈跨线中间粉、沥青铀矿、烧绿石粉、红锆石粉以及入垃圾桶的金红石粉与钛铁矿粉）；晶质铀矿粉保留归仓，供后续合成特种陶瓷粉。另在同写入口 ME接口挂第 2 只只写 ME存储总线收 3 件无矿典物品。
+											表达式接收成品粉、宝石（排除石英岩与五档紫水晶晶体送末段粉碎）、锭（含热锭，手动处理矿物直出锭可直接归仓）与粒，已明确排除 70 种需跨环节加工、二次离心（沥青铀矿、深渊铁粉）、电解（30 粉）、脱水（9 粉）或销毁（10
+											粉）的中间粉并排除全部虚恩（Runite）系列物品；晶质铀矿粉与含杂氯化镧粉保留归仓。另在同写入口 ME接口挂第 2 只只写 ME存储总线收 3 件无矿典物品。
 										</p>
 									{/if}
 

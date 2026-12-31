@@ -56,7 +56,12 @@ test("每台设备的仓室都能放进合法位置", () => {
 	const bastRigs = rigsOf("氟碳镧铈矿处理");
 	assert.equal(bastRigs.length, 10);
 	assert.equal(rigsOf("独居石处理").length, 8);
-	assert.equal(machines, 43);
+	assert.equal(machines, 44);
+	const dehydRig = rigsOf("脱水").find(r => r.device === "脱水-真空干燥炉-1号");
+	assert.equal(dehydRig?.structure, "dehydrator");
+	assert.equal(dehydRig.hatches.length + serviceHatches(dehydRig.structure).length, 9);
+	const electro2Rig = rigsOf("电解").find(r => r.device === "电解-工业电解机-2号");
+	assert.equal(electro2Rig.hatches.length + serviceHatches(electro2Rig.structure).length, 16);
 	const ebf1 = bastRigs.find(r => r.device === "氟碳镧铈矿处理-工业高炉-1号");
 	assert.ok(ebf1?.hatches.some(h => h.kind === "fluidOut" && h.top && h.label?.includes("氟")));
 	const lcr1 = bastRigs.find(r => r.device === "氟碳镧铈矿处理-大型化学反应釜-1号");
@@ -86,7 +91,7 @@ test("子网总线数量与手册一致", () => {
 	const mainStockBuses = stages.reduce((sum, s) => sum + buses(s, "meIn", "主网"), 0);
 	assert.equal(mainStockBuses, 11);
 	const hub = hubScene();
-	assert.ok(hub.parts.find(p => p.key === "controller")?.detail?.includes("已用 51"));
+	assert.ok(hub.parts.find(p => p.key === "controller")?.detail?.includes("已用 53"));
 	assert.ok(hub.parts.find(p => p.key === "face2")?.detail?.includes("11 频道，接 11 只主网 GT 2718"));
 
 	const digester = rigsOf("独居石处理").find(r => r.device === "独居石处理-煮解池-1号");
@@ -97,14 +102,48 @@ test("子网总线数量与手册一致", () => {
 	assert.ok(digester?.hatches.some(h => h.kind === "fluidOut" && h.label?.includes("氟碳镧铈稀土浊溶液")));
 
 	const electro2 = rigsOf("电解").find(r => r.device === "电解-工业电解机-2号");
-	const electro2Bus = electro2?.hatches.find(h => h.kind === "meIn");
-	for (const item of ["独居石粉", "方钍石粉", "氧化铈（III）粉", "氧化铕粉", "烧绿石粉", "红锆石粉", "氯化镧粉", "氧化钕粉", "硝酸铽粉"]) {
-		assert.ok(electro2Bus?.label?.includes(item), `电解 2 号 3D 子网 GT 2718 缺少 ${item}`);
+	const electro2Buses = electro2?.hatches.filter(h => h.kind === "meIn") ?? [];
+	assert.equal(electro2Buses.length, 2, "电解 2 号 30 种粉应分 2 只手动 GT 2718");
+	const electro2ItemsText = electro2Buses.map(b => b.label).join("、");
+	for (const item of [
+		"独居石粉",
+		"方钍石粉",
+		"氧化铈（III）粉",
+		"氧化铕粉",
+		"烧绿石粉",
+		"红锆石粉",
+		"氯化镧粉",
+		"氧化钕粉",
+		"硝酸铽粉",
+		"重晶石粉",
+		"钇砷铜矿（Cd）粉",
+		"溴硫银汞粉",
+		"磷钇矿粉"
+	]) {
+		assert.ok(electro2ItemsText.includes(item), `电解 2 号 3D 子网 GT 2718 缺少 ${item}`);
 	}
 	const electro2In = electro2?.hatches.filter(h => h.kind === "fluidIn").map(h => h.label) ?? [];
 	for (const f of ["氯甲烷", "氟化钙", "氢氟酸"]) assert.ok(electro2In.includes(f), `电解 2 号缺少输入仓 ${f}`);
 	const electro2Out = electro2?.hatches.filter(h => h.kind === "fluidOut").map(h => h.label) ?? [];
-	for (const f of ["氧", "氢", "氯", "氟", "氮"]) assert.ok(electro2Out.includes(f), `电解 2 号缺少输出仓 ${f}`);
+	for (const f of ["氧", "氢", "氯", "氟", "氮", "汞", "熔融溴"]) assert.ok(electro2Out.includes(f), `电解 2 号缺少输出仓 ${f}`);
+
+	const dehyd1 = rigsOf("脱水").find(r => r.device === "脱水-真空干燥炉-1号");
+	const dehydBus = dehyd1?.hatches.find(h => h.kind === "meIn");
+	for (const item of [
+		"铈硅石粉",
+		"氟碳铈矿粉",
+		"硅铍钇矿（Ce）粉",
+		"硅铍钇矿（Y）粉",
+		"硫砷铱粉",
+		"莱普生石粉",
+		"锗铀钇矿粉",
+		"钛铌铅钠石粉",
+		"钛锆钍矿粉"
+	]) {
+		assert.ok(dehydBus?.label?.includes(item), `脱水 1 号 3D GT 2718 缺少 ${item}`);
+	}
+	const dehydOut = dehyd1?.hatches.filter(h => h.kind === "fluidOut").map(h => h.label) ?? [];
+	for (const f of ["氧", "氢", "液钠", "氟"]) assert.ok(dehydOut.includes(f), `脱水 1 号缺少输出仓 ${f}`);
 
 	const acidBathRig = rigsOf("酸氢浸洗").find(r => r.device === "酸氢浸洗-工业化学浸洗机-1号");
 	const acidBus = acidBathRig?.hatches.find(h => h.kind === "meIn");
@@ -123,7 +162,7 @@ test("子网总线数量与手册一致", () => {
 
 	const centrifuge1 = rigsOf("副粉离心").find(r => r.device === "副粉离心-工业离心机-1号");
 	const centrifugeManualBus = centrifuge1?.hatches.find(h => h.kind === "meIn" && h.name?.includes("GT 2718"));
-	assert.ok(centrifugeManualBus?.label?.includes("氧化铈稀土氧化物粉"));
+	assert.ok(centrifugeManualBus?.label?.includes("氧化铈稀土氧化物粉") && centrifugeManualBus?.label?.includes("深渊铁粉"));
 	assert.ok(centrifuge1?.hatches.some(h => h.kind === "fluidIn" && h.label?.includes("氟碳镧铈罕土氧化物悬浊液")));
 	assert.ok(centrifuge1?.hatches.some(h => h.kind === "fluidOut" && h.label?.includes("稀释丙酮")));
 });
@@ -331,7 +370,7 @@ test("教程覆盖全部环节，任务编号唯一，链接与规则有效", ()
 
 test("流体接线表逐行解析，教程各步合计覆盖全部设备管道", () => {
 	const pipes = parsePipes(read("fluid-pipes.csv"));
-	assert.equal(pipes.length, 95);
+	assert.equal(pipes.length, 101);
 	const shown = new Set(GUIDE_STEPS.flatMap(s => pipesOf(s, pipes)));
 	assert.equal(shown.size, pipes.length);
 	for (const pipe of pipes) assert.ok(shown.has(pipe), `${pipe.from} → ${pipe.to}`);

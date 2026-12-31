@@ -63,7 +63,14 @@ async function start() {
 	try {
 		const { BlockViewer: Viewer } = await import("$lib/luv-ae-three");
 		if (!host) return;
-		viewer = new Viewer(host, { dark: isDark(), label, onpick: pick, onhover: part => (hovered = part), onreset: reset, onlost: () => useFlat("显卡上下文已丢失") });
+		viewer = new Viewer(host, {
+			dark: isDark(),
+			label,
+			onpick: pick,
+			onhover: part => (hovered = part),
+			onreset: reset,
+			onlost: () => useFlat("显卡上下文已丢失")
+		});
 		mode = "webgl";
 	} catch {
 		useFlat("3D 视图没能启动");

@@ -135,7 +135,7 @@ const INDIUM_FEED_TAGS = ["crushedPurifiedGalena", "crushedPurifiedSphalerite"];
 // Use registry IDs: special lines can spell the same powder differently.
 // A withdrawal is a separate demand, not a guaranteed continuation of a batch.
 let transfers = $derived([...db.transport.edges, ...db.transport.pipes, ...db.transport.feeds].filter(e => e.id === itemsMap[selectedOre]?.id));
-let receipts = $derived(transfers.filter(e => e.via !== "主网补库" && (e.target === STOCK_STAGE || e.target === "垃圾桶" || (e.target === ELECTRO_STAGE && itemsMap[selectedOre]?.to === ELECTRO_STAGE))));
+let receipts = $derived(transfers.filter(e => e.via !== "主网补库" && (e.target === STOCK_STAGE || e.target === "垃圾桶" || (e.target === ELECTRO_STAGE && itemsMap[selectedOre]?.to === ELECTRO_STAGE) || (e.target === "脱水" && itemsMap[selectedOre]?.to === "脱水"))));
 let replenishments = $derived(transfers.filter(e => e.via === "主网补库"));
 let draws = $derived(transfers.filter(e => e.via.endsWith("按需取用")));
 
@@ -161,7 +161,16 @@ let trace = $derived.by(() => {
 	const current = itemsMap[selectedOre];
 	const rawEntry = rawByItem.get(selectedOre);
 	if (!current) {
-		return { current: undefined, rawEntry: undefined, path: [] as string[], desc: "", blocks: [] as TraceBlock[], yields: [] as OreYieldEntry[], origins: [] as TransportBulk[], infoStage: "" };
+		return {
+			current: undefined,
+			rawEntry: undefined,
+			path: [] as string[],
+			desc: "",
+			blocks: [] as TraceBlock[],
+			yields: [] as OreYieldEntry[],
+			origins: [] as TransportBulk[],
+			infoStage: ""
+		};
 	}
 
 	const seen = new Set<number>();

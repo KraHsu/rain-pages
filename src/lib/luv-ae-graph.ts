@@ -6,6 +6,7 @@
  * with horizontal and vertical segments that run in the channels between cards.
  */
 import {
+	ELECTRO_STAGE,
 	EXTERNAL_NAME,
 	HUB_NAME,
 	RECOVERY_NAME,
@@ -323,7 +324,10 @@ export function buildUnitGraph(db: TopologyData, raw: RawGraph, stage: string): 
 			for (const output of recipe.outputs) {
 				if (!group.items.includes(output.item)) continue;
 				const fluid = db.routes.items[output.item];
-				const device = devices.find(([, gas]) => !gas || gas.replace(/气$/, "") === fluid.name.replace(/气$/, ""))?.[0];
+				const device =
+					stage === ELECTRO_STAGE
+						? devices.find(([id]) => id.endsWith("-2号"))?.[0]
+						: devices.find(([, gas]) => !gas || gas.replace(/气$/, "") === fluid.name.replace(/气$/, ""))?.[0];
 				if (!device) continue;
 				const detail = `${recipe.name} ×${formatCount(recipe.batch)} → ${fluid.name} ${formatCount(output.n)} L · 独立储罐`;
 				add(device, OUT + RECOVERY_NAME, "pipe", fluid.name, detail, false, fluid.id);

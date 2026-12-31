@@ -75,7 +75,8 @@ const DISSOLVER_TANKS: Record<string, { water: [string, number][]; slurry: [stri
 const BULK_ITEMS: Record<string, string[]> = {
 	酸氢浸洗: ["粉碎的氟石（F）矿石", "洗净的锂云母矿石"],
 	油砂处理: ["粗油砂矿石"],
-	副粉离心: ["沥青铀矿"]
+	副粉离心: ["沥青铀矿", "深渊铁粉"],
+	脱水: ["铈硅石粉", "氟碳铈矿粉", "硅铍钇矿（Ce）粉", "硅铍钇矿（Y）粉", "硫砷铱粉", "莱普生石粉", "锗铀钇矿粉", "钛铌铅钠石粉", "钛锆钍矿粉"]
 };
 
 const list = (names: Iterable<string>) => [...new Set(names)].map(displayName).join("、");
@@ -158,13 +159,25 @@ export function deviceRig(db: TopologyData, model: GraphModel, node: GraphNode):
 							})
 						)
 				: [];
-		const listed = subnet ? [subnet.label] : [...inbound.filter(e => !direct(e)).map(e => e.name), ...bulkIn];
+		const extraBulkElectro =
+			host === ELECTRO_STAGE && node.id === "电解-工业电解机-2号"
+				? db.routes.items
+						.filter(it => it.to === ELECTRO_STAGE && !inboundNames.has(it.name) && !bulkIn.some(b => b.startsWith(it.name)))
+						.map(it => `${it.name} ×${it.batch}`)
+				: [];
+		const listed = subnet ? [subnet.label] : [...inbound.filter(e => !direct(e)).map(e => e.name), ...bulkIn, ...extraBulkElectro];
 		if (
 			listed.length ||
 			(node.general && storage.includes("手动 GT 2718") && !storage.includes("GT 2711")) ||
 			(node.general && /1× GT 2718/.test(storage))
 		) {
-			add({ kind: "meIn", name: `子网${HATCHES.meIn.name}`, label: list([...(stage.samples ?? []), ...(BULK_ITEMS[host] ?? []), ...listed]) });
+			const allItems = [...new Set([...(stage.samples ?? []), ...(BULK_ITEMS[host] ?? []), ...listed].map(displayName))];
+			if (allItems.length > 16 && storage.includes("2× 手动 GT 2718")) {
+				add({ kind: "meIn", name: `子网${HATCHES.meIn.name}（1/2）`, label: allItems.slice(0, 16).join("、") });
+				add({ kind: "meIn", name: `子网${HATCHES.meIn.name}（2/2）`, label: allItems.slice(16).join("、") });
+			} else {
+				add({ kind: "meIn", name: `子网${HATCHES.meIn.name}`, label: allItems.join("、") });
+			}
 		}
 		// Cross-stage recipes hosted here whose solid input arrives from another stage's isolated AE subnet (e.g. Bastnasite on Monazite Digester).
 		const crossSubnetByStage = new Map<string, string[]>();
@@ -588,7 +601,7 @@ export function hubScene(): Scene {
 		[0, 1, 0],
 		"meController",
 		"controller",
-		{ name: "主网 ME控制器", detail: "推荐接 3 个致密面，共 96 频道，已用 51", icon: "me_controller_lights" },
+		{ name: "主网 ME控制器", detail: "推荐接 3 个致密面，共 96 频道，已用 53", icon: "me_controller_lights" },
 		{ decal: { face: "front", tex: ["me_controller_lights"] } }
 	);
 	// Dense face 1: sorting buses, read-only buses and feeding.
@@ -601,7 +614,7 @@ export function hubScene(): Scene {
 		"face1",
 		{
 			name: "致密面 1 · 分拣、只读与投料",
-			detail: "21 频道（含成品归仓矿典过滤卡与 3 件实物白名单 2 只只写总线、1 只只读总线与 1 只垃圾桶只写总线）"
+			detail: "22 频道（含成品归仓矿典过滤卡与 3 件实物白名单 2 只只写总线、1 只只读总线、1 只垃圾桶只写总线与新增脱水只写总线）"
 		}
 	);
 	kit.line(
@@ -621,7 +634,7 @@ export function hubScene(): Scene {
 			[-4, 1, 0]
 		],
 		"face3",
-		{ name: "致密面 3 · 回送主网", detail: "19 频道，接 17 只 GT 2710 与 2 个空白 ME接口" }
+		{ name: "致密面 3 · 回送主网", detail: "20 频道，接 18 只 GT 2710 与 2 个空白 ME接口" }
 	);
 	// Feed box with its redstone interlock.
 	kit.box([-3, 0, 3], "o_schest", "feed", { name: "投料缓冲箱", detail: "未匹配物留在箱里，不设兜底总线" });

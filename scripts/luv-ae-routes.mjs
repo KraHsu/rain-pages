@@ -46,6 +46,7 @@ const KEEP_MACHINES = new Set([
 	"sifter",
 	"thermalcentrifuge",
 	"multicentrifuge",
+	"multidehydrator",
 	"fluidextractor",
 	"multielectro"
 ]);
@@ -58,8 +59,14 @@ const EXTRA_ZH_IDS = ["HardcoreEnderExpansion:end_powder:0", "HardcoreEnderExpan
 /** Exact GTNH 2.9.0 zh_CN localized names for newly referenced items whose raw dump lacks full zh_CN translation. */
 const ZH_NAME_OVERRIDES = {
 	"bartworks:gt.bwMetaGenerateddust:10098": "氯化锂粉",
+	"fluid:fluorine": "氟",
 	"fluid:hydrochloricacid_gt5u": "氢氯酸",
-	"gregtech:gt.metaitem.01:1509": "小堆紫水晶粉"
+	"fluid:liquid_sodium": "液钠",
+	"fluid:mercury": "汞",
+	"fluid:molten.bromine": "熔融溴",
+	"gregtech:gt.metaitem.01:1509": "小堆紫水晶粉",
+	"miscutils:itemDustSelenium:0": "硒粉",
+	"miscutils:itemDustStrontiumOxide:0": "氧化锶粉"
 };
 
 /**
@@ -84,11 +91,12 @@ const STAGE_MACHINE = {
 	筛矿: { machine: "sifter", fluid: null, batch: 1 },
 	末段粉碎: { machine: "macerator", fluid: null, batch: 1 },
 	副粉离心: { machine: "multicentrifuge", fluid: null, batch: null },
-	电解: { machine: "multielectro", fluid: null, batch: null }
+	电解: { machine: "multielectro", fluid: null, batch: null },
+	脱水: { machine: "multidehydrator", fluid: null, batch: null }
 };
 
-/** Stages whose downstream transfers are authored in transport.edges rather than transport.bulk. */
-const SPECIAL_CHAIN_SOURCES = new Set(["独居石处理", "氟碳镧铈矿处理", "电解"]);
+/** Stages whose downstream transfers are authored exclusively in transport.edges rather than transport.bulk. */
+const SPECIAL_CHAIN_SOURCES = new Set(["独居石处理", "氟碳镧铈矿处理"]);
 
 /** Preferred canonical order for Monazite byproduct fluid recovery list. */
 const MONO_FLUID_ORDER = ["一氧化碳", "蒸汽", "氧", "氢", "氯"];
@@ -533,10 +541,10 @@ function recomputeItems(topology, snapshot, idToStage, recipeIndex) {
 		return newIdx;
 	};
 
-	// Discover any newly matched processing/storage items (excluding 成品归仓 bulk catalog & 13 mono/bast intermediates).
+	// Discover any newly matched processing/storage items (excluding 成品归仓/垃圾桶 bulk sinks & 13 mono/bast intermediates).
 	const discoveredIds = [];
 	for (const [id, stage] of idToStage.entries()) {
-		if (stage === "成品归仓" || specialIntermediateIds.has(id)) continue;
+		if (stage === "成品归仓" || stage === "垃圾桶" || specialIntermediateIds.has(id)) continue;
 		if (!idToIdx.has(id)) discoveredIds.push(id);
 	}
 	discoveredIds.sort();
@@ -842,9 +850,23 @@ function recomputeBulk(topology, items, raw) {
 		addToGroup("分拣主网", target, via, r.item);
 	}
 
+	// Collect solid input IDs already modeled as explicit steps hosted on 电解 (mono/bast/indium steps)
+	// so ordinary/rare-earth-world bulk dusts electrolyzed on 电解-2号 still emit transport.bulk edges.
+	const explicitElectroSourceIds = new Set();
+	for (const key of ["mono", "bast", "indium"]) {
+		for (const step of topology[key]?.steps ?? []) {
+			const ref = `${key}:${step.line}`;
+			if (topology.transport?.nodes?.[ref]?.host !== "电解") continue;
+			for (const inp of step.inputs ?? []) {
+				if (!inp.fluid && inp.id) explicitElectroSourceIds.add(inp.id);
+			}
+		}
+	}
+
 	for (const item of items) {
 		if (item.outputs.length === 0) continue;
 		if (SPECIAL_CHAIN_SOURCES.has(item.to)) continue;
+		if (item.to === "电解" && explicitElectroSourceIds.has(item.id)) continue;
 		for (const out of item.outputs) {
 			const outItem = items[out.item];
 			if (!outItem) continue;
@@ -1100,7 +1122,7 @@ function recomputeStats(topology, snapshot, matches, items, raw, lookup) {
 	for (const r of raw) {
 		const firstStage = items[r.item].to;
 		firstCounts.set(firstStage, (firstCounts.get(firstStage) ?? 0) + 1);
-		if (firstStage !== "异常检查") processable += 1;
+		if (firstStage !== "异常检查" && firstStage !== "垃圾桶") processable += 1;
 	}
 
 	const first = {};
